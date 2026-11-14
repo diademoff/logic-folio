@@ -1,0 +1,22 @@
+# Reviewed size exceptions for Kotlin source modules and curated fixtures.
+# Default hard limits:
+#   - Non-vendored Kotlin source files: 500 lines (soft warning at 350 lines)
+#   - Tracked test/fixture files: 50 KB (51200 bytes)
+# Remove an exception as soon as the file shrinks below the default limit.
+
+[defaults]
+max_kotlin_lines = 500
+warn_kotlin_lines = 350
+max_fixture_bytes = 51200
+
+[exempt_prefixes]
+# Vendored portable puzzle algorithms derived from upstream C ports.
+kotlin_loc = ["engine/src/"]
+
+[module_exceptions]
+# Example:
+# "feature/play/src/main/kotlin/com/logicfolio/play/BoardRenderer.kt" = { max_lines = 600, reason = "Unified DrawSink canvas dispatch" }
+
+[fixture_exceptions]
+# Example:
+# "core/showcase-api/src/test/resources/corpus.tsv" = { max_bytes = 80000, reason = "Documented reason" }
