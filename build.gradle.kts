@@ -9,5 +9,5 @@ plugins {
 tasks.register("testAll") {
     group = "verification"
     description = "Runs all JVM tests."
-    dependsOn(":engine:jvmTest")
+    dependsOn(":engine:jvmTest", ":core:showcase-api:jvmTest")
 }
