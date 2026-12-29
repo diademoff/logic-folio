@@ -17,3 +17,4 @@ dependencyResolutionManagement {
 rootProject.name = "logic-folio"
 include(":engine")
 include(":core:showcase-api")
+include(":app")

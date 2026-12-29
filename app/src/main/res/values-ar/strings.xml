@@ -1,0 +1,481 @@
+<resources>
+    <string name="app_name">Logic Folio</string>
+    <string name="gallery_subtitle">ألغاز منطقية بلا إنترنت</string>
+    <string name="daily_title">تحدي اليوم</string>
+    <string name="daily_subtitle">نفس اللوح للجميع اليوم</string>
+    <string name="daily_solved">تم الحل اليوم</string>
+    <string name="daily_play">العب</string>
+
+    <string name="cat_all">الكل</string>
+    <string name="cat_deduction">استنتاج</string>
+    <string name="cat_loops">حلقات وروابط</string>
+    <string name="cat_numbers">أرقام</string>
+    <string name="cat_regions">مناطق</string>
+    <string name="cat_spatial">مكاني</string>
+
+    <string name="badge_learn">تعلّم</string>
+    <string name="badge_new">جديد</string>
+    <string name="badge_solved_count">تم حل %1$d</string>
+    <string name="badge_best_time">الأفضل %1$s</string>
+
+    <string name="settings_title">المظهر والإحساس</string>
+    <string name="settings_theme">السمة</string>
+    <string name="settings_language">اللغة</string>
+    <string name="settings_theme_system">النظام</string>
+    <string name="settings_theme_light">ورق فاتح</string>
+    <string name="settings_theme_dark">جرافيت داكن</string>
+    <string name="theme_short_light">فاتح</string>
+    <string name="theme_short_auto">تلقائي</string>
+    <string name="theme_short_dark">داكن</string>
+    <string name="settings_dynamic_color">ألوان Material You</string>
+    <string name="settings_dynamic_color_desc">تلوين القوائم من الخلفية مع الحفاظ على حبر اللوح المعاير</string>
+    <string name="settings_haptics">الاهتزاز اللمسي</string>
+    <string name="settings_haptics_desc">نقرات خفيفة للحركات ونبضات عند السحب أو التعارض</string>
+    <string name="settings_sound">أصوات لمسية</string>
+    <string name="settings_sound_desc">نقرات خشبية دافئة ونغمات متتالية ولحن النصر</string>
+    <string name="settings_reduced_motion">تقليل الحركة</string>
+    <string name="settings_reduced_motion_desc">إيقاف التموجات المرنة ومؤثرات الاحتفال</string>
+
+    <string name="cd_back">رجوع</string>
+    <string name="cd_settings">الإعدادات</string>
+    <string name="cd_toggle_theme">تبديل الوضع الفاتح أو الداكن</string>
+    <string name="cd_tutorial">شرح تفاعلي</string>
+    <string name="cd_menu">قائمة اللغز</string>
+    <string name="cd_undo">تراجع</string>
+    <string name="cd_redo">إعادة</string>
+    <string name="cd_hint">تلميح</string>
+    <string name="cd_reset_zoom">إعادة ضبط التكبير</string>
+
+    <string name="menu_new_game">لغز جديد</string>
+    <string name="menu_restart">إعادة اللوح</string>
+    <string name="menu_presets">المقاسات والمستويات</string>
+    <string name="menu_custom">قواعد مخصصة…</string>
+    <string name="menu_share_import">مشاركة أو استيراد…</string>
+    <string name="menu_tutorial">شرح تفاعلي</string>
+    <string name="menu_solve">إظهار الحل</string>
+
+    <string name="btn_undo">تراجع</string>
+    <string name="btn_redo">إعادة</string>
+    <string name="btn_hint">تلميح</string>
+    <string name="btn_fit">ملاءمة</string>
+    <string name="btn_cancel">إلغاء</string>
+    <string name="btn_apply">تطبيق</string>
+    <string name="btn_close">إغلاق</string>
+    <string name="btn_skip">تخطي</string>
+    <string name="btn_reset">إعادة</string>
+    <string name="btn_copy_id">نسخ المعرّف</string>
+    <string name="btn_copy_save">نسخ الحفظ</string>
+    <string name="btn_load">تحميل</string>
+    <string name="btn_new_puzzle">لغز جديد</string>
+    <string name="btn_start_playing">ابدأ اللعب</string>
+    <string name="btn_reveal_solution">إظهار</string>
+
+    <string name="generating_board">جارٍ توليد لغز فريد…</string>
+    <string name="solved_banner_title">تم حل اللغز</string>
+    <string name="solved_banner_time">الوقت %1$s</string>
+    <string name="game_over">انتهت اللعبة</string>
+    <string name="lost_banner_title">انفجر لغم</string>
+    <string name="lost_banner_hint">تراجع عن آخر خطوة أو أعد اللوح</string>
+
+    <string name="dialog_presets_title">اختر المقاس</string>
+    <string name="dialog_custom_title">لغز مخصص</string>
+    <string name="dialog_share_title">مشاركة واستيراد</string>
+    <string name="dialog_share_label">معرّف اللعبة أو نص حفظ .sgtp</string>
+    <string name="dialog_copied">تم النسخ إلى الحافظة</string>
+    <string name="dialog_solve_title">إظهار الحل؟</string>
+    <string name="dialog_solve_body">سيتم ملء اللوح بالكامل بالحل الصحيح.</string>
+
+    <string name="tut_step_counter">الخطوة %1$d من %2$d</string>
+    <string name="tut_done_title">جاهز للعب!</string>
+    <string name="tut_done_body">لقد حللت لوح التدريب بنجاح. استمتع بالألغاز الكاملة.</string>
+    <string name="tut_free_finish_badge">دورك الآن</string>
+    <string name="tut_badge_rule">القاعدة</string>
+    <string name="tut_badge_question">سؤال</string>
+    <string name="tut_btn_got_it">فهمت ←</string>
+    <string name="tut_coach_tap">انقر على النقطة المضيئة</string>
+    <string name="tut_coach_edge">انقر على الحد المضيء</string>
+    <string name="tut_coach_long_press">اضغط مطولاً (أو بدّل الوضع بالأسفل)</string>
+    <string name="tut_coach_drag">اسحب على طول السهم المتقطع</string>
+
+    <!-- Game titles & taglines -->
+    <string name="game_mines_title">الألغام</string>
+    <string name="game_mines_tagline">استنتج الألغام دون تخمين</string>
+    <string name="game_loopy_title">الحلقة</string>
+    <string name="game_loopy_tagline">ارسم حلقة واحدة مغلقة</string>
+    <string name="game_bridges_title">الجسور</string>
+    <string name="game_bridges_tagline">صل الجزر بجسور تطابق الأرقام</string>
+    <string name="game_net_title">الشبكة</string>
+    <string name="game_net_tagline">أدر القطع لتوصيل كل الأسلاك</string>
+    <string name="game_solo_title">سودوكو</string>
+    <string name="game_solo_tagline">املأ الشبكة دون تكرار رقم</string>
+    <string name="game_tents_title">الخيام</string>
+    <string name="game_tents_tagline">ضع خيمة بجانب كل شجرة</string>
+    <string name="game_slant_title">المائل</string>
+    <string name="game_slant_tagline">طابق أرقام الزوايا بلا حلقات</string>
+    <string name="game_galaxies_title">المجرات</string>
+    <string name="game_galaxies_tagline">قسّم اللوح لمناطق متماثلة</string>
+
+    <!-- Primary / secondary mode labels -->
+    <string name="key_ghost">شبح</string>
+    <string name="key_vampire">مصاص دماء</string>
+    <string name="key_zombie">زومبي</string>
+    <string name="key_mark_all">تحديد الكل</string>
+    <string name="key_jumble">خلط</string>
+    <string name="key_labels">تسميات</string>
+    <string name="key_colors">الألوان</string>
+    <string name="key_grid">شبكة</string>
+    <string name="key_solve_from_here">حل من هنا</string>
+
+    <string name="action_reveal">كشف</string>
+    <string name="action_flag">علم</string>
+    <string name="action_line">خط</string>
+    <string name="action_cross">إكس</string>
+    <string name="action_bridge">جسر</string>
+    <string name="action_mark">علامة</string>
+    <string name="action_rotate_left">تدوير</string>
+    <string name="action_lock">قفل</string>
+    <string name="action_number">رقم</string>
+    <string name="action_pencil">ملاحظة</string>
+    <string name="action_tent">خيمة</string>
+    <string name="action_grass">عشب</string>
+    <string name="action_backslash">\\ خط</string>
+    <string name="action_slash">/ خط</string>
+    <string name="action_wall">جدار</string>
+
+    <!-- Tutorial nudges -->
+    <string name="tut_hint_use_flag">اضغط مطولاً أو انتقل إلى الوضع الثانوي بالأسفل</string>
+    <string name="tut_hint_tap_spotlight">انقر داخل المنطقة المضيئة</string>
+    <string name="tut_hint_drag_islands">اسحب من الهدف المضيء إلى الآخر</string>
+    <string name="tut_hint_select_and_type">انقر على المربع المضيء ثم اختر الإجابة بالأسفل</string>
+    <string name="tut_hint_tap_border">انقر على الحد الفاصل بين المربعين المضيئين</string>
+
+    <!-- Tutorial lessons (Socratic Explain -> Ask) -->
+    <string name="tut_mines_s1_explain">يُظهر الرقم عدد الألغام المختبئة في المربعات الـ 8 المحيطة به.</string>
+    <string name="tut_mines_s1_title">أين يختبئ اللغم؟</string>
+    <string name="tut_mines_s1_body">هذا الرقم 1 لم يتبقَ حوله سوى مربع مغلق واحد. ضع علماً عليه (ضغط مطول أو وضع العلم).</string>
+    <string name="tut_mines_s2_explain">عندما تُعلّم كل الألغام حول رقم، تصبح بقية جيرانه آمنة.</string>
+    <string name="tut_mines_s2_title">أي مربع آمن؟</string>
+    <string name="tut_mines_s2_body">لغم الرقم 1 فوق العلم محدد بالفعل. افتح المربع على يمين العلم.</string>
+    <string name="tut_mines_s3_title">دورك الآن</string>
+    <string name="tut_mines_s3_body">اكشف آخر مربعين آمنين.</string>
+
+    <string name="tut_loopy_s1_explain">ارسم حلقة مغلقة واحدة. الرقم يعدّ أضلاعه المرسومة، والـ 0 لا يلمس أي خط.</string>
+    <string name="tut_loopy_s1_title">أي ضلع يجب رسمه؟</string>
+    <string name="tut_loopy_s1_body">الصفر أسفل 3 يمنع الضلع السفلي. انقر على الضلع العلوي للرقم 3.</string>
+    <string name="tut_loopy_s2_explain">لا يمكن للحلقة أن تتفرع إلى 3 خطوط عند زاوية واحدة.</string>
+    <string name="tut_loopy_s2_title">أي ضلع مستحيل؟</string>
+    <string name="tut_loopy_s2_body">اشطب الضلع الزائد على اليسار (ضغط مطول أو وضع إكس).</string>
+    <string name="tut_loopy_s3_title">أغلق الحلقة بنفسك</string>
+    <string name="tut_loopy_s3_body">أكمل حول الرقمين 3 وصلهما في حلقة واحدة.</string>
+
+    <string name="tut_bridges_s1_explain">رقم كل جزيرة يحدد عدد جسورها، ويجب أن تتصل كل الجزر بشبكة واحدة.</string>
+    <string name="tut_bridges_s1_title">أين يتصل الرقم 1؟</string>
+    <string name="tut_bridges_s1_body">الرقم 1 في الأعلى له جار واحد يميناً. اسحب من 1 إلى 2.</string>
+    <string name="tut_bridges_s2_title">صل البقية</string>
+    <string name="tut_bridges_s2_body">اسحب الجسور حتى تطابق كل جزيرة رقمها.</string>
+
+    <string name="tut_net_s1_explain">أدر القطع لتصل الطاقة من المركز إلى كل الأسلاك دون أي حلقة مغلقة.</string>
+    <string name="tut_net_s1_title">إلى أين تدير هذه الزاوية؟</string>
+    <string name="tut_net_s1_body">الزاوية العليا اليسرى تتجه للجدار. انقر عليها لتدور نحو الأسفل.</string>
+    <string name="tut_net_s2_title">وصّل الشبكة كلها</string>
+    <string name="tut_net_s2_body">انقر لتدوير القطع حتى تضيء جميع الأسلاك.</string>
+
+    <string name="tut_solo_s1_explain">كل صف وعمود ومربع 2×2 يحوي الأرقام 1–4 مرة واحدة فقط.</string>
+    <string name="tut_solo_s1_title">أين يوضع 1 في المربع العلوي الأيسر؟</string>
+    <string name="tut_solo_s1_body">الصف الثاني فيه 1 يميناً بالفعل. انقر الخانة الفارغة ثم اختر 1.</string>
+    <string name="tut_solo_s2_title">أكمل الشبكة 4×4</string>
+    <string name="tut_solo_s2_body">املأ الأرقام المتبقية دون تكرار.</string>
+
+    <string name="tut_tents_s1_explain">بجوار كل شجرة خيمة واحدة (ليس قطرياً). أرقام الحواف تعدّ الخيام في كل صف وعمود.</string>
+    <string name="tut_tents_s1_title">أين خيمة العمود الأول؟</string>
+    <string name="tut_tents_s1_body">العمود 1 يحتاج خيمة واحدة والمربع العلوي فقط يلامس شجرة. انقره.</string>
+    <string name="tut_tents_s2_explain">لا تتلامس الخيام أبداً — حتى عند الزوايا.</string>
+    <string name="tut_tents_s2_title">أي مربع هو عشب بالتأكيد؟</string>
+    <string name="tut_tents_s2_body">علّم العشب أسفل الخيمة (ضغط مطول أو وضع العشب).</string>
+    <string name="tut_tents_s3_title">ضع خيمتين أخريين</string>
+    <string name="tut_tents_s3_body">اربط الأشجار المتبقية بما يطابق أرقام الحواف.</string>
+
+    <string name="tut_slant_s1_explain">ضع \\ أو / في كل مربع. أرقام الزوايا تعدّ الخطوط الملامسة لها، وممنوع تشكيل حلقات.</string>
+    <string name="tut_slant_s1_title">أي خط يتجنب الصفر؟</string>
+    <string name="tut_slant_s1_body">الزاوية السفلى اليسرى 0 — لا يجوز لمسها. انقر لرسم \\.</string>
+    <string name="tut_slant_s2_explain">الزاوية العليا اليسرى هنا 0 أيضاً — الخط \\ سيلمسها.</string>
+    <string name="tut_slant_s2_title">أي خط يناسب هنا؟</string>
+    <string name="tut_slant_s2_body">ضع / (ضغط مطول أو اختر / خط).</string>
+    <string name="tut_slant_s3_title">أكمل البقية</string>
+    <string name="tut_slant_s3_body">طابق جميع أرقام الزوايا دون إغلاق أي حلقة.</string>
+
+    <string name="tut_galaxies_s1_explain">قسّم اللوح إلى مناطق؛ كل نقطة هي مركز التماثل الدقيق (180°) لمنطقتها.</string>
+    <string name="tut_galaxies_s1_title">أين تنتهي منطقة الزاوية؟</string>
+    <string name="tut_galaxies_s1_body">نقطة الزاوية تلامس الحافة فلا تمتد يميناً. انقر على الحد الأيمن.</string>
+    <string name="tut_galaxies_s2_title">قسّم بقية اللوح</string>
+    <string name="tut_galaxies_s2_body">أضف الجدران لتصبح النقاط الـ 3 في منتصف مناطقها تماماً.</string>
+
+    <!-- Waves 2–5 game titles & taglines (32 games) -->
+    <string name="game_lightup_title">المصابيح</string>
+    <string name="game_lightup_tagline">أضئ كل المربعات دون تداخل</string>
+    <string name="game_pattern_title">النقش</string>
+    <string name="game_pattern_tagline">لوّن الصورة حسب سلاسل الأرقام</string>
+    <string name="game_unruly_title">التوازن</string>
+    <string name="game_unruly_tagline">ساوِ الأسود والأبيض بلا ثلاثيات</string>
+    <string name="game_mosaic_title">الفسيفساء</string>
+    <string name="game_mosaic_tagline">ظلّل مربعات 3×3 حسب كل رقم</string>
+    <string name="game_range_title">المدى</string>
+    <string name="game_range_tagline">اقطع الرؤية لتطابق الأرقام</string>
+    <string name="game_singles_title">الفردي</string>
+    <string name="game_singles_tagline">أخفِ المكرر وأبقِ الأبيض متصلاً</string>
+    <string name="game_magnets_title">المغناطيس</string>
+    <string name="game_magnets_tagline">رتّب الأقطاب +/− دون تشابه متجاور</string>
+    <string name="game_undead_title">الوحوش</string>
+    <string name="game_undead_tagline">استنتج الوحوش عبر المرايا</string>
+    <string name="game_keen_title">كين</string>
+    <string name="game_keen_tagline">املأ الأرقام وفق حساب كل قفص</string>
+    <string name="game_towers_title">الأبراج</string>
+    <string name="game_towers_tagline">رتّب الارتفاعات حسب رؤية الحواف</string>
+    <string name="game_unequal_title">التباين</string>
+    <string name="game_unequal_tagline">ضع الأرقام وفق كل إشارة &lt;</string>
+    <string name="game_filling_title">الملء</string>
+    <string name="game_filling_tagline">كوّن مجموعات بحجم رقمها</string>
+    <string name="game_rect_title">المستطيلات</string>
+    <string name="game_rect_tagline">قسّم الشبكة لمستطيلات حسب المساحة</string>
+    <string name="game_dominosa_title">دومينوسا</string>
+    <string name="game_dominosa_tagline">اجمع كل قطعة دومينو مرة واحدة</string>
+    <string name="game_palisade_title">السياج</string>
+    <string name="game_palisade_tagline">سوّر مناطق متساوية حسب الأرقام</string>
+    <string name="game_map_title">الخريطة</string>
+    <string name="game_map_tagline">لوّن بأربعة ألوان دون تجاور</string>
+    <string name="game_pearl_title">اللؤلؤ</string>
+    <string name="game_pearl_tagline">مرّر حلقة واحدة بكل اللآلئ</string>
+    <string name="game_tracks_title">السكة</string>
+    <string name="game_tracks_tagline">مدّ سكة واحدة تطابق الأعداد</string>
+    <string name="game_signpost_title">اللافتات</string>
+    <string name="game_signpost_tagline">صل الأسهم من 1 حتى النهاية</string>
+    <string name="game_blackbox_title">الصندوق الأسود</string>
+    <string name="game_blackbox_tagline">حدد الكرات المخفية بأشعة الليزر</string>
+    <string name="game_untangle_title">فك العقد</string>
+    <string name="game_untangle_tagline">حرّك النقاط لإزالة التقاطعات</string>
+    <string name="game_netslide_title">انزلاق الشبكة</string>
+    <string name="game_netslide_tagline">أزِح الصفوف لتشغيل الشبكة</string>
+    <string name="game_guess_title">الشيفرة</string>
+    <string name="game_guess_tagline">اكشف رمز الألوان من التلميحات</string>
+    <string name="game_flood_title">الفيضان</string>
+    <string name="game_flood_tagline">وحّد اللوح في لون واحد</string>
+    <string name="game_fifteen_title">خمسة عشر</string>
+    <string name="game_fifteen_tagline">حرّك البلاط بالترتيب العددي</string>
+    <string name="game_sixteen_title">ستة عشر</string>
+    <string name="game_sixteen_tagline">لفّ الصفوف والأعمدة للترتيب</string>
+    <string name="game_twiddle_title">التدوير</string>
+    <string name="game_twiddle_tagline">أدر كتل 2×2 لاستعادة الترتيب</string>
+    <string name="game_flip_title">القلب</string>
+    <string name="game_flip_tagline">اقلب المجموعات لتضيء كلها</string>
+    <string name="game_cube_title">المكعب</string>
+    <string name="game_cube_tagline">دحرج المكعب لطلاء وجوهه الستة</string>
+    <string name="game_inertia_title">القصور</string>
+    <string name="game_inertia_tagline">انزلق للجواهر وتجنب الألغام</string>
+    <string name="game_pegs_title">الأوتاد</string>
+    <string name="game_pegs_tagline">اقفز فوق القطع حتى تبقى واحدة</string>
+    <string name="game_samegame_title">المتشابهات</string>
+    <string name="game_samegame_tagline">أزل مجموعات اللون المتطابق</string>
+
+    <!-- Additional mode labels -->
+    <string name="action_light">مصباح</string>
+    <string name="action_black">أسود</string>
+    <string name="action_white">أبيض</string>
+    <string name="action_plus">قطب</string>
+    <string name="action_place">وضع</string>
+    <string name="action_clear">مسح</string>
+    <string name="action_pair">زوج</string>
+    <string name="action_colour">لون</string>
+    <string name="action_track">سكة</string>
+    <string name="action_link">ربط</string>
+    <string name="action_ball">كرة</string>
+    <string name="action_drag">سحب</string>
+    <string name="action_slide">إزاحة</string>
+    <string name="action_slide_back">عكس</string>
+    <string name="action_flood">غمر</string>
+    <string name="action_rotate_ccw">يسار ↺</string>
+    <string name="action_rotate_cw">يمين ↻</string>
+    <string name="action_flip">قلب</string>
+    <string name="action_roll">دحرجة</string>
+    <string name="action_jump">قفز</string>
+
+    <!-- Waves 2–5 Socratic tutorials -->
+    <string name="tut_lightup_s1_explain">يضيء المصباح صفه وعموده حتى الجدار. رقم الجدار يعدّ المصابيح المجاورة، ولا يجوز تداخل مصباحين.</string>
+    <string name="tut_lightup_s1_title">أين يجب وضع مصباح؟</string>
+    <string name="tut_lightup_s1_body">الجدار 3 له 3 جهات مفتوحة فقط فتحتاج كلها لمصباح. انقر المربع العلوي الأيسر.</string>
+    <string name="tut_lightup_s2_title">أضئ بقية المربعات</string>
+    <string name="tut_lightup_s2_body">ضع المصابيح حتى يضيء كل مربع أبيض دون تعارض.</string>
+
+    <string name="tut_pattern_s1_explain">توضح الأرقام أطوال السلاسل السوداء في كل صف وعمود، ويفصل بينها مربع أبيض على الأقل.</string>
+    <string name="tut_pattern_s1_title">أي مربع أسود بالتأكيد؟</string>
+    <string name="tut_pattern_s1_body">الصف الأول يحتاج سلسلة من 2 داخل 3 مربعات، لذا المنتصف أسود دائماً. انقره.</string>
+    <string name="tut_pattern_s2_title">أكمل النقش 3×3</string>
+    <string name="tut_pattern_s2_body">لوّن الأسود وعلّم الأبيض (ضغط مطول أو بدّل الوضع) حسب الأرقام.</string>
+
+    <string name="tut_unruly_s1_explain">كل صف وعمود فيه عدد متساوٍ من الأسود والأبيض، وممنوع وجود 3 متتالية من نفس اللون.</string>
+    <string name="tut_unruly_s1_title">كيف تمنع ثلاثة بيضاء متتالية؟</string>
+    <string name="tut_unruly_s1_body">المربعان في الأسفل أبيضان. انقر المربع فوقهما لتلوينه بالأسود.</string>
+    <string name="tut_unruly_s2_title">وازن اللوح بالكامل</string>
+    <string name="tut_unruly_s2_body">أكمل بـ 3 سوداء و3 بيضاء في كل خط دون ثلاثيات.</string>
+
+    <string name="tut_mosaic_s1_explain">كل رقم يعدّ المربعات السوداء في مربعه 3×3 (بما فيها نفسه).</string>
+    <string name="tut_mosaic_s1_title">ماذا يعني الرقم 0؟</string>
+    <string name="tut_mosaic_s1_body">لا توجد أي مربعات سوداء حوله. علّم الزاوية العليا اليسرى بيضاء (ضغط مطول أو وضع أبيض).</string>
+    <string name="tut_mosaic_s2_title">أكمل الفسيفساء</string>
+    <string name="tut_mosaic_s2_body">حدّد الأسود والأبيض حتى يطابق كل رقم.</string>
+
+    <string name="tut_range_s1_explain">يعدّ الرقم المربعات البيضاء المرئية في الاتجاهات الأربعة (بما فيها نفسه). المربعات السوداء لا تتلامس جانبياً.</string>
+    <string name="tut_range_s1_title">أي مربع يجب إغلاقه؟</string>
+    <string name="tut_range_s1_body">رقم الصف الأول يرى أبعد مما يجب يميناً. انقر الزاوية لوضع جدار.</string>
+    <string name="tut_range_s2_title">اضبط كل خطوط الرؤية</string>
+    <string name="tut_range_s2_body">ضع بقية الجدران دون تلامس جانبي أو فصل الأبيض.</string>
+
+    <string name="tut_singles_s1_explain">ظلّل الأرقام المكررة كي لا يتكرر رقم في صف أو عمود. الأسود لا يتلامس والأبيض يبقى متصلاً.</string>
+    <string name="tut_singles_s1_title">أي مكرر يجب إخفاؤه؟</string>
+    <string name="tut_singles_s1_body">في الصف الأول رقمان 3 متجاوران. انقر على الـ 3 المضيء لتظليله.</string>
+    <string name="tut_singles_s2_title">أزل بقية المكررات</string>
+    <string name="tut_singles_s2_body">ظلّل التكرارات حتى تصبح كل الصفوف والأعمدة فريدة.</string>
+
+    <string name="tut_magnets_s1_explain">كل قطعة دومينو هي +/− أو فارغة. الأقطاب المتشابهة لا تتلامس. أرقام الحواف تعدّ + و−.</string>
+    <string name="tut_magnets_s1_title">أين تضع القطب +؟</string>
+    <string name="tut_magnets_s1_body">انقر النصف المضيء لوضع + (ويصبح شريكه − تلقائياً).</string>
+    <string name="tut_magnets_s2_title">وازن جميع الأقطاب</string>
+    <string name="tut_magnets_s2_body">ضع بقية المغناطيسات وفق الحواف دون تلامس أقطاب متشابهة.</string>
+
+    <string name="tut_undead_s1_explain">ضع الأشباح أو مصاصي الدماء أو الزومبي. الحواف تعدّ الوحوش المرئية: الشبح يُرى في المرآة فقط، مصاص الدماء لا يُرى فيها، والزومبي يُرى دائماً.</string>
+    <string name="tut_undead_s1_title">أي وحش يناسب الزاوية؟</string>
+    <string name="tut_undead_s1_body">انقر المربع في أعلى اليسار ثم اختر «مصاص دماء» بالأسفل.</string>
+    <string name="tut_undead_s2_title">املأ الغرفة المسكونة</string>
+    <string name="tut_undead_s2_body">ضع بقية الوحوش لتطابق الأعداد والانعكاسات.</string>
+
+    <string name="tut_keen_s1_explain">املأ 1–4 مرة واحدة بكل صف وعمود بحيث تعطي أرقام كل قفص هدفه بالعملية الظاهرة.</string>
+    <string name="tut_keen_s1_title">أي رقم يبدأ الزاوية؟</string>
+    <string name="tut_keen_s1_body">انقر الزاوية العليا اليسرى ثم اختر 4 بالأسفل.</string>
+    <string name="tut_keen_s2_title">حلّ جميع الأقفاص</string>
+    <string name="tut_keen_s2_body">املأ الأرقام 1–4 لتحقيق كل الحسابات دون تكرار.</string>
+
+    <string name="tut_towers_s1_explain">ضع الارتفاعات 1–4 دون تكرار. رقم الحافة يعدّ الأبراج الأعلى المرئية من تلك الجهة.</string>
+    <string name="tut_towers_s1_title">ماذا يكشف الرقم 1؟</string>
+    <string name="tut_towers_s1_body">رؤية برج واحد تعني أن الأعلى (4) يقف في المقدمة. انقر الزاوية ثم 4.</string>
+    <string name="tut_towers_s2_title">أكمل الأفق</string>
+    <string name="tut_towers_s2_body">املأ بقية الارتفاعات لتطابق كل الحواف.</string>
+
+    <string name="tut_unequal_s1_explain">املأ 1–3 مرة واحدة بكل صف وعمود مع احترام كل إشارة &gt; بين الجيران.</string>
+    <string name="tut_unequal_s1_title">أين أكبر رقم؟</string>
+    <string name="tut_unequal_s1_body">الوسط أكبر من المربع على يساره، والمربع تحته أكبر منه. ضع 3 تحت الوسط.</string>
+    <string name="tut_unequal_s2_title">أكمل الشبكة 3×3</string>
+    <string name="tut_unequal_s2_body">املأ بقية الأرقام مع مراعاة جميع الإشارات.</string>
+
+    <string name="tut_filling_s1_explain">كل مجموعة متصلة من نفس الرقم يجب أن تساوي مساحتها ذلك الرقم، ولا تتلامس مجموعتان بنفس الرقم.</string>
+    <string name="tut_filling_s1_title">أين يتمدد الرقم 2؟</string>
+    <string name="tut_filling_s1_body">الرقم 2 في الزاوية يحتاج مربعاً ثانياً بجانبه. انقر الخانة الفارغة ثم 2.</string>
+    <string name="tut_filling_s2_title">املأ كل المناطق</string>
+    <string name="tut_filling_s2_body">أكمل الشبكة ليطابق حجم كل منطقة رقمها.</string>
+
+    <string name="tut_rect_s1_explain">قسّم اللوح إلى مستطيلات، يحتوي كل مستطيل على رقم واحد يساوي مساحته بالضبط.</string>
+    <string name="tut_rect_s1_title">ارسم أول مستطيل 1×2</string>
+    <string name="tut_rect_s1_body">اسحب عبر المربعين المضيئين في الصف الأول.</string>
+    <string name="tut_rect_s2_title">قسّم كامل اللوح</string>
+    <string name="tut_rect_s2_body">اسحب لتحيط كل رقم بمستطيل يطابق مساحته.</string>
+
+    <string name="tut_dominosa_s1_explain">اجمع الأرقام المتجاورة في قطع دومينو بحيث يظهر كل زوج (من 0-0 إلى 2-2) مرة واحدة فقط.</string>
+    <string name="tut_dominosa_s1_title">أي زوج فريد؟</string>
+    <string name="tut_dominosa_s1_body">انقر الحد بين الرقمين 1 المضيئين لتثبيت الدومينو 1–1.</string>
+    <string name="tut_dominosa_s2_title">اجمع بقية القطع</string>
+    <string name="tut_dominosa_s2_body">انقر الحدود حتى تغطي اللوح دون تكرار.</string>
+
+    <string name="tut_palisade_s1_explain">ضع سياجاً لتقسيم اللوح إلى مناطق من 3 مربعات. كل رقم يعدّ الأضلاع المسوّرة حول مربعه.</string>
+    <string name="tut_palisade_s1_title">أين يجب وضع سياج؟</string>
+    <string name="tut_palisade_s1_body">الرقم 3 في الزاوية يحتاج 3 جوانب مسوّرة. انقر الحد السفلي المضيء.</string>
+    <string name="tut_palisade_s2_title">أغلق جميع المناطق</string>
+    <string name="tut_palisade_s2_body">أكمل الأسوار لتكوين مناطق من 3 مربعات تطابق كل رقم.</string>
+
+    <string name="tut_map_s1_explain">لوّن كل منطقة بـ 4 ألوان بحيث لا تشترك منطقتان متجاورتان في نفس اللون.</string>
+    <string name="tut_map_s1_title">انسخ لوناً آمناً</string>
+    <string name="tut_map_s1_body">اسحب لون المنطقة في أعلى اليسار إلى المنطقة الفارغة. لا يوجد حد مشترك بينهما.</string>
+
+    <string name="tut_pearl_s1_explain">ارسم حلقة واحدة. عند اللؤلؤة السوداء تنعطف 90° وتمتد خطوتين؛ وعند البيضاء تمر مستقيماً ثم تنعطف في أحد الجانبين.</string>
+    <string name="tut_pearl_s1_title">ابدأ من الزاوية</string>
+    <string name="tut_pearl_s1_body">اسحب من اللؤلؤة في أعلى اليسار مربعاً لليمين. ارفع إصبعك ثم اسحب من اللؤلؤة نفسها مربعاً للأسفل.</string>
+    <string name="tut_pearl_s2_title">أغلق الحلقة الواحدة</string>
+    <string name="tut_pearl_s2_body">مرّ بكل اللآلئ لتشكيل مسار مغلق واحد.</string>
+
+    <string name="tut_tracks_s1_explain">صل المدخل A بالمخرج B بسكة متصلة. أرقام الحواف تعدّ مربعات السكة في كل صف وعمود.</string>
+    <string name="tut_tracks_s1_title">مدّ السكة من A</string>
+    <string name="tut_tracks_s1_body">يتجه المسار من A للأسفل. انقر الحد بين المربعين السفليين في العمود الأول.</string>
+    <string name="tut_tracks_s2_title">صل إلى المخرج B</string>
+    <string name="tut_tracks_s2_body">انقر الحدود لتصل إلى B وفق جميع الأعداد.</string>
+
+    <string name="tut_signpost_s1_explain">صل المربعات من 1 إلى 9 بالتتابع؛ كل سهم يشير مباشرة نحو الرقم التالي.</string>
+    <string name="tut_signpost_s1_title">إلى أين يشير 1؟</string>
+    <string name="tut_signpost_s1_body">اسحب من 1 قطرياً نحو المربع المضيء.</string>
+    <string name="tut_signpost_s2_title">أكمل السلسلة حتى 9</string>
+    <string name="tut_signpost_s2_body">اتبع الأسهم لربط 1 حتى 9 في مسار واحد.</string>
+
+    <string name="tut_blackbox_s1_explain">أطلق أشعة ليزر من الحافة لكشف الكرات المخفية. الإصابة المباشرة تمتص الشعاع والمرور بجوار كرة يحرفه 90°.</string>
+    <string name="tut_blackbox_s1_title">أطلق أول شعاع</string>
+    <string name="tut_blackbox_s1_body">انقر الحافة العلوية المضيئة لإطلاق شعاع في العمود 1.</string>
+    <string name="tut_blackbox_s2_title">ضع الكرة وتحقق</string>
+    <string name="tut_blackbox_s2_body">الحرف H يعني إصابة مباشرة! ضع كرة في العمود 1 ثم انقر زر التحقق بالزاوية.</string>
+
+    <string name="tut_untangle_s1_explain">اسحب النقاط بحرية حتى لا يتقاطع أي خطين.</string>
+    <string name="tut_untangle_s1_title">فكّ تقاطع الخطوط</string>
+    <string name="tut_untangle_s1_body">اسحب النقطة المضيئة إلى داخل المثلث لإزالة التقاطع.</string>
+
+    <string name="tut_netslide_s1_explain">أزِح صفوفاً أو أعمدة كاملة بشكل دائري حتى تتصل كل الأسلاك بالمركز.</string>
+    <string name="tut_netslide_s1_title">حاذِ الصف الأول</string>
+    <string name="tut_netslide_s1_body">انقر السهم المضيء يسار الصف 1 لتوصيل الشبكة.</string>
+
+    <string name="tut_guess_s1_explain">اكشف الشيفرة السرية. اسحب الألوان للصف الحالي ثم انقر المربع الأيمن للإرسال: أسود = موقع صحيح، أبيض = لون صحيح فقط.</string>
+    <string name="tut_guess_s1_title">ضع أول لون</string>
+    <string name="tut_guess_s1_body">اسحب الأحمر من اللوحة اليسرى إلى الخانة الأولى.</string>
+    <string name="tut_guess_s2_title">اكشف رمز الألوان الثلاثة</string>
+    <string name="tut_guess_s2_body">أكمل الصف وانقر المربع الأيمن حتى تجد الرمز السري.</string>
+
+    <string name="tut_flood_s1_explain">بدءاً من الزاوية العليا اليسرى، انقر أي لون مجاور لغمر منطقتك به.</string>
+    <string name="tut_flood_s1_title">وسّع منطقتك</string>
+    <string name="tut_flood_s1_body">انقر المربع المجاور المضيء لدمج لونه معك.</string>
+    <string name="tut_flood_s2_title">اغمر اللوح كاملاً</string>
+    <string name="tut_flood_s2_body">واصل اختيار الألوان حتى يصبح اللوح بلون واحد.</string>
+
+    <string name="tut_fifteen_s1_explain">انقر أي بلاطة بجوار الفراغ لإزاحتها ورتّب الأرقام من 1 إلى 8.</string>
+    <string name="tut_fifteen_s1_title">أزِح الرقم 7 يساراً</string>
+    <string name="tut_fifteen_s1_body">انقر البلاطة 7 لنقلها إلى الفراغ السفلي الأيسر.</string>
+    <string name="tut_fifteen_s2_title">أكمل الترتيب</string>
+    <string name="tut_fifteen_s2_body">أزِح البلاطة 8 إلى مكانها.</string>
+
+    <string name="tut_sixteen_s1_explain">انقر أسهم الحافة لإزاحة صف أو عمود كامل بشكل دائري.</string>
+    <string name="tut_sixteen_s1_title">رتّب الصف الأول</string>
+    <string name="tut_sixteen_s1_body">انقر السهم يمين الصف 1 لترتيب 1، 2، 3.</string>
+
+    <string name="tut_twiddle_s1_explain">انقر نقطة التقاء أربع بلاطات لتدوير الكتلة 2×2 عكس عقارب الساعة (ضغط مطول = مع عقارب الساعة).</string>
+    <string name="tut_twiddle_s1_title">أدر الكتلة العليا اليسرى</string>
+    <string name="tut_twiddle_s1_body">انقر المركز المضيء للكتلة 2×2 لترتيب الأرقام 1–9.</string>
+
+    <string name="tut_flip_s1_explain">النقر على مربع يقلب لونه مع نمط ثابت من جيرانه. اجعل جميع المربعات فاتحة.</string>
+    <string name="tut_flip_s1_title">جرّب قلباً واحداً</string>
+    <string name="tut_flip_s1_body">انقر الزاوية العليا اليمنى وشاهد الجيران التي تنقلب.</string>
+    <string name="tut_flip_s2_title">أضئ جميع البلاطات</string>
+    <string name="tut_flip_s2_body">استمر في القلب حتى تختفي المربعات الداكنة.</string>
+
+    <string name="tut_cube_s1_explain">انقر مربعاً مجاوراً لدحرجة المكعب. المربعات الزرقاء تطلي الوجه السفلي — اطلِ الوجوه الـ 6 كلها!</string>
+    <string name="tut_cube_s1_title">التقط أول وجه أزرق</string>
+    <string name="tut_cube_s1_body">انقر المربع الأزرق يمين المكعب ليتدحرج عليه.</string>
+    <string name="tut_cube_s2_title">اطلِ الوجوه الستة</string>
+    <string name="tut_cube_s2_body">اتبع الدرج الأزرق دون ترك الطلاء على المربعات الفارغة.</string>
+
+    <string name="tut_inertia_s1_explain">انقر بأي من الاتجاهات الـ 8 للانزلاق حتى يوقفك جدار أو دائرة توقف. اجمع الجواهر وتجنب الألغام.</string>
+    <string name="tut_inertia_s1_title">انزلق يميناً نحو الجوهرة</string>
+    <string name="tut_inertia_s1_body">انقر يمين الكرة لتنزلق على طول الصف العلوي حتى الجدار.</string>
+    <string name="tut_inertia_s2_title">اجمع آخر جوهرة</string>
+    <string name="tut_inertia_s2_body">انزلق للأسفل ثم لليسار لجمع الجوهرة الأخيرة بأمان.</string>
+
+    <string name="tut_pegs_s1_explain">اقفز أفقياً أو رأسياً فوق قطعة مجاورة إلى فتحة فارغة لإزالة القطعة التي قفزت فوقها.</string>
+    <string name="tut_pegs_s1_title">نفّذ قفزة الفوز</string>
+    <string name="tut_pegs_s1_body">اسحب القطعة المضيئة فوق جارتها إلى الفتحة الفارغة لتبقى قطعة واحدة.</string>
+
+    <string name="tut_samegame_s1_explain">انقر مجموعة من قطعتين متشابهتين أو أكثر لتحديدها ثم انقر مجدداً لإزالتها، وتنزل البقية لأسفل ويسار.</string>
+    <string name="tut_samegame_s1_title">أزل المجموعة العليا</string>
+    <string name="tut_samegame_s1_body">انقر القطعة المضيئة مرتين لإزالة الكتلة العليا كاملة.</string>
+    <string name="tut_samegame_s2_title">أفرغ اللوح بالكامل</string>
+    <string name="tut_samegame_s2_body">انقر المجموعة المتبقية مرتين لإنهاء اللوح.</string>
+</resources>

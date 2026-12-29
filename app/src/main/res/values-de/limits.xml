@@ -1,0 +1,4 @@
+<resources>
+    <string name="board_too_large">Das Spielfeld ist zu groß. Wähle eine kleinere Größe.</string>
+    <string name="dialog_copy_failed">Das Rätsel konnte nicht kopiert werden. Versuche ein kleineres Feld.</string>
+</resources>

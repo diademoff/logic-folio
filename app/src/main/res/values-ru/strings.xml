@@ -1,0 +1,481 @@
+<resources>
+    <string name="app_name">Logic Folio</string>
+    <string name="gallery_subtitle">Офлайн-коллекция логических задач</string>
+    <string name="daily_title">Задача дня</string>
+    <string name="daily_subtitle">Одна доска для всех сегодня</string>
+    <string name="daily_solved">Решено сегодня</string>
+    <string name="daily_play">Играть</string>
+
+    <string name="cat_all">Все</string>
+    <string name="cat_deduction">Дедукция</string>
+    <string name="cat_loops">Контуры и связи</string>
+    <string name="cat_numbers">Числа</string>
+    <string name="cat_regions">Области</string>
+    <string name="cat_spatial">Пространство</string>
+
+    <string name="badge_learn">Обучение</string>
+    <string name="badge_new">Новое</string>
+    <string name="badge_solved_count">Решено: %1$d</string>
+    <string name="badge_best_time">Рекорд %1$s</string>
+
+    <string name="settings_title">Оформление и отклик</string>
+    <string name="settings_theme">Тема</string>
+    <string name="settings_language">Язык</string>
+    <string name="settings_theme_system">Системная</string>
+    <string name="settings_theme_light">Бумага</string>
+    <string name="settings_theme_dark">Графит</string>
+    <string name="theme_short_light">Свет</string>
+    <string name="theme_short_auto">Авто</string>
+    <string name="theme_short_dark">Тьма</string>
+    <string name="settings_dynamic_color">Цвета Material You</string>
+    <string name="settings_dynamic_color_desc">Использовать цвета обоев для меню, сохраняя палитру поля</string>
+    <string name="settings_haptics">Тактильный отклик</string>
+    <string name="settings_haptics_desc">Лёгкие щелчки при ходах, тики при ведении и отклик ошибок</string>
+    <string name="settings_sound">Звуки ходов</string>
+    <string name="settings_sound_desc">Мягкие деревянные клики, нарастающий тон серии и аккорд победы</string>
+    <string name="settings_reduced_motion">Уменьшить анимации</string>
+    <string name="settings_reduced_motion_desc">Отключить пружинные всплески и волну победы</string>
+
+    <string name="cd_back">Назад</string>
+    <string name="cd_settings">Настройки</string>
+    <string name="cd_toggle_theme">Переключить день и ночь</string>
+    <string name="cd_tutorial">Интерактивное обучение</string>
+    <string name="cd_menu">Меню головоломки</string>
+    <string name="cd_undo">Отменить</string>
+    <string name="cd_redo">Повторить</string>
+    <string name="cd_hint">Подсказка</string>
+    <string name="cd_reset_zoom">Сбросить масштаб</string>
+
+    <string name="menu_new_game">Новая задача</string>
+    <string name="menu_restart">Начать заново</string>
+    <string name="menu_presets">Размеры и сложность</string>
+    <string name="menu_custom">Свои параметры…</string>
+    <string name="menu_share_import">Поделиться / импорт…</string>
+    <string name="menu_tutorial">Интерактивное обучение</string>
+    <string name="menu_solve">Показать решение</string>
+
+    <string name="btn_undo">Назад</string>
+    <string name="btn_redo">Вперёд</string>
+    <string name="btn_hint">Подсказка</string>
+    <string name="btn_fit">Вписать</string>
+    <string name="btn_cancel">Отмена</string>
+    <string name="btn_apply">Применить</string>
+    <string name="btn_close">Закрыть</string>
+    <string name="btn_skip">Пропустить</string>
+    <string name="btn_reset">Сбросить</string>
+    <string name="btn_copy_id">Копировать ID</string>
+    <string name="btn_copy_save">Копировать .sgtp</string>
+    <string name="btn_load">Загрузить</string>
+    <string name="btn_new_puzzle">Новая задача</string>
+    <string name="btn_start_playing">К игре</string>
+    <string name="btn_reveal_solution">Показать</string>
+
+    <string name="generating_board">Генерация уникального поля…</string>
+    <string name="solved_banner_title">Задача решена!</string>
+    <string name="solved_banner_time">Время %1$s</string>
+    <string name="game_over">Игра окончена</string>
+    <string name="lost_banner_title">Сработала мина</string>
+    <string name="lost_banner_hint">Отмените последний ход или начните поле заново</string>
+
+    <string name="dialog_presets_title">Выбор сложности</string>
+    <string name="dialog_custom_title">Свои параметры</string>
+    <string name="dialog_share_title">Поделиться и импорт</string>
+    <string name="dialog_share_label">ID задачи или текст сохранения .sgtp</string>
+    <string name="dialog_copied">Скопировано в буфер</string>
+    <string name="dialog_solve_title">Показать решение?</string>
+    <string name="dialog_solve_body">Всё поле будет заполнено готовым решением.</string>
+
+    <string name="tut_step_counter">Шаг %1$d из %2$d</string>
+    <string name="tut_done_title">Готово к игре!</string>
+    <string name="tut_done_body">Учебное поле решено. Теперь можно переходить к полным задачам.</string>
+    <string name="tut_free_finish_badge">Теперь сам</string>
+    <string name="tut_badge_rule">Правило</string>
+    <string name="tut_badge_question">Вопрос</string>
+    <string name="tut_btn_got_it">Понятно →</string>
+    <string name="tut_coach_tap">Нажмите на пульсирующую метку</string>
+    <string name="tut_coach_edge">Нажмите на подсвеченную границу</string>
+    <string name="tut_coach_long_press">Удерживайте метку (или выберите режим внизу)</string>
+    <string name="tut_coach_drag">Проведите пальцем по стрелке</string>
+
+    <!-- Game titles & taglines -->
+    <string name="game_mines_title">Сапёр</string>
+    <string name="game_mines_tagline">Вычислите все мины чистой логикой без угадывания</string>
+    <string name="game_loopy_title">Контур</string>
+    <string name="game_loopy_tagline">Проведите один замкнутый непрерывный контур</string>
+    <string name="game_bridges_title">Мосты</string>
+    <string name="game_bridges_tagline">Соедините все острова нужным числом мостов</string>
+    <string name="game_net_title">Сеть</string>
+    <string name="game_net_tagline">Поворачивайте плитки, чтобы запитать все узлы</string>
+    <string name="game_solo_title">Судоку</string>
+    <string name="game_solo_tagline">Заполните сетку без повторов чисел</string>
+    <string name="game_tents_title">Палатки</string>
+    <string name="game_tents_tagline">Поставьте по одной палатке рядом с каждым деревом</string>
+    <string name="game_slant_title">Диагонали</string>
+    <string name="game_slant_tagline">Расставьте наклонные линии без петель</string>
+    <string name="game_galaxies_title">Галактики</string>
+    <string name="game_galaxies_tagline">Разбейте поле на симметричные области</string>
+
+    <!-- Primary / secondary mode labels -->
+    <string name="key_ghost">Призрак</string>
+    <string name="key_vampire">Вампир</string>
+    <string name="key_zombie">Зомби</string>
+    <string name="key_mark_all">Все метки</string>
+    <string name="key_jumble">Перемешать</string>
+    <string name="key_labels">Подписи</string>
+    <string name="key_colors">Цвета</string>
+    <string name="key_grid">Сетка</string>
+    <string name="key_solve_from_here">Решить отсюда</string>
+
+    <string name="action_reveal">Открыть</string>
+    <string name="action_flag">Флаг</string>
+    <string name="action_line">Линия</string>
+    <string name="action_cross">Крест</string>
+    <string name="action_bridge">Мост</string>
+    <string name="action_mark">Метка</string>
+    <string name="action_rotate_left">Поворот</string>
+    <string name="action_lock">Замок</string>
+    <string name="action_number">Цифра</string>
+    <string name="action_pencil">Заметка</string>
+    <string name="action_tent">Палатка</string>
+    <string name="action_grass">Трава</string>
+    <string name="action_backslash">\\ Линия</string>
+    <string name="action_slash">/ Линия</string>
+    <string name="action_wall">Стена</string>
+
+    <!-- Tutorial nudges -->
+    <string name="tut_hint_use_flag">Удерживайте нажатие или переключите режим внизу</string>
+    <string name="tut_hint_tap_spotlight">Нажмите внутри подсвеченной области</string>
+    <string name="tut_hint_drag_islands">Проведи пальцем от одной выделенной точки к другой</string>
+    <string name="tut_hint_select_and_type">Нажми выделенную клетку и выбери ответ внизу</string>
+    <string name="tut_hint_tap_border">Нажмите прямо на границу между двумя выделенными клетками</string>
+
+    <!-- Tutorial lessons (Socratic Explain -> Ask) -->
+    <string name="tut_mines_s1_explain">Число показывает, сколько мин спрятано среди его 8 соседних клеток.</string>
+    <string name="tut_mines_s1_title">Где мина?</string>
+    <string name="tut_mines_s1_body">У выделенной «1» осталась лишь одна закрытая соседка. Отметь её флагом (удерживай или нажми «Флаг»).</string>
+    <string name="tut_mines_s2_explain">Когда все мины вокруг числа найдены, остальные его соседи точно безопасны.</string>
+    <string name="tut_mines_s2_title">Куда безопасно нажать?</string>
+    <string name="tut_mines_s2_body">Мина у единицы над флагом уже отмечена. Открой клетку справа от флага.</string>
+    <string name="tut_mines_s3_title">Теперь сам</string>
+    <string name="tut_mines_s3_body">Открой 2 оставшиеся безопасные клетки.</string>
+
+    <string name="tut_loopy_s1_explain">Нужен один замкнутый контур. Число = сколько сторон клетки в контуре. Вокруг 0 линий нет.</string>
+    <string name="tut_loopy_s1_title">Где точно есть линия?</string>
+    <string name="tut_loopy_s1_body">Под «3» стоит «0» — снизу линии нет. Проведи верхнюю грань вокруг «3».</string>
+    <string name="tut_loopy_s2_explain">В одном углу контур не может разветвляться на 3 линии.</string>
+    <string name="tut_loopy_s2_title">Какую грань нужно исключить?</string>
+    <string name="tut_loopy_s2_body">Вычеркни лишнюю грань слева у верхнего угла (удерживай или выбери «Крест»).</string>
+    <string name="tut_loopy_s3_title">Замкни контур сам</string>
+    <string name="tut_loopy_s3_body">Обведи обе тройки и соедини их в одну петлю.</string>
+
+    <string name="tut_bridges_s1_explain">Число на острове — сколько мостов к нему подходит. Все острова образуют одну сеть.</string>
+    <string name="tut_bridges_s1_title">Куда пойдёт мост от «1»?</string>
+    <string name="tut_bridges_s1_body">У верхнего «1» единственный сосед справа. Проведи пальцем от 1 к 2.</string>
+    <string name="tut_bridges_s2_title">Соедини остальные острова</string>
+    <string name="tut_bridges_s2_body">Протяни мосты так, чтобы числа на каждом острове совпали.</string>
+
+    <string name="tut_net_s1_explain">Поворачивай плитки, чтобы ток из центра дошёл до всех концов без замкнутых петель.</string>
+    <string name="tut_net_s1_title">Куда повернуть угловой провод?</string>
+    <string name="tut_net_s1_body">В левом верхнем углу провод упирается в стену. Нажми на него, чтобы повернуть вниз.</string>
+    <string name="tut_net_s2_title">Запитай всю сеть</string>
+    <string name="tut_net_s2_body">Поворачивай плитки, пока все провода не загорятся.</string>
+
+    <string name="tut_solo_s1_explain">В каждой строке, столбце и блоке 2×2 цифры 1–4 встречаются ровно по одному разу.</string>
+    <string name="tut_solo_s1_title">Куда встанет «1» в верхнем левом блоке?</string>
+    <string name="tut_solo_s1_body">Во второй строке «1» уже есть справа. Нажми свободную клетку и выбери 1 внизу.</string>
+    <string name="tut_solo_s2_title">Заполни поле 4×4 сам</string>
+    <string name="tut_solo_s2_body">Допиши оставшиеся цифры без повторов.</string>
+
+    <string name="tut_tents_s1_explain">У каждого дерева рядом (не по диагонали) стоит палатка. Числа по краям — сколько палаток в ряду.</string>
+    <string name="tut_tents_s1_title">Где палатка в первом столбце?</string>
+    <string name="tut_tents_s1_body">В 1-м столбце нужна 1 палатка, и только верхняя клетка рядом с деревом. Нажми на неё.</string>
+    <string name="tut_tents_s2_explain">Палатки никогда не касаются друг друга — даже углами.</string>
+    <string name="tut_tents_s2_title">Где точно пустая трава?</string>
+    <string name="tut_tents_s2_body">Отметь пустую клетку под палаткой (удерживай или выбери «Трава»).</string>
+    <string name="tut_tents_s3_title">Поставь ещё 2 палатки</string>
+    <string name="tut_tents_s3_body">Подбери палатки к двум оставшимся деревьям по числам краёв.</string>
+
+    <string name="tut_slant_s1_explain">В каждой клетке ставится \\ или /. Число в углу = сколько линий к нему подходит. Циклы запрещены.</string>
+    <string name="tut_slant_s1_title">Какую линию выбрать у нуля?</string>
+    <string name="tut_slant_s1_body">В левом нижнем углу клетки стоит «0» — туда линия идти не может. Нажми для \\.</string>
+    <string name="tut_slant_s2_explain">У верхнего левого угла правой клетки тоже «0» — линия \\ задела бы его.</string>
+    <string name="tut_slant_s2_title">Какая линия подойдёт здесь?</string>
+    <string name="tut_slant_s2_body">Поставь / (удерживай клетку или выбери «/ Линия»).</string>
+    <string name="tut_slant_s3_title">Дострой все клетки</string>
+    <string name="tut_slant_s3_body">Заполни оставшиеся клетки по числам в углах без петель.</string>
+
+    <string name="tut_galaxies_s1_explain">Раздели поле на области. Каждая точка — центр симметрии своей фигуры (поворот на 180°).</string>
+    <string name="tut_galaxies_s1_title">Где граница угловой области?</string>
+    <string name="tut_galaxies_s1_body">Точка в углу упирается в край поля, поэтому область не растёт вправо. Нажми на границу справа.</string>
+    <string name="tut_galaxies_s2_title">Раздели оставшееся поле</string>
+    <string name="tut_galaxies_s2_body">Поставь стены так, чтобы все 3 точки стали центрами своих фигур.</string>
+
+    <!-- Waves 2–5 game titles & taglines (32 games) -->
+    <string name="game_lightup_title">Фонари</string>
+    <string name="game_lightup_tagline">Освети всё поле, не ослепляя лампы</string>
+    <string name="game_pattern_title">Японский кроссворд</string>
+    <string name="game_pattern_tagline">Восстанови рисунок по числам серий</string>
+    <string name="game_unruly_title">Баланс</string>
+    <string name="game_unruly_tagline">Поровну чёрных и белых, без троек</string>
+    <string name="game_mosaic_title">Мозаика</string>
+    <string name="game_mosaic_tagline">Закрась блоки 3×3 по числу соседей</string>
+    <string name="game_range_title">Обзор</string>
+    <string name="game_range_tagline">Ограничь видимость стенами по числам</string>
+    <string name="game_singles_title">Одиночки</string>
+    <string name="game_singles_tagline">Убери повторы, не разрывая белое поле</string>
+    <string name="game_magnets_title">Магниты</string>
+    <string name="game_magnets_tagline">Расставь полюса +/− без совпадений</string>
+    <string name="game_undead_title">Нежить</string>
+    <string name="game_undead_tagline">Вычисли монстров по отражениям</string>
+    <string name="game_keen_title">Кин</string>
+    <string name="game_keen_tagline">Впиши цифры по арифметике блоков</string>
+    <string name="game_towers_title">Башни</string>
+    <string name="game_towers_tagline">Расставь высоты по виду с краёв</string>
+    <string name="game_unequal_title">Неравенства</string>
+    <string name="game_unequal_tagline">Заполни поле с учётом знаков &lt;</string>
+    <string name="game_filling_title">Заливка</string>
+    <string name="game_filling_tagline">Разбей поле на группы по их размеру</string>
+    <string name="game_rect_title">Прямоугольники</string>
+    <string name="game_rect_tagline">Раздели сетку на области по площади</string>
+    <string name="game_dominosa_title">Доминоса</string>
+    <string name="game_dominosa_tagline">Собери полный набор костей домино</string>
+    <string name="game_palisade_title">Частокол</string>
+    <string name="game_palisade_tagline">Огороди равные области по числам</string>
+    <string name="game_map_title">Карта</string>
+    <string name="game_map_tagline">Раскрась в 4 цвета без совпадений</string>
+    <string name="game_pearl_title">Жемчуг</string>
+    <string name="game_pearl_tagline">Проведи петлю через чёрные и белые</string>
+    <string name="game_tracks_title">Рельсы</string>
+    <string name="game_tracks_tagline">Проложи путь от A до B по счётчикам</string>
+    <string name="game_signpost_title">Указатели</string>
+    <string name="game_signpost_tagline">Свяжи стрелки от 1 до конца</string>
+    <string name="game_blackbox_title">Чёрный ящик</string>
+    <string name="game_blackbox_tagline">Найди скрытые шары лучами лазера</string>
+    <string name="game_untangle_title">Распутай</string>
+    <string name="game_untangle_tagline">Перетащи точки, убрав пересечения</string>
+    <string name="game_netslide_title">Сдвиг сети</string>
+    <string name="game_netslide_tagline">Сдвигай ряды, чтобы запитать сеть</string>
+    <string name="game_guess_title">Код</string>
+    <string name="game_guess_tagline">Угадай цветовой код по подсказкам</string>
+    <string name="game_flood_title">Потоп</string>
+    <string name="game_flood_tagline">Залей всё поле одним цветом за ходы</string>
+    <string name="game_fifteen_title">Пятнашки</string>
+    <string name="game_fifteen_tagline">Сдвинь плитки по порядку чисел</string>
+    <string name="game_sixteen_title">Шестнадцать</string>
+    <string name="game_sixteen_tagline">Циклично сдвигай ряды до порядка</string>
+    <string name="game_twiddle_title">Крутилка</string>
+    <string name="game_twiddle_tagline">Вращай блоки 2×2 до нужного порядка</string>
+    <string name="game_flip_title">Переворот</string>
+    <string name="game_flip_tagline">Сделай все плитки светлыми</string>
+    <string name="game_cube_title">Куб</string>
+    <string name="game_cube_tagline">Катай куб и окрась все 6 граней</string>
+    <string name="game_inertia_title">Инерция</string>
+    <string name="game_inertia_tagline">Скользи к кристаллам, минуя мины</string>
+    <string name="game_pegs_title">Колышки</string>
+    <string name="game_pegs_tagline">Перепрыгивай фишки до одной последней</string>
+    <string name="game_samegame_title">Одинаковые</string>
+    <string name="game_samegame_tagline">Убирай группы одного цвета с поля</string>
+
+    <!-- Additional mode labels -->
+    <string name="action_light">Лампа</string>
+    <string name="action_black">Чёрный</string>
+    <string name="action_white">Белый</string>
+    <string name="action_plus">Полюс</string>
+    <string name="action_place">Ставить</string>
+    <string name="action_clear">Стереть</string>
+    <string name="action_pair">Пара</string>
+    <string name="action_colour">Цвет</string>
+    <string name="action_track">Путь</string>
+    <string name="action_link">Связь</string>
+    <string name="action_ball">Шар</string>
+    <string name="action_drag">Тянуть</string>
+    <string name="action_slide">Сдвиг</string>
+    <string name="action_slide_back">Назад</string>
+    <string name="action_flood">Залить</string>
+    <string name="action_rotate_ccw">Влево ↺</string>
+    <string name="action_rotate_cw">Вправо ↻</string>
+    <string name="action_flip">Перевернуть</string>
+    <string name="action_roll">Катить</string>
+    <string name="action_jump">Прыжок</string>
+
+    <!-- Waves 2–5 Socratic tutorials -->
+    <string name="tut_lightup_s1_explain">Лампа светит по строке и столбцу до стены. Число на стене — сколько ламп рядом. Лампы не должны светить друг на друга.</string>
+    <string name="tut_lightup_s1_title">Где обязательно стоит лампа?</string>
+    <string name="tut_lightup_s1_body">У стены «3» всего 3 открытых стороны — лампы нужны на всех трёх. Нажми верхнюю левую клетку.</string>
+    <string name="tut_lightup_s2_title">Освети остальное поле</string>
+    <string name="tut_lightup_s2_body">Расставь лампы так, чтобы каждая белая клетка была освещена без конфликтов.</string>
+
+    <string name="tut_pattern_s1_explain">Числа показывают длины чёрных серий в строке или столбце, разделённых минимум одной белой клеткой.</string>
+    <string name="tut_pattern_s1_title">Какая клетка точно чёрная?</string>
+    <string name="tut_pattern_s1_body">В 1-й строке серия из 2 на 3 клетках всегда захватывает центр. Нажми на него.</string>
+    <string name="tut_pattern_s2_title">Дорисуй узор 3×3</string>
+    <string name="tut_pattern_s2_body">Закрась чёрные и отметь белые (удерживай или смени режим) по всем числам.</string>
+
+    <string name="tut_unruly_s1_explain">В каждом ряду и столбце поровну чёрных и белых клеток, и никогда нет 3 одинаковых подряд.</string>
+    <string name="tut_unruly_s1_title">Как избежать трёх белых подряд?</string>
+    <string name="tut_unruly_s1_body">Подсвеченные клетки внизу белые. Нажми верхнюю клетку над ними, чтобы сделать её чёрной.</string>
+    <string name="tut_unruly_s2_title">Сбалансируй всё поле</string>
+    <string name="tut_unruly_s2_body">Раскрась остальное: по 3 чёрных и 3 белых в каждом ряду без троек.</string>
+
+    <string name="tut_mosaic_s1_explain">Число показывает, сколько чёрных клеток в квадрате 3×3 вокруг него (включая саму клетку).</string>
+    <string name="tut_mosaic_s1_title">Что означает ноль?</string>
+    <string name="tut_mosaic_s1_body">Рядом с 0 нет чёрных клеток. Отметь верхнюю левую белой (удерживай или режим «Белый»).</string>
+    <string name="tut_mosaic_s2_title">Дособирай мозаику</string>
+    <string name="tut_mosaic_s2_body">Отметь чёрные и белые клетки, чтобы совпало каждое число.</string>
+
+    <string name="tut_range_s1_explain">Число — сколько белых клеток видно в 4 стороны (включая саму). Чёрные стены не касаются сторонами.</string>
+    <string name="tut_range_s1_title">Какую клетку нужно закрыть?</string>
+    <string name="tut_range_s1_body">Число в 1-й строке видит слишком далеко вправо. Нажми угол, чтобы поставить стену.</string>
+    <string name="tut_range_s2_title">Подбери все стены</string>
+    <string name="tut_range_s2_body">Поставь оставшиеся чёрные клетки без соседства сторон и разрыва белой области.</string>
+
+    <string name="tut_singles_s1_explain">Закрась повторы, чтобы в каждом ряду и столбце цифры не повторялись. Чёрные не касаются; белые связаны.</string>
+    <string name="tut_singles_s1_title">Какой повтор нужно убрать?</string>
+    <string name="tut_singles_s1_body">В 1-й строке две «3» рядом. Нажми подсвеченную «3», чтобы закрасить её.</string>
+    <string name="tut_singles_s2_title">Убери остальные повторы</string>
+    <string name="tut_singles_s2_body">Закрась лишние числа так, чтобы в каждом ряду остались только уникальные.</string>
+
+    <string name="tut_magnets_s1_explain">Каждая кость — магнит (+/−) или пуста. Одинаковые полюса не касаются. Числа по краям считают + и −.</string>
+    <string name="tut_magnets_s1_title">Куда поставить полюс +?</string>
+    <string name="tut_magnets_s1_body">Нажми подсвеченную половину кости — она станет +, а вторая автоматически −.</string>
+    <string name="tut_magnets_s2_title">Расставь остальные магниты</string>
+    <string name="tut_magnets_s2_body">Совмести счётчики по краям без касания одинаковых полюсов.</string>
+
+    <string name="tut_undead_s1_explain">Числа у края показывают, скольких видно. Призрак виден лишь в зеркале, вампир — без него, зомби — всегда.</string>
+    <string name="tut_undead_s1_title">Кто прячется в углу?</string>
+    <string name="tut_undead_s1_body">Нажми верхнюю левую клетку, затем выбери «Вампир» внизу.</string>
+    <string name="tut_undead_s2_title">Заполни всю комнату</string>
+    <string name="tut_undead_s2_body">Расставь оставшихся монстров по счётчикам и лучам обзора.</string>
+
+    <string name="tut_keen_s1_explain">Впиши 1–4 без повторов в строках и столбцах. Числа в жирном блоке дают его цель через указанный знак.</string>
+    <string name="tut_keen_s1_title">Какая цифра идёт в верхний угол?</string>
+    <string name="tut_keen_s1_body">Нажми верхнюю левую клетку и выбери 4 внизу.</string>
+    <string name="tut_keen_s2_title">Реши все блоки</string>
+    <string name="tut_keen_s2_body">Заполни поле цифрами 1–4, соблюдая арифметику каждого блока.</string>
+
+    <string name="tut_towers_s1_explain">Впиши высоты 1–4 без повторов в строках и столбцах. Числа у краёв показывают, сколько башен видно.</string>
+    <string name="tut_towers_s1_title">Что означает подсказка «1»?</string>
+    <string name="tut_towers_s1_body">Видна только 1 башня — значит самая высокая (4) стоит первой. Нажми угол и выбери 4.</string>
+    <string name="tut_towers_s2_title">Дострой горизонт</string>
+    <string name="tut_towers_s2_body">Заполни оставшиеся высоты так, чтобы сошлись все числа по краям.</string>
+
+    <string name="tut_unequal_s1_explain">Впиши 1–3 без повторов в строках и столбцах. Остриё знака указывает на меньшее число.</string>
+    <string name="tut_unequal_s1_title">Где стоит наибольшая цифра?</string>
+    <string name="tut_unequal_s1_body">Внизу по центру число больше центрального, а в центре больше, чем слева. Поставь 3 внизу по центру.</string>
+    <string name="tut_unequal_s2_title">Заполни сетку 3×3</string>
+    <string name="tut_unequal_s2_body">Допиши оставшиеся цифры с учётом всех знаков неравенства.</string>
+
+    <string name="tut_filling_s1_explain">Каждая связная группа одинаковых цифр должна состоять ровно из стольких клеток. Одинаковые группы не касаются.</string>
+    <string name="tut_filling_s1_title">Куда растёт двойка?</string>
+    <string name="tut_filling_s1_body">Двойке в углу нужна вторая клетка рядом. Нажми подсвеченную клетку и выбери 2.</string>
+    <string name="tut_filling_s2_title">Заполни все области</string>
+    <string name="tut_filling_s2_body">Дострой сетку так, чтобы размер каждой группы совпал с её цифрой.</string>
+
+    <string name="tut_rect_s1_explain">Раздели поле на прямоугольники. В каждом ровно одно число, равное его площади в клетках.</string>
+    <string name="tut_rect_s1_title">Обведи первый прямоугольник 1×2</string>
+    <string name="tut_rect_s1_body">Протяни палец через две подсвеченные клетки первой строки.</string>
+    <string name="tut_rect_s2_title">Раздели остальное поле</string>
+    <string name="tut_rect_s2_body">Выделяй прямоугольники, пока каждое число не окажется в своей области.</string>
+
+    <string name="tut_dominosa_s1_explain">Объедини соседние цифры в кости домино так, чтобы каждая пара (от 0-0 до 2-2) встретилась ровно раз.</string>
+    <string name="tut_dominosa_s1_title">Какая пара встречается лишь раз?</string>
+    <string name="tut_dominosa_s1_body">Нажми границу между двумя подсвеченными единицами, чтобы собрать кость 1–1.</string>
+    <string name="tut_dominosa_s2_title">Собери остальные кости</string>
+    <string name="tut_dominosa_s2_body">Нажимай границы между парами, пока не закроешь всё поле без повторов.</string>
+
+    <string name="tut_palisade_s1_explain">Поставь заборы по линиям сетки, разделив поле на равные области по 3 клетки. Число — сколько сторон клетки огорожено.</string>
+    <string name="tut_palisade_s1_title">Где обязательно проходит забор?</string>
+    <string name="tut_palisade_s1_body">Угловой «3» нужны стены с 3 сторон. Нажми подсвеченную нижнюю границу.</string>
+    <string name="tut_palisade_s2_title">Дострой ограждения</string>
+    <string name="tut_palisade_s2_body">Добавь стены так, чтобы все области были по 3 клетки и числа совпали.</string>
+
+    <string name="tut_map_s1_explain">Раскрась все области 4 цветами так, чтобы соседи по границе не совпадали по цвету.</string>
+    <string name="tut_map_s1_title">Перенеси подходящий цвет</string>
+    <string name="tut_map_s1_body">Перетащи цвет из верхней левой области в пустую. У этих областей нет общей границы.</string>
+
+    <string name="tut_pearl_s1_explain">Замкни петлю. На чёрной — поворот и по 2 шага прямо. На белой — прямо, с поворотом хотя бы у одного соседа.</string>
+    <string name="tut_pearl_s1_title">Начни петлю из угла</string>
+    <string name="tut_pearl_s1_body">От верхней левой жемчужины проведи на клетку вправо. Отпусти палец и от той же жемчужины проведи вниз.</string>
+    <string name="tut_pearl_s2_title">Замкни единую петлю</string>
+    <string name="tut_pearl_s2_body">Соедини все жемчужины в один непрерывный контур.</string>
+
+    <string name="tut_tracks_s1_explain">Соедини вход A с выходом B одной линией рельсов. Числа по краям — сколько клеток пути в строке или столбце.</string>
+    <string name="tut_tracks_s1_title">Продли рельсы от входа A</string>
+    <string name="tut_tracks_s1_body">Путь от A поворачивает вниз. Нажми границу между двумя нижними клетками первого столбца.</string>
+    <string name="tut_tracks_s2_title">Доведи путь до выхода B</string>
+    <string name="tut_tracks_s2_body">Нажимай границы клеток, чтобы соединить A и B по числам краёв.</string>
+
+    <string name="tut_signpost_s1_explain">Соедини клетки от 1 до 9 по порядку. Стрелка в клетке указывает направление к следующему числу.</string>
+    <string name="tut_signpost_s1_title">Куда указывает единица?</string>
+    <string name="tut_signpost_s1_body">Протяни линию от клетки 1 по диагонали к подсвеченной цели.</string>
+    <string name="tut_signpost_s2_title">Дострой цепочку до 9</string>
+    <string name="tut_signpost_s2_body">Связывай стрелки, пока 1–9 не образуют единый маршрут.</string>
+
+    <string name="tut_blackbox_s1_explain">Запускай лазеры с краёв, чтобы найти скрытые шары. Прямое попадание поглощает луч; пролёт рядом отклоняет на 90°.</string>
+    <string name="tut_blackbox_s1_title">Сделай первый выстрел</string>
+    <string name="tut_blackbox_s1_body">Нажми подсвеченную клетку верхнего края, чтобы пустить луч вниз.</string>
+    <string name="tut_blackbox_s2_title">Отметь шар и проверь</string>
+    <string name="tut_blackbox_s2_body">H означает прямое попадание! Поставь шар в 1-м столбце и нажми проверку в углу.</string>
+
+    <string name="tut_untangle_s1_explain">Перетаскивай точки по экрану, пока не исчезнут все пересечения линий.</string>
+    <string name="tut_untangle_s1_title">Распутай граф</string>
+    <string name="tut_untangle_s1_body">Перетащи светящуюся точку внутрь треугольника, чтобы убрать пересечение.</string>
+
+    <string name="tut_netslide_s1_explain">Сдвигай целые строки и столбцы по кругу, пока все провода не подключатся к центру питания.</string>
+    <string name="tut_netslide_s1_title">Сдвинь 1-ю строку</string>
+    <string name="tut_netslide_s1_body">Нажми подсвеченную стрелку слева от первой строки, чтобы соединить сеть.</string>
+
+    <string name="tut_guess_s1_explain">Разгадай скрытый код. Перетащи цвета в текущую строку и нажми поле подсказок справа: чёрная — цвет и место, белая — только цвет.</string>
+    <string name="tut_guess_s1_title">Поставь первую фишку</string>
+    <string name="tut_guess_s1_body">Перетяни красный цвет из палитры слева в первую пустую ячейку.</string>
+    <string name="tut_guess_s2_title">Подбери код из 3 цветов</string>
+    <string name="tut_guess_s2_body">Заполни строку и нажимай поле справа, пока не угадаешь комбинацию.</string>
+
+    <string name="tut_flood_s1_explain">Начиная с верхнего левого угла, нажимай соседний цвет, чтобы перекрасить и расширить свою область.</string>
+    <string name="tut_flood_s1_title">Расширь область в углу</string>
+    <string name="tut_flood_s1_body">Нажми подсвеченную соседнюю клетку, чтобы слить её со своей областью.</string>
+    <string name="tut_flood_s2_title">Залей всё поле</string>
+    <string name="tut_flood_s2_body">Продолжай выбирать цвета, пока всё поле не станет однотонным.</string>
+
+    <string name="tut_fifteen_s1_explain">Нажми плитку рядом с пустым местом, чтобы сдвинуть её. Выстрой числа 1–8 по порядку.</string>
+    <string name="tut_fifteen_s1_title">Сдвинь плитку 7 влево</string>
+    <string name="tut_fifteen_s1_body">Нажми на плитку 7 — она сдвинется в пустой угол.</string>
+    <string name="tut_fifteen_s2_title">Заверши раскладку</string>
+    <string name="tut_fifteen_s2_body">Сдвинь плитку 8 на своё место.</string>
+
+    <string name="tut_sixteen_s1_explain">Нажимай стрелки по краям сетки, чтобы циклически сдвинуть всю строку или столбец.</string>
+    <string name="tut_sixteen_s1_title">Выровняй первую строку</string>
+    <string name="tut_sixteen_s1_body">Нажми стрелку справа от 1-й строки, чтобы выстроить 1, 2, 3 по порядку.</string>
+
+    <string name="tut_twiddle_s1_explain">Нажми на стык четырёх плиток, чтобы повернуть блок 2×2 против часовой стрелки (удерживай — по часовой).</string>
+    <string name="tut_twiddle_s1_title">Поверни верхний левый блок</string>
+    <string name="tut_twiddle_s1_body">Нажми подсвеченный центр блока 2×2, чтобы расставить числа 1–9.</string>
+
+    <string name="tut_flip_s1_explain">Нажатие переворачивает клетку вместе с заданным узором соседей. Сделай все клетки светлыми.</string>
+    <string name="tut_flip_s1_title">Попробуй переворот</string>
+    <string name="tut_flip_s1_body">Нажми верхнюю правую клетку и посмотри, какие соседи перевернулись.</string>
+    <string name="tut_flip_s2_title">Осветли всё поле</string>
+    <string name="tut_flip_s2_body">Продолжай нажимать клетки, пока не исчезнут все тёмные.</string>
+
+    <string name="tut_cube_s1_explain">Нажми соседнюю клетку, чтобы перекатить куб. Синяя клетка окрашивает нижнюю грань — собери краску на всех 6 гранях!</string>
+    <string name="tut_cube_s1_title">Окрась первую грань</string>
+    <string name="tut_cube_s1_body">Нажми синюю клетку справа от куба, чтобы перекатить его туда.</string>
+    <string name="tut_cube_s2_title">Окрась все 6 граней</string>
+    <string name="tut_cube_s2_body">Пройди по лесенке синих клеток, не теряя краску на пустых клетках.</string>
+
+    <string name="tut_inertia_s1_explain">Нажми в одном из 8 направлений — шар скользит до стены или стоп-круга. Собери все кристаллы, избегая мин.</string>
+    <string name="tut_inertia_s1_title">Проскользи вправо за кристаллом</string>
+    <string name="tut_inertia_s1_body">Нажми справа от шара, чтобы докатиться вдоль верхней строки до стены.</string>
+    <string name="tut_inertia_s2_title">Забери последний кристалл</string>
+    <string name="tut_inertia_s2_body">Проскользи вниз и влево, чтобы собрать оставшийся кристалл.</string>
+
+    <string name="tut_pegs_s1_explain">Перепрыгивай фишкой по горизонтали или вертикали через соседнюю в пустую лунку — перепрыгнутая убирается.</string>
+    <string name="tut_pegs_s1_title">Сделай победный прыжок</string>
+    <string name="tut_pegs_s1_body">Перетяни подсвеченную фишку через соседа в пустую лунку, оставив одну фишку.</string>
+
+    <string name="tut_samegame_s1_explain">Нажми на группу из 2+ одинаковых плиток, чтобы выделить, и нажми снова, чтобы убрать. Остальные падают вниз и влево.</string>
+    <string name="tut_samegame_s1_title">Убери верхнюю группу</string>
+    <string name="tut_samegame_s1_body">Нажми подсвеченную плитку дважды, чтобы очистить весь верхний блок.</string>
+    <string name="tut_samegame_s2_title">Очисти поле целиком</string>
+    <string name="tut_samegame_s2_body">Дважды нажми оставшуюся группу, чтобы завершить уровень.</string>
+</resources>

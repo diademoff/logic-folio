@@ -1,0 +1,4 @@
+<resources>
+    <string name="board_too_large">El tablero es demasiado grande. Elige un tamaño menor.</string>
+    <string name="dialog_copy_failed">No se pudo copiar el puzle. Prueba con un tablero más pequeño.</string>
+</resources>

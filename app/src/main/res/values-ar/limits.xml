@@ -1,0 +1,4 @@
+<resources>
+    <string name="board_too_large">لوحة اللعب كبيرة جدًا. اختر حجمًا أصغر.</string>
+    <string name="dialog_copy_failed">تعذّر نسخ اللغز. جرّب لوحة أصغر.</string>
+</resources>

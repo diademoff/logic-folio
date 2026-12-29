@@ -1,0 +1,4 @@
+<resources>
+    <string name="board_too_large">This board is too large. Choose a smaller size.</string>
+    <string name="dialog_copy_failed">Could not copy this puzzle. Try a smaller board.</string>
+</resources>

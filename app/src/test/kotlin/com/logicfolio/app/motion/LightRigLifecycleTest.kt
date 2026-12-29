@@ -1,0 +1,135 @@
+package com.logicfolio.app.motion
+
+import android.hardware.Sensor
+import android.hardware.SensorManager
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.logicfolio.app.theme.LogicFolioTheme
+import com.logicfolio.app.theme.ThemeMode
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSensor
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class LightRigLifecycleTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun listenOnlyWhileStartedAndMotionIsEnabled() {
+        val manager = shadowOf(requireNotNull(rule.activity.getSystemService(SensorManager::class.java)))
+        val sensor = ShadowSensor.newInstance(Sensor.TYPE_GAME_ROTATION_VECTOR)
+        manager.addSensor(sensor)
+        fun listenerCount() = manager.listeners.count { manager.hasListener(it, sensor) }
+
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        var reducedMotion by mutableStateOf(true)
+        rule.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        rule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                LogicFolioTheme(ThemeMode.LIGHT, dynamicColor = false, reducedMotion = reducedMotion) {}
+            }
+        }
+        rule.runOnIdle {
+            assertEquals(0, listenerCount())
+            reducedMotion = false
+        }
+        rule.runOnIdle {
+            assertEquals(1, listenerCount())
+            owner.lifecycle.currentState = Lifecycle.State.CREATED
+            assertEquals(0, listenerCount())
+            owner.lifecycle.currentState = Lifecycle.State.RESUMED
+            assertEquals(1, listenerCount())
+            reducedMotion = true
+        }
+        rule.runOnIdle { assertEquals(0, listenerCount()) }
+    }
+
+    @Test
+    fun systemMotionSettingControlsTheSensorWithoutRecreatingTheActivity() {
+        val manager = shadowOf(requireNotNull(rule.activity.getSystemService(SensorManager::class.java)))
+        val sensor = ShadowSensor.newInstance(Sensor.TYPE_GRAVITY)
+        manager.addSensor(sensor)
+        val resolver = rule.activity.contentResolver
+        val key = Settings.Global.ANIMATOR_DURATION_SCALE
+        val previous = Settings.Global.getString(resolver, key)
+        try {
+            Settings.Global.putFloat(resolver, key, 0f)
+            rule.setContent {
+                LogicFolioTheme(ThemeMode.LIGHT, dynamicColor = false, reducedMotion = false) {}
+            }
+            fun assertListeners(expected: Int) = rule.runOnIdle {
+                assertEquals(expected, manager.listeners.count { manager.hasListener(it, sensor) })
+            }
+            assertListeners(0)
+            for (scale in listOf(1f, 0f, 1f)) {
+                Settings.Global.putFloat(resolver, key, scale)
+                resolver.notifyChange(Settings.Global.getUriFor(key), null)
+                assertListeners(if (scale == 0f) 0 else 1)
+            }
+            val scenario = rule.activityRule.scenario
+            scenario.moveToState(Lifecycle.State.CREATED)
+            assertListeners(0)
+            Settings.Global.putFloat(resolver, key, 0f)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            assertListeners(0)
+        } finally {
+            Settings.Global.putString(resolver, key, previous)
+        }
+    }
+
+    @Test
+    fun disablingMotionWhileStoppedDoesNotStartTheSensorEvenForOneFrame() {
+        val manager = shadowOf(requireNotNull(rule.activity.getSystemService(SensorManager::class.java)))
+        val sensor = ShadowSensor.newInstance(Sensor.TYPE_GAME_ROTATION_VECTOR)
+        manager.addSensor(sensor)
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        val resolver = rule.activity.contentResolver
+        val key = Settings.Global.ANIMATOR_DURATION_SCALE
+        val previous = Settings.Global.getString(resolver, key)
+        fun listenerCount() = manager.listeners.count { manager.hasListener(it, sensor) }
+
+        try {
+            Settings.Global.putFloat(resolver, key, 1f)
+            rule.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+            rule.setContent {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                    LogicFolioTheme(ThemeMode.LIGHT, dynamicColor = false, reducedMotion = false) {}
+                }
+            }
+            rule.runOnIdle {
+                assertEquals(1, listenerCount())
+                owner.lifecycle.currentState = Lifecycle.State.CREATED
+            }
+            rule.runOnIdle {
+                assertEquals(0, listenerCount())
+                Settings.Global.putFloat(resolver, key, 0f)
+                owner.lifecycle.currentState = Lifecycle.State.RESUMED
+                // Check before recomposition can remove a stale registration.
+                assertEquals(0, listenerCount())
+            }
+            rule.runOnIdle { assertEquals(0, listenerCount()) }
+        } finally {
+            Settings.Global.putString(resolver, key, previous)
+        }
+    }
+}

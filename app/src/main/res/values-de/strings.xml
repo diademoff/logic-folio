@@ -1,0 +1,477 @@
+<resources>
+    <string name="app_name">Logic Folio</string>
+    <string name="gallery_subtitle">Offline-Logikrätsel</string>
+    <string name="daily_title">Tagesrätsel</string>
+    <string name="daily_subtitle">Heute für alle dasselbe Brett</string>
+    <string name="daily_solved">Heute gelöst</string>
+    <string name="daily_play">Spielen</string>
+
+    <string name="cat_all">Alle</string>
+    <string name="cat_deduction">Deduktion</string>
+    <string name="cat_loops">Schleifen &amp; Wege</string>
+    <string name="cat_numbers">Zahlen</string>
+    <string name="cat_regions">Gebiete</string>
+    <string name="cat_spatial">Raum</string>
+
+    <string name="badge_learn">Lernen</string>
+    <string name="badge_new">Neu</string>
+    <string name="badge_solved_count">%1$d gelöst</string>
+    <string name="badge_best_time">Bestzeit %1$s</string>
+
+    <string name="settings_title">Aussehen &amp; Haptik</string>
+    <string name="settings_theme">Design</string>
+    <string name="settings_language">Sprache</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Papier Hell</string>
+    <string name="settings_theme_dark">Schiefer Dunkel</string>
+    <string name="theme_short_light">Hell</string>
+    <string name="theme_short_auto">Auto</string>
+    <string name="theme_short_dark">Dunkel</string>
+    <string name="settings_dynamic_color">Material You Oberfläche</string>
+    <string name="settings_dynamic_color_desc">Hintergrundfarben für Menüs bei fester Brett-Palette</string>
+    <string name="settings_haptics">Haptisches Feedback</string>
+    <string name="settings_haptics_desc">Feine Klicks bei Zügen, Ticks beim Ziehen, Impuls bei Konflikten</string>
+    <string name="settings_sound">Taktile Klänge</string>
+    <string name="settings_sound_desc">Warme Holzklicks, sanfte Serientöne und Siegesakkord</string>
+    <string name="settings_reduced_motion">Bewegung reduzieren</string>
+    <string name="settings_reduced_motion_desc">Feder-Effekte und Siegeswellen deaktivieren</string>
+
+    <string name="cd_back">Zurück</string>
+    <string name="cd_settings">Einstellungen</string>
+    <string name="cd_toggle_theme">Helles oder dunkles Design umschalten</string>
+    <string name="cd_tutorial">Interaktive Einführung</string>
+    <string name="cd_menu">Rätselmenü</string>
+    <string name="cd_undo">Rückgängig</string>
+    <string name="cd_redo">Wiederholen</string>
+    <string name="cd_hint">Hinweis</string>
+    <string name="cd_reset_zoom">Zoom zurücksetzen</string>
+
+    <string name="menu_new_game">Neues Rätsel</string>
+    <string name="menu_restart">Neu starten</string>
+    <string name="menu_presets">Größen &amp; Stufen</string>
+    <string name="menu_custom">Eigene Regeln…</string>
+    <string name="menu_share_import">Teilen / Importieren…</string>
+    <string name="menu_tutorial">Interaktive Einführung</string>
+    <string name="menu_solve">Lösung zeigen</string>
+
+    <string name="btn_undo">Zurück</string>
+    <string name="btn_redo">Vor</string>
+    <string name="btn_hint">Hinweis</string>
+    <string name="btn_fit">Einpassen</string>
+    <string name="btn_cancel">Abbrechen</string>
+    <string name="btn_apply">Übernehmen</string>
+    <string name="btn_close">Schließen</string>
+    <string name="btn_skip">Überspringen</string>
+    <string name="btn_reset">Zurücksetzen</string>
+    <string name="btn_copy_id">ID kopieren</string>
+    <string name="btn_copy_save">Speicherstand kopieren</string>
+    <string name="btn_load">Laden</string>
+    <string name="btn_new_puzzle">Neues Rätsel</string>
+    <string name="btn_start_playing">Jetzt spielen</string>
+    <string name="btn_reveal_solution">Aufdecken</string>
+
+    <string name="generating_board">Eindeutiges Brett wird erstellt…</string>
+    <string name="solved_banner_title">Rätsel gelöst</string>
+    <string name="solved_banner_time">Zeit %1$s</string>
+    <string name="game_over">Spiel vorbei</string>
+    <string name="lost_banner_title">Mine ausgelöst</string>
+    <string name="lost_banner_hint">Letzten Zug rückgängig machen oder neu starten</string>
+
+    <string name="dialog_presets_title">Vorgabe wählen</string>
+    <string name="dialog_custom_title">Eigenes Rätsel</string>
+    <string name="dialog_share_title">Teilen &amp; Importieren</string>
+    <string name="dialog_share_label">Rätsel-ID oder .sgtp-Speichertext</string>
+    <string name="dialog_copied">In Zwischenablage kopiert</string>
+    <string name="dialog_solve_title">Lösung aufdecken?</string>
+    <string name="dialog_solve_body">Das gesamte Brett wird mit der Lösung gefüllt.</string>
+
+    <string name="tut_step_counter">Schritt %1$d von %2$d</string>
+    <string name="tut_done_title">Bereit zum Spielen!</string>
+    <string name="tut_done_body">Übungsbrett gelöst. Viel Spaß bei den vollen Rätseln.</string>
+    <string name="tut_free_finish_badge">Du bist dran</string>
+    <string name="tut_badge_rule">Regel</string>
+    <string name="tut_badge_question">Frage</string>
+    <string name="tut_btn_got_it">Verstanden →</string>
+    <string name="tut_coach_tap">Auf den leuchtenden Punkt tippen</string>
+    <string name="tut_coach_edge">Auf die leuchtende Kante tippen</string>
+    <string name="tut_coach_long_press">Punkt halten (oder unten Modus wechseln)</string>
+    <string name="tut_coach_drag">Entlang des Pfeils ziehen</string>
+
+    <string name="game_mines_title">Mines</string>
+    <string name="game_mines_tagline">Versteckte Minen ohne Raten bestimmen</string>
+    <string name="game_loopy_title">Loopy</string>
+    <string name="game_loopy_tagline">Einen einzigen geschlossenen Rundweg zeichnen</string>
+    <string name="game_bridges_title">Bridges</string>
+    <string name="game_bridges_tagline">Alle Inseln mit passenden Brücken verbinden</string>
+    <string name="game_net_title">Net</string>
+    <string name="game_net_tagline">Kacheln drehen, bis alle Endpunkte Strom haben</string>
+    <string name="game_solo_title">Solo</string>
+    <string name="game_solo_tagline">Fülle das Raster ohne doppelte Zahlen</string>
+    <string name="game_tents_title">Tents</string>
+    <string name="game_tents_tagline">Zu jedem Baum genau ein Zelt aufstellen</string>
+    <string name="game_slant_title">Slant</string>
+    <string name="game_slant_tagline">Diagonalen passend und schleifenfrei setzen</string>
+    <string name="game_galaxies_title">Galaxies</string>
+    <string name="game_galaxies_tagline">Das Raster in symmetrische Gebiete teilen</string>
+
+    <string name="key_ghost">Geist</string>
+    <string name="key_vampire">Vampir</string>
+    <string name="key_zombie">Zombie</string>
+    <string name="key_mark_all">Alle markieren</string>
+    <string name="key_jumble">Mischen</string>
+    <string name="key_labels">Beschriftung</string>
+    <string name="key_colors">Farben</string>
+    <string name="key_grid">Raster</string>
+    <string name="key_solve_from_here">Ab hier lösen</string>
+
+    <string name="action_reveal">Öffnen</string>
+    <string name="action_flag">Flagge</string>
+    <string name="action_line">Linie</string>
+    <string name="action_cross">Kreuz</string>
+    <string name="action_bridge">Brücke</string>
+    <string name="action_mark">Marke</string>
+    <string name="action_rotate_left">Drehen</string>
+    <string name="action_lock">Sperren</string>
+    <string name="action_number">Zahl</string>
+    <string name="action_pencil">Notiz</string>
+    <string name="action_tent">Zelt</string>
+    <string name="action_grass">Gras</string>
+    <string name="action_backslash">\\ Linie</string>
+    <string name="action_slash">/ Linie</string>
+    <string name="action_wall">Wand</string>
+
+    <string name="tut_hint_use_flag">Lange drücken oder unten den Zweitmodus wählen</string>
+    <string name="tut_hint_tap_spotlight">Tippe in den hervorgehobenen Bereich</string>
+    <string name="tut_hint_drag_islands">Ziehe von einem markierten Punkt zum anderen</string>
+    <string name="tut_hint_select_and_type">Tippe auf das markierte Feld und wähle unten die Antwort</string>
+    <string name="tut_hint_tap_border">Tippe direkt auf die Kante zwischen den beiden markierten Feldern</string>
+
+    <string name="tut_mines_s1_explain">Eine Zahl zählt, wie viele Minen in ihren 8 Nachbarfeldern liegen.</string>
+    <string name="tut_mines_s1_title">Wo liegt die Mine?</string>
+    <string name="tut_mines_s1_body">Diese 1 hat nur noch ein verdecktes Nachbarfeld. Markiere es (halten oder Flagge wählen).</string>
+    <string name="tut_mines_s2_explain">Sind alle Minen einer Zahl markiert, sind ihre übrigen Nachbarn sicher.</string>
+    <string name="tut_mines_s2_title">Welches Feld ist sicher?</string>
+    <string name="tut_mines_s2_body">Die Mine der 1 über der Flagge ist markiert. Öffne das Feld rechts neben der Flagge.</string>
+    <string name="tut_mines_s3_title">Du bist dran</string>
+    <string name="tut_mines_s3_body">Öffne die letzten 2 sicheren Felder.</string>
+
+    <string name="tut_loopy_s1_explain">Zeichne eine geschlossene Schleife. Zahlen zählen Seiten; um eine 0 liegt keine Linie.</string>
+    <string name="tut_loopy_s1_title">Welche Kante muss eine Linie sein?</string>
+    <string name="tut_loopy_s1_body">Unter der 3 steht eine 0 — unten ist gesperrt. Tippe die obere Kante der 3 an.</string>
+    <string name="tut_loopy_s2_explain">Eine Schleife darf sich an keiner Ecke in 3 Linien verzweigen.</string>
+    <string name="tut_loopy_s2_title">Welche Kante ist unmöglich?</string>
+    <string name="tut_loopy_s2_body">Streiche die überzählige linke Kante durch (halten oder Kreuz wählen).</string>
+    <string name="tut_loopy_s3_title">Schließe die Schleife selbst</string>
+    <string name="tut_loopy_s3_body">Verbinde beide 3er zu einem einzigen Rundweg.</string>
+
+    <string name="tut_bridges_s1_explain">Jede Zahl nennt die Anzahl der Brücken. Alle Inseln bilden ein einziges Netz.</string>
+    <string name="tut_bridges_s1_title">Wohin führt die Brücke der 1?</string>
+    <string name="tut_bridges_s1_body">Die obere 1 hat nur rechts einen Nachbarn. Ziehe von 1 zu 2.</string>
+    <string name="tut_bridges_s2_title">Verbinde den Rest</string>
+    <string name="tut_bridges_s2_body">Ziehe Brücken, bis alle Zahlen erfüllt sind.</string>
+
+    <string name="tut_net_s1_explain">Drehe Kacheln, damit Strom aus der Mitte alle Leitungen ohne Schleifen erreicht.</string>
+    <string name="tut_net_s1_title">Wohin muss die Ecke zeigen?</string>
+    <string name="tut_net_s1_body">Oben links zeigt in die Wand. Tippe sie an, um sie nach unten zu drehen.</string>
+    <string name="tut_net_s2_title">Versorge das ganze Netz</string>
+    <string name="tut_net_s2_body">Drehe die übrigen Kacheln, bis alles leuchtet.</string>
+
+    <string name="tut_solo_s1_explain">Jede Zeile, Spalte und jeder 2×2-Block enthält 1–4 genau einmal.</string>
+    <string name="tut_solo_s1_title">Wohin gehört die 1 oben links?</string>
+    <string name="tut_solo_s1_body">Reihe 2 hat rechts schon eine 1. Tippe das freie Feld und wähle 1 unten.</string>
+    <string name="tut_solo_s2_title">Fülle das 4×4-Feld</string>
+    <string name="tut_solo_s2_body">Ergänze die restlichen Ziffern ohne Wiederholungen.</string>
+
+    <string name="tut_tents_s1_explain">Neben jedem Baum steht ein Zelt (nicht diagonal). Randzahlen zählen Zelte je Reihe.</string>
+    <string name="tut_tents_s1_title">Wo steht das Zelt in Spalte 1?</string>
+    <string name="tut_tents_s1_body">Spalte 1 braucht 1 Zelt, und nur oben links grenzt an einen Baum. Tippe es an.</string>
+    <string name="tut_tents_s2_explain">Zelte dürfen sich niemals berühren — auch nicht an Ecken.</string>
+    <string name="tut_tents_s2_title">Wo ist sicher leeres Gras?</string>
+    <string name="tut_tents_s2_body">Markiere Gras unter dem Zelt (halten oder Gras wählen).</string>
+    <string name="tut_tents_s3_title">Setze noch 2 Zelte</string>
+    <string name="tut_tents_s3_body">Ordne den übrigen Bäumen je ein Zelt passend zu den Randzahlen zu.</string>
+
+    <string name="tut_slant_s1_explain">Setze \\ oder / in jedes Feld. Eckzahlen zählen anliegende Linien. Keine Schleifen.</string>
+    <string name="tut_slant_s1_title">Welche Linie meidet die 0?</string>
+    <string name="tut_slant_s1_body">Unten links steht eine 0 — keine Linie darf sie berühren. Tippe für \\.</string>
+    <string name="tut_slant_s2_explain">Oben links steht ebenfalls eine 0 — ein \\ würde sie treffen.</string>
+    <string name="tut_slant_s2_title">Welche Linie passt hier?</string>
+    <string name="tut_slant_s2_body">Setze / (Feld halten oder / Linie wählen).</string>
+    <string name="tut_slant_s3_title">Vervollständige das Feld</string>
+    <string name="tut_slant_s3_body">Fülle alle Felder passend zu den Eckzahlen ohne Schleifen.</string>
+
+    <string name="tut_galaxies_s1_explain">Teile das Feld in Gebiete. Jeder Punkt liegt exakt im 180°-Symmetriezentrum seines Gebiets.</string>
+    <string name="tut_galaxies_s1_title">Wo endet das Eckgebiet?</string>
+    <string name="tut_galaxies_s1_body">Der Eckpunkt stößt an den Rand, kann also nicht nach rechts wachsen. Tippe die rechte Kante an.</string>
+    <string name="tut_galaxies_s2_title">Teile den Rest</string>
+    <string name="tut_galaxies_s2_body">Setze Wände, bis alle 3 Punkte genau in der Mitte ihrer Gebiete liegen.</string>
+
+    <!-- Waves 2–5 game titles & taglines (32 games) -->
+    <string name="game_lightup_title">Light Up</string>
+    <string name="game_lightup_tagline">Setze Lampen, bis jedes Feld leuchtet</string>
+    <string name="game_pattern_title">Pattern</string>
+    <string name="game_pattern_tagline">Färbe das Bild nach Zeilen- und Spaltenzahlen</string>
+    <string name="game_unruly_title">Unruly</string>
+    <string name="game_unruly_tagline">Gleich viele Schwarz und Weiß, keine Dreier</string>
+    <string name="game_mosaic_title">Mosaic</string>
+    <string name="game_mosaic_tagline">Färbe 3×3-Blöcke passend zu den Zahlen</string>
+    <string name="game_range_title">Range</string>
+    <string name="game_range_tagline">Blockiere Sichtlinien nach den Zahlen</string>
+    <string name="game_singles_title">Singles</string>
+    <string name="game_singles_tagline">Streiche Doppelte, halte Weiß verbunden</string>
+    <string name="game_magnets_title">Magnets</string>
+    <string name="game_magnets_tagline">Setze +/− Pole ohne gleiche Nachbarn</string>
+    <string name="game_undead_title">Undead</string>
+    <string name="game_undead_tagline">Finde Monster über Spiegel-Sichtlinien</string>
+    <string name="game_keen_title">Keen</string>
+    <string name="game_keen_tagline">Löse Rechenkäfige mit Ziffern</string>
+    <string name="game_towers_title">Towers</string>
+    <string name="game_towers_tagline">Ordne Türme nach Rand-Sichtzahlen</string>
+    <string name="game_unequal_title">Unequal</string>
+    <string name="game_unequal_tagline">Setze Ziffern passend zu jedem &lt;-Zeichen</string>
+    <string name="game_filling_title">Filling</string>
+    <string name="game_filling_tagline">Bilde Zahlengruppen genau ihrer Größe</string>
+    <string name="game_rect_title">Rectangles</string>
+    <string name="game_rect_tagline">Teile das Feld in Rechtecke nach Fläche</string>
+    <string name="game_dominosa_title">Dominosa</string>
+    <string name="game_dominosa_tagline">Finde jedes Dominopaar genau einmal</string>
+    <string name="game_palisade_title">Palisade</string>
+    <string name="game_palisade_tagline">Zäune gleich große Gebiete nach Zahlen ein</string>
+    <string name="game_map_title">Map</string>
+    <string name="game_map_tagline">Färbe Gebiete mit 4 Farben ohne Kontakt</string>
+    <string name="game_pearl_title">Pearl</string>
+    <string name="game_pearl_tagline">Lege eine Schleife durch alle Perlen</string>
+    <string name="game_tracks_title">Tracks</string>
+    <string name="game_tracks_tagline">Baue ein Gleis passend zu allen Zahlen</string>
+    <string name="game_signpost_title">Signpost</string>
+    <string name="game_signpost_tagline">Verbinde Pfeile von 1 bis zum Ziel</string>
+    <string name="game_blackbox_title">Black Box</string>
+    <string name="game_blackbox_tagline">Finde versteckte Kugeln per Laserstrahl</string>
+    <string name="game_untangle_title">Untangle</string>
+    <string name="game_untangle_tagline">Ziehe Punkte bis nichts mehr kreuzt</string>
+    <string name="game_netslide_title">Netslide</string>
+    <string name="game_netslide_tagline">Schiebe Reihen, um das Netz zu speisen</string>
+    <string name="game_guess_title">Guess</string>
+    <string name="game_guess_tagline">Knacke den Farbcode mit Hinweisen</string>
+    <string name="game_flood_title">Flood</string>
+    <string name="game_flood_tagline">Flute das Feld in einer Farbe</string>
+    <string name="game_fifteen_title">Fifteen</string>
+    <string name="game_fifteen_tagline">Schiebe Kacheln in Zahlenfolge</string>
+    <string name="game_sixteen_title">Sixteen</string>
+    <string name="game_sixteen_tagline">Schiebe Reihen zyklisch in Ordnung</string>
+    <string name="game_twiddle_title">Twiddle</string>
+    <string name="game_twiddle_tagline">Drehe 2×2-Blöcke in die richtige Folge</string>
+    <string name="game_flip_title">Flip</string>
+    <string name="game_flip_tagline">Drehe Muster bis alle Felder hell sind</string>
+    <string name="game_cube_title">Cube</string>
+    <string name="game_cube_tagline">Rolle den Würfel über alle blauen Felder</string>
+    <string name="game_inertia_title">Inertia</string>
+    <string name="game_inertia_tagline">Gleite zu Edelsteinen und meide Minen</string>
+    <string name="game_pegs_title">Pegs</string>
+    <string name="game_pegs_tagline">Überspringe Steine bis nur einer bleibt</string>
+    <string name="game_samegame_title">Same Game</string>
+    <string name="game_samegame_tagline">Räume gleichfarbige Gruppen vom Feld</string>
+
+    <!-- Additional mode labels -->
+    <string name="action_light">Lampe</string>
+    <string name="action_black">Schwarz</string>
+    <string name="action_white">Weiß</string>
+    <string name="action_plus">Pol</string>
+    <string name="action_place">Setzen</string>
+    <string name="action_clear">Löschen</string>
+    <string name="action_pair">Paar</string>
+    <string name="action_colour">Farbe</string>
+    <string name="action_track">Gleis</string>
+    <string name="action_link">Link</string>
+    <string name="action_ball">Kugel</string>
+    <string name="action_drag">Ziehen</string>
+    <string name="action_slide">Schieben</string>
+    <string name="action_slide_back">Zurück</string>
+    <string name="action_flood">Fluten</string>
+    <string name="action_rotate_ccw">Drehen ↺</string>
+    <string name="action_rotate_cw">Drehen ↻</string>
+    <string name="action_flip">Wenden</string>
+    <string name="action_roll">Rollen</string>
+    <string name="action_jump">Sprung</string>
+
+    <!-- Waves 2–5 Socratic tutorials -->
+    <string name="tut_lightup_s1_explain">Lampen beleuchten Zeile und Spalte bis zur Wand. Wandzahlen zählen anliegende Lampen. Lampen dürfen sich nicht sehen.</string>
+    <string name="tut_lightup_s1_title">Wo muss eine Lampe hin?</string>
+    <string name="tut_lightup_s1_body">Die 3-Wand hat nur 3 freie Seiten — alle brauchen eine Lampe. Tippe oben links.</string>
+    <string name="tut_lightup_s2_title">Beleuchte den Rest</string>
+    <string name="tut_lightup_s2_body">Setze Lampen, bis jedes weiße Feld ohne Konflikt leuchtet.</string>
+
+    <string name="tut_pattern_s1_explain">Zahlen zeigen Längen schwarzer Blöcke je Reihe und Spalte, getrennt durch mindestens ein weißes Feld.</string>
+    <string name="tut_pattern_s1_title">Welches Feld ist sicher schwarz?</string>
+    <string name="tut_pattern_s1_body">Zeile 1 braucht einen 2er-Block in 3 Feldern — die Mitte ist immer schwarz. Tippe sie an.</string>
+    <string name="tut_pattern_s2_title">Vollende das 3×3-Bild</string>
+    <string name="tut_pattern_s2_body">Färbe Schwarz und markiere Weiß (halten oder Modus wechseln) nach allen Zahlen.</string>
+
+    <string name="tut_unruly_s1_explain">Jede Zeile und Spalte hat gleich viele schwarze und weiße Felder und nie 3 gleiche nebeneinander.</string>
+    <string name="tut_unruly_s1_title">Wie vermeidest du drei Weiße?</string>
+    <string name="tut_unruly_s1_body">Die beiden Felder darunter sind weiß. Tippe auf das Feld darüber, um es schwarz zu färben.</string>
+    <string name="tut_unruly_s2_title">Bringe das Feld ins Gleichgewicht</string>
+    <string name="tut_unruly_s2_body">Färbe den Rest: je 3 Schwarz und 3 Weiß pro Linie ohne Dreier.</string>
+
+    <string name="tut_mosaic_s1_explain">Jede Zahl zählt die schwarzen Felder in ihrem 3×3-Umfeld (einschließlich sich selbst).</string>
+    <string name="tut_mosaic_s1_title">Was bedeutet eine 0?</string>
+    <string name="tut_mosaic_s1_body">Eine 0 hat keine schwarzen Nachbarn. Markiere oben links als Weiß (halten oder Weiß).</string>
+    <string name="tut_mosaic_s2_title">Vollende das Mosaik</string>
+    <string name="tut_mosaic_s2_body">Markiere Schwarz und Weiß, bis jede Zahl genau stimmt.</string>
+
+    <string name="tut_range_s1_explain">Jede Zahl zählt sichtbare weiße Felder in 4 Richtungen (mit sich selbst). Schwarze Wände berühren sich nie seitlich.</string>
+    <string name="tut_range_s1_title">Welches Feld muss blockiert werden?</string>
+    <string name="tut_range_s1_body">Der Hinweis in Zeile 1 sieht zu weit nach rechts. Tippe die Ecke als Wand.</string>
+    <string name="tut_range_s2_title">Erfülle alle Sichtlinien</string>
+    <string name="tut_range_s2_body">Setze die übrigen Wände ohne Seitenkontakt und ohne Weiß zu trennen.</string>
+
+    <string name="tut_singles_s1_explain">Schwärze doppelte Ziffern, sodass keine pro Reihe oder Spalte bleibt. Schwarze berühren sich nie; Weiß bleibt verbunden.</string>
+    <string name="tut_singles_s1_title">Welches Duplikat muss weg?</string>
+    <string name="tut_singles_s1_body">In Zeile 1 stehen zwei 3er nebeneinander. Tippe die markierte 3 zum Schwärzen.</string>
+    <string name="tut_singles_s2_title">Entferne alle Doppelten</string>
+    <string name="tut_singles_s2_body">Schwärze doppelte Ziffern, bis jede Reihe und Spalte eindeutig ist.</string>
+
+    <string name="tut_magnets_s1_explain">Jeder Domino ist +/− oder neutral. Gleiche Pole berühren sich nie. Randzahlen zählen + und −.</string>
+    <string name="tut_magnets_s1_title">Wohin kommt ein + Pol?</string>
+    <string name="tut_magnets_s1_body">Tippe die markierte Hälfte für + (die andere Hälfte wird automatisch −).</string>
+    <string name="tut_magnets_s2_title">Setze alle Magnete</string>
+    <string name="tut_magnets_s2_body">Erfülle alle Randzahlen, ohne dass gleiche Pole sich berühren.</string>
+
+    <string name="tut_undead_s1_explain">Setze Geister, Vampire oder Zombies. Randzahlen zählen Sichtungen: Geister nur im Spiegel, Vampire nie im Spiegel, Zombies immer.</string>
+    <string name="tut_undead_s1_title">Welches Monster gehört in die Ecke?</string>
+    <string name="tut_undead_s1_body">Tippe auf das Feld oben links und dann unten auf „Vampir“.</string>
+    <string name="tut_undead_s2_title">Fülle das Spukfeld</string>
+    <string name="tut_undead_s2_body">Platziere die übrigen Monster passend zu allen Zählern und Spiegeln.</string>
+
+    <string name="tut_keen_s1_explain">Setze 1–4 einmal pro Reihe und Spalte. Die Ziffern eines Käfigs ergeben per Rechenzeichen das Ziel.</string>
+    <string name="tut_keen_s1_title">Welche Ziffer beginnt oben links?</string>
+    <string name="tut_keen_s1_body">Tippe oben links und wähle unten 4.</string>
+    <string name="tut_keen_s2_title">Löse alle Käfige</string>
+    <string name="tut_keen_s2_body">Fülle 1–4 passend zu jedem Käfig ohne Wiederholungen.</string>
+
+    <string name="tut_towers_s1_explain">Setze 1–4 einmal je Reihe und Spalte. Randzahlen zeigen, wie viele höhere Türme von dort sichtbar sind.</string>
+    <string name="tut_towers_s1_title">Was verrät die 1 am Rand?</string>
+    <string name="tut_towers_s1_body">Nur 1 sichtbarer Turm heißt: der höchste (4) steht vorn. Tippe die Ecke und wähle 4.</string>
+    <string name="tut_towers_s2_title">Vollende die Skyline</string>
+    <string name="tut_towers_s2_body">Ergänze die übrigen Höhen passend zu allen Randzahlen.</string>
+
+    <string name="tut_unequal_s1_explain">Setze 1–3 einmal pro Reihe und Spalte und beachte jedes &gt;-Zeichen zwischen Nachbarn.</string>
+    <string name="tut_unequal_s1_title">Wo steht die größte Zahl?</string>
+    <string name="tut_unequal_s1_body">Unten in der Mitte steht mehr als im Zentrum, dort mehr als links daneben. Trage unten in der Mitte 3 ein.</string>
+    <string name="tut_unequal_s2_title">Löse das 3×3-Feld</string>
+    <string name="tut_unequal_s2_body">Fülle die restlichen Ziffern gemäß allen Zeichen.</string>
+
+    <string name="tut_filling_s1_explain">Jede zusammenhängende Gruppe gleicher Ziffern muss genau so viele Felder haben. Gleiche Gruppen berühren sich nie.</string>
+    <string name="tut_filling_s1_title">Wohin wächst die 2?</string>
+    <string name="tut_filling_s1_body">Die 2 in der Ecke braucht ein zweites Feld daneben. Tippe das freie Feld und wähle 2.</string>
+    <string name="tut_filling_s2_title">Fülle alle Gruppen</string>
+    <string name="tut_filling_s2_body">Vervollständige das Feld, bis jede Größe ihrer Ziffer entspricht.</string>
+
+    <string name="tut_rect_s1_explain">Teile das Feld in Rechtecke. Jedes enthält genau eine Zahl, die seiner Fläche entspricht.</string>
+    <string name="tut_rect_s1_title">Ziehe das erste 1×2-Rechteck</string>
+    <string name="tut_rect_s1_body">Ziehe über die beiden markierten Felder in Zeile 1.</string>
+    <string name="tut_rect_s2_title">Teile das ganze Feld</string>
+    <string name="tut_rect_s2_body">Ziehe Rechtecke um jede Zahl passend zu ihrer Fläche.</string>
+
+    <string name="tut_dominosa_s1_explain">Verbinde Nachbarzahlen zu Dominos, sodass jedes Paar (0-0 bis 2-2) genau einmal vorkommt.</string>
+    <string name="tut_dominosa_s1_title">Welches Paar ist eindeutig?</string>
+    <string name="tut_dominosa_s1_body">Tippe die Grenze zwischen den beiden markierten Einsen für den 1–1-Domino.</string>
+    <string name="tut_dominosa_s2_title">Verbinde die übrigen Paare</string>
+    <string name="tut_dominosa_s2_body">Tippe Kanten, bis alle Dominopaare eindeutig verlegt sind.</string>
+
+    <string name="tut_palisade_s1_explain">Ziehe Zäune für gleich große 3er-Gebiete. Jede Zahl zählt eingezäunte Seiten ihres Felds.</string>
+    <string name="tut_palisade_s1_title">Wo muss ein Zaun stehen?</string>
+    <string name="tut_palisade_s1_body">Die 3 in der Ecke braucht 3 Zaunseiten. Tippe die markierte Unterkante.</string>
+    <string name="tut_palisade_s2_title">Schließe alle Zäune</string>
+    <string name="tut_palisade_s2_body">Setze Wände für lauter 3er-Gebiete passend zu jeder Zahl.</string>
+
+    <string name="tut_map_s1_explain">Färbe alle Gebiete mit 4 Farben, sodass angrenzende Gebiete nie dieselbe Farbe teilen.</string>
+    <string name="tut_map_s1_title">Übertrage eine sichere Farbe</string>
+    <string name="tut_map_s1_body">Ziehe die Farbe vom Gebiet oben links in das leere Gebiet. Die beiden haben keine gemeinsame Grenze.</string>
+
+    <string name="tut_pearl_s1_explain">Zeichne eine Schleife. Auf schwarzen Perlen biegt sie 90° ab und läuft 2 Schritte gerade. Auf weißen läuft sie gerade und biegt danach ab.</string>
+    <string name="tut_pearl_s1_title">Beginne in der Ecke</string>
+    <string name="tut_pearl_s1_body">Ziehe von der Perle oben links ein Feld nach rechts. Setze neu an derselben Perle an und ziehe ein Feld nach unten.</string>
+    <string name="tut_pearl_s2_title">Schließe die Schleife</string>
+    <string name="tut_pearl_s2_body">Ziehe durch alle Perlen bis ein einziger geschlossener Ring entsteht.</string>
+
+    <string name="tut_tracks_s1_explain">Verbinde A mit B durch ein durchgehendes Gleis. Randzahlen zählen Gleisfelder pro Zeile und Spalte.</string>
+    <string name="tut_tracks_s1_title">Verlängere das Gleis ab A</string>
+    <string name="tut_tracks_s1_body">Das Gleis von A führt nach unten. Tippe auf die Kante zwischen den beiden untersten Feldern der ersten Spalte.</string>
+    <string name="tut_tracks_s2_title">Erreiche Ausgang B</string>
+    <string name="tut_tracks_s2_body">Lege das Gleis bis B passend zu allen Zeilen- und Spaltenzahlen.</string>
+
+    <string name="tut_signpost_s1_explain">Verbinde 1 bis 9 der Reihe nach. Jeder Pfeil zeigt direkt in Richtung der nächsten Zahl.</string>
+    <string name="tut_signpost_s1_title">Wohin zeigt die 1?</string>
+    <string name="tut_signpost_s1_body">Ziehe von 1 diagonal zum markierten Zielfeld.</string>
+    <string name="tut_signpost_s2_title">Verbinde bis zur 9</string>
+    <string name="tut_signpost_s2_body">Folge den Pfeilen, bis 1 bis 9 eine durchgehende Kette bilden.</string>
+
+    <string name="tut_blackbox_s1_explain">Schieße Strahlen vom Rand, um versteckte Kugeln zu orten. Direkte Treffer stoppen den Strahl, Streifschüsse lenken 90° ab.</string>
+    <string name="tut_blackbox_s1_title">Sende deinen ersten Strahl</string>
+    <string name="tut_blackbox_s1_body">Tippe das markierte obere Randfeld für einen Strahl durch Spalte 1.</string>
+    <string name="tut_blackbox_s2_title">Markiere die Kugel und prüfe</string>
+    <string name="tut_blackbox_s2_body">H heißt Treffer! Setze eine Kugel in Spalte 1 und tippe auf Prüfen in der Ecke.</string>
+
+    <string name="tut_untangle_s1_explain">Verschiebe Punkte frei, bis sich keine Verbindungslinien mehr kreuzen.</string>
+    <string name="tut_untangle_s1_title">Entwirre die Linien</string>
+    <string name="tut_untangle_s1_body">Ziehe den leuchtenden Punkt in die Mitte des Dreiecks, bis keine Kreuzung bleibt.</string>
+
+    <string name="tut_netslide_s1_explain">Schiebe ganze Zeilen oder Spalten umlaufend, bis alle Leitungen am Zentrum hängen.</string>
+    <string name="tut_netslide_s1_title">Schiebe Zeile 1 zurecht</string>
+    <string name="tut_netslide_s1_body">Tippe den markierten Pfeil links neben Zeile 1, um das Netz zu schließen.</string>
+
+    <string name="tut_guess_s1_explain">Errate den geheimen Farbcode. Ziehe Farben in die aktive Zeile und tippe rechts zum Prüfen: Schwarz = exakter Treffer, Weiß = nur Farbe.</string>
+    <string name="tut_guess_s1_title">Setze den ersten Farbstift</string>
+    <string name="tut_guess_s1_body">Ziehe Rot aus der linken Palette in den ersten freien Platz.</string>
+    <string name="tut_guess_s2_title">Knacke den 3er-Code</string>
+    <string name="tut_guess_s2_body">Fülle die Zeile und tippe rechts zum Prüfen, bis der Code stimmt.</string>
+
+    <string name="tut_flood_s1_explain">Tippe ab oben links eine Nachbarfarbe, um dein verbundenes Gebiet in dieser Farbe zu fluten.</string>
+    <string name="tut_flood_s1_title">Vergrößere dein Gebiet</string>
+    <string name="tut_flood_s1_body">Tippe das markierte Nachbarfeld, um seine Farbe aufzunehmen.</string>
+    <string name="tut_flood_s2_title">Flute das ganze Feld</string>
+    <string name="tut_flood_s2_body">Wähle weiter Farben, bis das gesamte Brett einfarbig ist.</string>
+
+    <string name="tut_fifteen_s1_explain">Tippe eine Kachel neben der Lücke, um sie zu verschieben. Ordne 1–8 der Reihe nach.</string>
+    <string name="tut_fifteen_s1_title">Schiebe die 7 nach links</string>
+    <string name="tut_fifteen_s1_body">Tippe auf 7, um sie in die freie Ecke zu schieben.</string>
+    <string name="tut_fifteen_s2_title">Ordne den Rest</string>
+    <string name="tut_fifteen_s2_body">Schiebe die 8 an ihren Platz.</string>
+
+    <string name="tut_sixteen_s1_explain">Tippe die Randpfeile, um eine ganze Zeile oder Spalte umlaufend zu verschieben.</string>
+    <string name="tut_sixteen_s1_title">Ordne Zeile 1</string>
+    <string name="tut_sixteen_s1_body">Tippe den Pfeil rechts neben Zeile 1, um 1, 2, 3 einzureihen.</string>
+
+    <string name="tut_twiddle_s1_explain">Tippe den Mittelpunkt von vier Kacheln, um den 2×2-Block gegen den Uhrzeigersinn zu drehen (halten = im Uhrzeigersinn).</string>
+    <string name="tut_twiddle_s1_title">Drehe den oberen linken Block</string>
+    <string name="tut_twiddle_s1_body">Tippe die markierte Mitte des 2×2-Blocks, um 1–9 zu sortieren.</string>
+
+    <string name="tut_flip_s1_explain">Jedes Tippen kippt ein Feld samt festem Nachbarmuster. Mache alle Felder hell.</string>
+    <string name="tut_flip_s1_title">Teste ein Muster</string>
+    <string name="tut_flip_s1_body">Tippe oben rechts und beobachte, welche Nachbarn mitwechseln.</string>
+    <string name="tut_flip_s2_title">Erhelle alle Felder</string>
+    <string name="tut_flip_s2_body">Tippe weiter, bis kein dunkles Feld mehr übrig ist.</string>
+
+    <string name="tut_cube_s1_explain">Tippe ein Nachbarfeld, um den Würfel zu rollen. Blaue Felder färben die Unterseite — färbe alle 6 Seiten!</string>
+    <string name="tut_cube_s1_title">Nimm die erste Farbe auf</string>
+    <string name="tut_cube_s1_body">Tippe das blaue Feld rechts neben dem Würfel.</string>
+    <string name="tut_cube_s2_title">Färbe alle 6 Seiten</string>
+    <string name="tut_cube_s2_body">Folge der blauen Treppe, ohne Farbe auf leeren Feldern abzugeben.</string>
+
+    <string name="tut_inertia_s1_explain">Tippe in eine der 8 Richtungen zum Gleiten. Du stoppst erst an Wänden oder Stoppkreisen. Sammle alle Edelsteine ohne Minen.</string>
+    <string name="tut_inertia_s1_title">Gleite nach rechts zum Edelstein</string>
+    <string name="tut_inertia_s1_body">Tippe rechts neben die Kugel, um bis zur Wand zu gleiten.</string>
+    <string name="tut_inertia_s2_title">Hol dir den letzten Edelstein</string>
+    <string name="tut_inertia_s2_body">Gleite nach unten und links zum übrigen Edelstein.</string>
+
+    <string name="tut_pegs_s1_explain">Springe waagerecht oder senkrecht über einen Nachbarstein in ein freies Loch — der übersprungene Stein verschwindet.</string>
+    <string name="tut_pegs_s1_title">Mache den Siegsprung</string>
+    <string name="tut_pegs_s1_body">Ziehe den markierten Stein über seinen Nachbarn ins freie Loch.</string>
+
+    <string name="tut_samegame_s1_explain">Tippe eine Gruppe aus 2+ gleichen Kacheln zum Markieren und erneut zum Abräumen. Der Rest fällt nach unten links.</string>
+    <string name="tut_samegame_s1_title">Räume die obere Gruppe ab</string>
+    <string name="tut_samegame_s1_body">Tippe die markierte Kachel zweimal, um den oberen Block zu entfernen.</string>
+    <string name="tut_samegame_s2_title">Leere das Feld</string>
+    <string name="tut_samegame_s2_body">Tippe die verbleibende Gruppe zweimal an.</string>
+</resources>

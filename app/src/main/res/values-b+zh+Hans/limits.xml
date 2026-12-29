@@ -1,0 +1,4 @@
+<resources>
+    <string name="board_too_large">棋盘过大，请选择较小的尺寸。</string>
+    <string name="dialog_copy_failed">无法复制此谜题。请尝试较小的棋盘。</string>
+</resources>

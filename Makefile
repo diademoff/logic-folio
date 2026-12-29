@@ -4,7 +4,7 @@ GRADLE_FLAGS ?=
 
 help:
 	@echo "Logic Folio verification targets:"
-	@echo "  make ci                Run ci-spec and all JVM tests"
+	@echo "  make ci                Run ci-spec and all tests, build release, check merged permissions"
 	@echo "  make ci-spec           Run all specification, layer, modularity, and fixture checks"
 	@echo "  make check-layers      Run layer, manifest, token, LOC, and fixture checks"
 	@echo "  make test-layers       Run unit tests for tools/ci/check_layers.py"
@@ -24,4 +24,4 @@ ci-spec: check-modularity
 
 ci: ci-spec
 	./gradlew --no-daemon --max-workers=2 $(GRADLE_FLAGS) \
-		testAll
+		testAll :app:assembleRelease :app:verifyReleaseManifest

@@ -1,0 +1,481 @@
+<resources>
+    <string name="app_name">Logic Folio</string>
+    <string name="gallery_subtitle">Offline logic puzzles</string>
+    <string name="daily_title">Daily Challenge</string>
+    <string name="daily_subtitle">Same board for everyone today</string>
+    <string name="daily_solved">Solved today</string>
+    <string name="daily_play">Play</string>
+
+    <string name="cat_all">All</string>
+    <string name="cat_deduction">Deduction</string>
+    <string name="cat_loops">Loops &amp; Links</string>
+    <string name="cat_numbers">Numbers</string>
+    <string name="cat_regions">Regions</string>
+    <string name="cat_spatial">Spatial</string>
+
+    <string name="badge_learn">Learn</string>
+    <string name="badge_new">New</string>
+    <string name="badge_solved_count">%1$d solved</string>
+    <string name="badge_best_time">Best %1$s</string>
+
+    <string name="settings_title">Appearance &amp; Feel</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Paper Light</string>
+    <string name="settings_theme_dark">Slate Dark</string>
+    <string name="theme_short_light">Light</string>
+    <string name="theme_short_auto">Auto</string>
+    <string name="theme_short_dark">Dark</string>
+    <string name="settings_dynamic_color">Material You Shell</string>
+    <string name="settings_dynamic_color_desc">Use wallpaper colors for menus while keeping calibrated board ink</string>
+    <string name="settings_haptics">Tactile Haptics</string>
+    <string name="settings_haptics_desc">Subtle clicks on moves, ticks on drags, thud on conflicts</string>
+    <string name="settings_sound">Tactile Sound</string>
+    <string name="settings_sound_desc">Warm wooden clicks, subtle combo chimes, and victory chord</string>
+    <string name="settings_reduced_motion">Reduced Motion</string>
+    <string name="settings_reduced_motion_desc">Disable spring ripples and celebration waves</string>
+
+    <string name="cd_back">Back</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_toggle_theme">Switch light or dark theme</string>
+    <string name="cd_tutorial">Interactive tutorial</string>
+    <string name="cd_menu">Puzzle menu</string>
+    <string name="cd_undo">Undo</string>
+    <string name="cd_redo">Redo</string>
+    <string name="cd_hint">Hint</string>
+    <string name="cd_reset_zoom">Reset zoom</string>
+
+    <string name="menu_new_game">New puzzle</string>
+    <string name="menu_restart">Restart board</string>
+    <string name="menu_presets">Presets &amp; size</string>
+    <string name="menu_custom">Custom rules…</string>
+    <string name="menu_share_import">Share or import…</string>
+    <string name="menu_tutorial">Interactive tutorial</string>
+    <string name="menu_solve">Show solution</string>
+
+    <string name="btn_undo">Undo</string>
+    <string name="btn_redo">Redo</string>
+    <string name="btn_hint">Hint</string>
+    <string name="btn_fit">Fit</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_apply">Apply</string>
+    <string name="btn_close">Close</string>
+    <string name="btn_skip">Skip</string>
+    <string name="btn_reset">Reset</string>
+    <string name="btn_copy_id">Copy Game ID</string>
+    <string name="btn_copy_save">Copy Save</string>
+    <string name="btn_load">Load</string>
+    <string name="btn_new_puzzle">New Puzzle</string>
+    <string name="btn_start_playing">Start Playing</string>
+    <string name="btn_reveal_solution">Reveal</string>
+
+    <string name="generating_board">Crafting a unique puzzle…</string>
+    <string name="solved_banner_title">Puzzle Solved</string>
+    <string name="solved_banner_time">Time %1$s</string>
+    <string name="game_over">Game over</string>
+    <string name="lost_banner_title">Mine Triggered</string>
+    <string name="lost_banner_hint">Undo your last move or restart this board</string>
+
+    <string name="dialog_presets_title">Choose Preset</string>
+    <string name="dialog_custom_title">Custom Puzzle</string>
+    <string name="dialog_share_title">Share &amp; Import</string>
+    <string name="dialog_share_label">Game ID or .sgtp save text</string>
+    <string name="dialog_copied">Copied to clipboard</string>
+    <string name="dialog_solve_title">Reveal Solution?</string>
+    <string name="dialog_solve_body">This will fill the entire board with the solution.</string>
+
+    <string name="tut_step_counter">Step %1$d of %2$d</string>
+    <string name="tut_done_title">Ready to Play!</string>
+    <string name="tut_done_body">You solved the practice board. Enjoy full-size puzzles anytime.</string>
+    <string name="tut_free_finish_badge">Your Turn</string>
+    <string name="tut_badge_rule">Rule</string>
+    <string name="tut_badge_question">Question</string>
+    <string name="tut_btn_got_it">Got it →</string>
+    <string name="tut_coach_tap">Tap the glowing dot</string>
+    <string name="tut_coach_edge">Tap the glowing border</string>
+    <string name="tut_coach_long_press">Hold the dot (or switch mode below)</string>
+    <string name="tut_coach_drag">Drag along the dashed arrow</string>
+
+    <!-- Game titles & taglines -->
+    <string name="game_mines_title">Mines</string>
+    <string name="game_mines_tagline">Deduce hidden mines without guessing</string>
+    <string name="game_loopy_title">Loopy</string>
+    <string name="game_loopy_tagline">Draw one single continuous loop</string>
+    <string name="game_bridges_title">Bridges</string>
+    <string name="game_bridges_tagline">Connect every island with matching bridges</string>
+    <string name="game_net_title">Net</string>
+    <string name="game_net_tagline">Rotate tiles to power every terminal</string>
+    <string name="game_solo_title">Solo</string>
+    <string name="game_solo_tagline">Fill the grid so no number repeats</string>
+    <string name="game_tents_title">Tents</string>
+    <string name="game_tents_tagline">Pitch one tent next to each tree</string>
+    <string name="game_slant_title">Slant</string>
+    <string name="game_slant_tagline">Match corner counts without loops</string>
+    <string name="game_galaxies_title">Galaxies</string>
+    <string name="game_galaxies_tagline">Divide the grid into symmetric regions</string>
+
+    <!-- Primary / secondary mode labels -->
+    <string name="key_ghost">Ghost</string>
+    <string name="key_vampire">Vampire</string>
+    <string name="key_zombie">Zombie</string>
+    <string name="key_mark_all">Mark all</string>
+    <string name="key_jumble">Shuffle</string>
+    <string name="key_labels">Labels</string>
+    <string name="key_colors">Colors</string>
+    <string name="key_grid">Grid</string>
+    <string name="key_solve_from_here">Solve from here</string>
+
+    <string name="action_reveal">Reveal</string>
+    <string name="action_flag">Flag</string>
+    <string name="action_line">Line</string>
+    <string name="action_cross">Cross</string>
+    <string name="action_bridge">Bridge</string>
+    <string name="action_mark">Mark</string>
+    <string name="action_rotate_left">Rotate</string>
+    <string name="action_lock">Lock</string>
+    <string name="action_number">Number</string>
+    <string name="action_pencil">Pencil</string>
+    <string name="action_tent">Tent</string>
+    <string name="action_grass">Grass</string>
+    <string name="action_backslash">\\ Line</string>
+    <string name="action_slash">/ Line</string>
+    <string name="action_wall">Wall</string>
+
+    <!-- Tutorial nudges -->
+    <string name="tut_hint_use_flag">Long-press or switch to the secondary mode below</string>
+    <string name="tut_hint_tap_spotlight">Tap inside the highlighted spotlight</string>
+    <string name="tut_hint_drag_islands">Drag from one highlighted point to the other</string>
+    <string name="tut_hint_select_and_type">Tap the highlighted square, then choose the answer below</string>
+    <string name="tut_hint_tap_border">Tap the border directly between the two highlighted squares</string>
+
+    <!-- Tutorial lessons (Socratic Explain -> Ask) -->
+    <string name="tut_mines_s1_explain">A number counts how many mines hide in its 8 neighboring squares.</string>
+    <string name="tut_mines_s1_title">Where is the mine?</string>
+    <string name="tut_mines_s1_body">This 1 has only one covered neighbor left. Flag it (hold, or switch to Flag).</string>
+    <string name="tut_mines_s2_explain">Once all mines around a number are flagged, its other neighbors are safe.</string>
+    <string name="tut_mines_s2_title">Which square is safe?</string>
+    <string name="tut_mines_s2_body">The 1 above the flag has its mine. Open the square to the right of the flag.</string>
+    <string name="tut_mines_s3_title">Your turn</string>
+    <string name="tut_mines_s3_body">Uncover the last 2 safe squares.</string>
+
+    <string name="tut_loopy_s1_explain">Draw one closed loop. A number counts its loop sides. A 0 touches no lines.</string>
+    <string name="tut_loopy_s1_title">Which edge must be a line?</string>
+    <string name="tut_loopy_s1_body">The 0 below 3 blocks the bottom edge. Tap the top edge of 3.</string>
+    <string name="tut_loopy_s2_explain">A loop can never branch into 3 lines at a corner.</string>
+    <string name="tut_loopy_s2_title">Which edge is impossible?</string>
+    <string name="tut_loopy_s2_body">Cross out the extra edge on the left (hold, or use Cross).</string>
+    <string name="tut_loopy_s3_title">Close the loop yourself</string>
+    <string name="tut_loopy_s3_body">Draw around both 3s and join them into one single loop.</string>
+
+    <string name="tut_bridges_s1_explain">Each island number counts its bridges. All islands must form one connected network.</string>
+    <string name="tut_bridges_s1_title">Where must the 1 connect?</string>
+    <string name="tut_bridges_s1_body">The top 1 has only one neighbor to the right. Drag from 1 to 2.</string>
+    <string name="tut_bridges_s2_title">Connect the rest</string>
+    <string name="tut_bridges_s2_body">Drag bridges until every island matches its number.</string>
+
+    <string name="tut_net_s1_explain">Rotate tiles so power from the center lights every wire with no closed loops.</string>
+    <string name="tut_net_s1_title">Where should this corner turn?</string>
+    <string name="tut_net_s1_body">Top-left points straight into the wall. Tap it to turn downward.</string>
+    <string name="tut_net_s2_title">Power the whole grid</string>
+    <string name="tut_net_s2_body">Tap tiles to rotate until every wire lights up.</string>
+
+    <string name="tut_solo_s1_explain">Each row, column, and 2×2 box holds digits 1–4 exactly once.</string>
+    <string name="tut_solo_s1_title">Where does 1 go in the top-left box?</string>
+    <string name="tut_solo_s1_body">Row 2 already has a 1 on the right. Tap the open spot, then tap 1 below.</string>
+    <string name="tut_solo_s2_title">Finish the 4×4 grid</string>
+    <string name="tut_solo_s2_body">Fill the remaining numbers with no repeats.</string>
+
+    <string name="tut_tents_s1_explain">Each tree gets one adjacent tent (not diagonal). Edge numbers count tents per line.</string>
+    <string name="tut_tents_s1_title">Where does column 1\'s tent go?</string>
+    <string name="tut_tents_s1_body">Column 1 needs 1 tent, and only the top square touches a tree. Tap it.</string>
+    <string name="tut_tents_s2_explain">Tents can never touch each other — not even at corners.</string>
+    <string name="tut_tents_s2_title">Which square must be grass?</string>
+    <string name="tut_tents_s2_body">Mark empty grass below the tent (hold, or switch to Grass).</string>
+    <string name="tut_tents_s3_title">Place 2 more tents</string>
+    <string name="tut_tents_s3_body">Pair the remaining trees while matching the edge counts.</string>
+
+    <string name="tut_slant_s1_explain">Put \\ or / in every square. Corner numbers count touching lines. No loops allowed.</string>
+    <string name="tut_slant_s1_title">Which line avoids the 0?</string>
+    <string name="tut_slant_s1_body">The bottom-left corner is 0 — no line may touch it. Tap to draw \\.</string>
+    <string name="tut_slant_s2_explain">The top-left corner here is also 0 — a \\ would touch it.</string>
+    <string name="tut_slant_s2_title">Which line fits here?</string>
+    <string name="tut_slant_s2_body">Place / (hold the square, or switch to / Line).</string>
+    <string name="tut_slant_s3_title">Fill the rest</string>
+    <string name="tut_slant_s3_body">Match every corner number without forming any closed loop.</string>
+
+    <string name="tut_galaxies_s1_explain">Divide the board into regions. Each dot is its region\'s exact 180° center of symmetry.</string>
+    <string name="tut_galaxies_s1_title">Where does the corner region end?</string>
+    <string name="tut_galaxies_s1_body">The corner dot hits the board edge, so it cannot stretch right. Tap that right border.</string>
+    <string name="tut_galaxies_s2_title">Divide the remaining grid</string>
+    <string name="tut_galaxies_s2_body">Add walls so all 3 dots sit at the exact center of their regions.</string>
+
+    <!-- Waves 2–5 game titles & taglines (32 games) -->
+    <string name="game_lightup_title">Light Up</string>
+    <string name="game_lightup_tagline">Place bulbs to illuminate every square</string>
+    <string name="game_pattern_title">Pattern</string>
+    <string name="game_pattern_tagline">Shade the picture from run clues</string>
+    <string name="game_unruly_title">Unruly</string>
+    <string name="game_unruly_tagline">Balance black and white with no triples</string>
+    <string name="game_mosaic_title">Mosaic</string>
+    <string name="game_mosaic_tagline">Shade 3×3 neighborhoods to match clues</string>
+    <string name="game_range_title">Range</string>
+    <string name="game_range_tagline">Block sightlines to match visible counts</string>
+    <string name="game_singles_title">Singles</string>
+    <string name="game_singles_tagline">Black out repeats, keep white linked</string>
+    <string name="game_magnets_title">Magnets</string>
+    <string name="game_magnets_tagline">Place +/− dipoles without matching poles</string>
+    <string name="game_undead_title">Undead</string>
+    <string name="game_undead_tagline">Deduce monsters seen through mirrors</string>
+    <string name="game_keen_title">Keen</string>
+    <string name="game_keen_tagline">Fill digits to satisfy arithmetic cages</string>
+    <string name="game_towers_title">Towers</string>
+    <string name="game_towers_tagline">Arrange heights to match skyline clues</string>
+    <string name="game_unequal_title">Unequal</string>
+    <string name="game_unequal_tagline">Place digits obeying every &lt; sign</string>
+    <string name="game_filling_title">Filling</string>
+    <string name="game_filling_tagline">Grow blocks to match their size</string>
+    <string name="game_rect_title">Rectangles</string>
+    <string name="game_rect_tagline">Split the grid into numbered rectangles</string>
+    <string name="game_dominosa_title">Dominosa</string>
+    <string name="game_dominosa_tagline">Pair every domino set exactly once</string>
+    <string name="game_palisade_title">Palisade</string>
+    <string name="game_palisade_tagline">Fence equal-sized regions around clues</string>
+    <string name="game_map_title">Map</string>
+    <string name="game_map_tagline">Four-color regions so neighbors differ</string>
+    <string name="game_pearl_title">Pearl</string>
+    <string name="game_pearl_tagline">Thread one loop through all pearls</string>
+    <string name="game_tracks_title">Tracks</string>
+    <string name="game_tracks_tagline">Lay one railway matching every count</string>
+    <string name="game_signpost_title">Signpost</string>
+    <string name="game_signpost_tagline">Chain arrows from 1 to the final square</string>
+    <string name="game_blackbox_title">Black Box</string>
+    <string name="game_blackbox_tagline">Fire beams to locate hidden balls</string>
+    <string name="game_untangle_title">Untangle</string>
+    <string name="game_untangle_tagline">Move vertices until zero lines cross</string>
+    <string name="game_netslide_title">Netslide</string>
+    <string name="game_netslide_tagline">Slide rows and columns to power the net</string>
+    <string name="game_guess_title">Guess</string>
+    <string name="game_guess_tagline">Crack the hidden color code by feedback</string>
+    <string name="game_flood_title">Flood</string>
+    <string name="game_flood_tagline">Unify the board in one color</string>
+    <string name="game_fifteen_title">Fifteen</string>
+    <string name="game_fifteen_tagline">Slide tiles into numeric order</string>
+    <string name="game_sixteen_title">Sixteen</string>
+    <string name="game_sixteen_tagline">Wrap rows and columns to sort</string>
+    <string name="game_twiddle_title">Twiddle</string>
+    <string name="game_twiddle_tagline">Rotate 2×2 blocks to restore order</string>
+    <string name="game_flip_title">Flip</string>
+    <string name="game_flip_tagline">Toggle clusters until every tile is light</string>
+    <string name="game_cube_title">Cube</string>
+    <string name="game_cube_tagline">Roll the die to pick up all blue paint</string>
+    <string name="game_inertia_title">Inertia</string>
+    <string name="game_inertia_tagline">Glide for gems and avoid mines</string>
+    <string name="game_pegs_title">Pegs</string>
+    <string name="game_pegs_tagline">Jump pegs until only one remains</string>
+    <string name="game_samegame_title">Same Game</string>
+    <string name="game_samegame_tagline">Clear matching groups of tiles</string>
+
+    <!-- Additional mode labels -->
+    <string name="action_light">Bulb</string>
+    <string name="action_black">Black</string>
+    <string name="action_white">White</string>
+    <string name="action_plus">Pole</string>
+    <string name="action_place">Place</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_pair">Pair</string>
+    <string name="action_colour">Color</string>
+    <string name="action_track">Track</string>
+    <string name="action_link">Link</string>
+    <string name="action_ball">Ball</string>
+    <string name="action_drag">Drag</string>
+    <string name="action_slide">Slide</string>
+    <string name="action_slide_back">Reverse</string>
+    <string name="action_flood">Flood</string>
+    <string name="action_rotate_ccw">Turn ↺</string>
+    <string name="action_rotate_cw">Turn ↻</string>
+    <string name="action_flip">Flip</string>
+    <string name="action_roll">Roll</string>
+    <string name="action_jump">Jump</string>
+
+    <!-- Waves 2–5 Socratic tutorials -->
+    <string name="tut_lightup_s1_explain">Bulbs light their entire row and column until a wall. A wall number counts adjacent bulbs. Bulbs cannot see each other.</string>
+    <string name="tut_lightup_s1_title">Where must a bulb go?</string>
+    <string name="tut_lightup_s1_body">The 3-wall has only 3 open sides, so all 3 need bulbs. Tap the top-left square.</string>
+    <string name="tut_lightup_s2_title">Light the remaining squares</string>
+    <string name="tut_lightup_s2_body">Place bulbs until every white square is lit with no bulb conflicts.</string>
+
+    <string name="tut_pattern_s1_explain">Numbers show lengths of black runs in each row and column, separated by at least one white square.</string>
+    <string name="tut_pattern_s1_title">Which square must be black?</string>
+    <string name="tut_pattern_s1_body">Row 1 needs a run of 2 in 3 squares, so the center is always black. Tap it.</string>
+    <string name="tut_pattern_s2_title">Complete the 3×3 picture</string>
+    <string name="tut_pattern_s2_body">Fill black squares and mark white ones (hold or switch mode) to match all runs.</string>
+
+    <string name="tut_unruly_s1_explain">Every row and column has equal black and white squares, with never 3 of the same color in a row.</string>
+    <string name="tut_unruly_s1_title">How do you prevent three whites?</string>
+    <string name="tut_unruly_s1_body">The two squares below are white. Tap the highlighted square above them to make it black.</string>
+    <string name="tut_unruly_s2_title">Balance the whole board</string>
+    <string name="tut_unruly_s2_body">Color the rest so each line has 3 black, 3 white, and no triples.</string>
+
+    <string name="tut_mosaic_s1_explain">Each number counts how many of the up to 9 squares in its 3×3 block (including itself) are black.</string>
+    <string name="tut_mosaic_s1_title">What does a 0 mean?</string>
+    <string name="tut_mosaic_s1_body">A 0 means zero black squares touch it. Mark the top-left square white (hold or White mode).</string>
+    <string name="tut_mosaic_s2_title">Finish the mosaic</string>
+    <string name="tut_mosaic_s2_body">Mark black and white squares so every clue count matches.</string>
+
+    <string name="tut_range_s1_explain">A number counts white squares visible in all 4 directions (including itself). Black squares never touch side-by-side.</string>
+    <string name="tut_range_s1_title">Which square must be blocked?</string>
+    <string name="tut_range_s1_body">Row 1\'s clue sees too far to the right. Tap the corner to block its sightline.</string>
+    <string name="tut_range_s2_title">Match every sightline</string>
+    <string name="tut_range_s2_body">Place the remaining black walls without touching orthogonally or splitting white squares.</string>
+
+    <string name="tut_singles_s1_explain">Black out duplicate numbers so none repeat in any row or column. Black squares never touch; white squares stay connected.</string>
+    <string name="tut_singles_s1_title">Which duplicate must go?</string>
+    <string name="tut_singles_s1_body">Row 1 has two 3s side by side. Tap the highlighted 3 to black it out.</string>
+    <string name="tut_singles_s2_title">Remove all duplicates</string>
+    <string name="tut_singles_s2_body">Shade duplicates so every row and column has unique visible numbers.</string>
+
+    <string name="tut_magnets_s1_explain">Each domino is +/− or neutral. Like poles (+/+ or −/−) cannot touch. Edge numbers count + and − per line.</string>
+    <string name="tut_magnets_s1_title">Where does a + pole go?</string>
+    <string name="tut_magnets_s1_body">Tap the highlighted half of the domino to place a + pole (its partner becomes −).</string>
+    <string name="tut_magnets_s2_title">Balance all poles</string>
+    <string name="tut_magnets_s2_body">Place the remaining magnets so edge counts match with no touching like poles.</string>
+
+    <string name="tut_undead_s1_explain">Place Ghosts, Vampires, or Zombies. Edge numbers count monsters seen along sightlines: Ghosts only appear in mirrors, Vampires never do, Zombies always do.</string>
+    <string name="tut_undead_s1_title">Which monster fits the corner?</string>
+    <string name="tut_undead_s1_body">Tap the top-left square, then tap Vampire below.</string>
+    <string name="tut_undead_s2_title">Fill the haunted grid</string>
+    <string name="tut_undead_s2_body">Place the remaining monsters to match the totals and every sightline clue.</string>
+
+    <string name="tut_keen_s1_explain">Fill 1–4 once per row and column. Each bold cage\'s numbers must combine to its target using the shown math operation.</string>
+    <string name="tut_keen_s1_title">Which digit starts the top-left cage?</string>
+    <string name="tut_keen_s1_body">Tap the top-left square, then tap 4 below.</string>
+    <string name="tut_keen_s2_title">Solve every cage</string>
+    <string name="tut_keen_s2_body">Fill all squares with 1–4 to satisfy both the cages and unique rows/columns.</string>
+
+    <string name="tut_towers_s1_explain">Use 1–4 once in each row and column. Each edge clue counts the towers you can see from that side.</string>
+    <string name="tut_towers_s1_title">What does a 1-clue tell you?</string>
+    <string name="tut_towers_s1_body">Seeing only 1 tower means the tallest (4) stands right in front. Tap the corner, then tap 4.</string>
+    <string name="tut_towers_s2_title">Complete the skyline</string>
+    <string name="tut_towers_s2_body">Place the remaining tower heights to match every edge clue.</string>
+
+    <string name="tut_unequal_s1_explain">Use 1–3 once in each row and column. The tip of each sign points to the smaller number.</string>
+    <string name="tut_unequal_s1_title">Which number must be largest?</string>
+    <string name="tut_unequal_s1_body">The bottom middle square is larger than the center, which is larger than its left neighbor. Enter 3 at the bottom.</string>
+    <string name="tut_unequal_s2_title">Finish the 3×3 grid</string>
+    <string name="tut_unequal_s2_body">Fill the remaining digits respecting all inequalities.</string>
+
+    <string name="tut_filling_s1_explain">Each connected group of identical digits must contain exactly that many squares. Same-number groups cannot touch orthogonally.</string>
+    <string name="tut_filling_s1_title">Where does the 2 expand?</string>
+    <string name="tut_filling_s1_body">The top-left 2 needs a second square beside it. Tap the open square, then tap 2.</string>
+    <string name="tut_filling_s2_title">Fill every region</string>
+    <string name="tut_filling_s2_body">Complete the grid so every region\'s size equals its digit.</string>
+
+    <string name="tut_rect_s1_explain">Divide the grid into rectangles. Each rectangle contains one number equal to its exact area in squares.</string>
+    <string name="tut_rect_s1_title">Draw the first 2-square rectangle</string>
+    <string name="tut_rect_s1_body">Drag across the two highlighted squares in row 1 to enclose a 1×2 rectangle.</string>
+    <string name="tut_rect_s2_title">Partition the full board</string>
+    <string name="tut_rect_s2_body">Drag to enclose every number in its matching-area rectangle.</string>
+
+    <string name="tut_dominosa_s1_explain">Pair adjacent numbers into dominoes so every possible pair (0-0 up to 2-2) appears exactly once.</string>
+    <string name="tut_dominosa_s1_title">Which pair appears only once?</string>
+    <string name="tut_dominosa_s1_body">Tap the border between the two highlighted 1s to lock the 1–1 domino.</string>
+    <string name="tut_dominosa_s2_title">Pair the remaining dominoes</string>
+    <string name="tut_dominosa_s2_body">Tap between adjacent digits until the whole board is tiled with unique pairs.</string>
+
+    <string name="tut_palisade_s1_explain">Draw fences along grid lines to split the board into equal 3-square regions. Each number counts fenced sides of its square.</string>
+    <string name="tut_palisade_s1_title">Where must a fence go?</string>
+    <string name="tut_palisade_s1_body">The corner 3 needs fences on 3 of its 4 sides. Tap the highlighted bottom edge.</string>
+    <string name="tut_palisade_s2_title">Finish fencing the regions</string>
+    <string name="tut_palisade_s2_body">Add walls until every region has 3 squares and every clue matches.</string>
+
+    <string name="tut_map_s1_explain">Color every region using 4 colors so no two regions sharing a border have the same color.</string>
+    <string name="tut_map_s1_title">Copy a safe color across</string>
+    <string name="tut_map_s1_body">Drag the color from the top-left region to the blank region. These regions share no border.</string>
+
+    <string name="tut_pearl_s1_explain">Draw one single loop. On black pearls the loop turns 90° and goes straight 2 steps both ways. On white pearls it goes straight and turns on at least one side.</string>
+    <string name="tut_pearl_s1_title">Start the loop at the corner</string>
+    <string name="tut_pearl_s1_body">Drag from the top-left pearl one square right. Lift your finger, then drag from the same pearl one square down.</string>
+    <string name="tut_pearl_s2_title">Complete the single loop</string>
+    <string name="tut_pearl_s2_body">Drag between cells to pass through every pearl and close the loop.</string>
+
+    <string name="tut_tracks_s1_explain">Connect A to B with one continuous railway track. Row and column numbers count how many track squares lie in that line.</string>
+    <string name="tut_tracks_s1_title">Extend the track from entry A</string>
+    <string name="tut_tracks_s1_body">The track from A turns down. Tap the border between the bottom two squares in the first column.</string>
+    <string name="tut_tracks_s2_title">Connect to exit B</string>
+    <string name="tut_tracks_s2_body">Tap borders to route the track to B matching all row and column counts.</string>
+
+    <string name="tut_signpost_s1_explain">Connect squares 1 through 9 in sequence. Each square\'s arrow points directly toward the next number in the chain.</string>
+    <string name="tut_signpost_s1_title">Where does 1 point?</string>
+    <string name="tut_signpost_s1_body">Drag from square 1 diagonally to the highlighted square it points to.</string>
+    <string name="tut_signpost_s2_title">Chain all the way to 9</string>
+    <string name="tut_signpost_s2_body">Drag along arrows until 1 through 9 form one unbroken path.</string>
+
+    <string name="tut_blackbox_s1_explain">Fire laser beams from the border to find hidden balls. A direct hit absorbs the beam; grazing a ball deflects it 90°.</string>
+    <string name="tut_blackbox_s1_title">Fire your first beam</string>
+    <string name="tut_blackbox_s1_body">Tap the highlighted top border square to fire a beam down column 1.</string>
+    <string name="tut_blackbox_s2_title">Mark the ball and check</string>
+    <string name="tut_blackbox_s2_body">H means a direct hit! Place a ball in column 1, then tap the corner Check button.</string>
+
+    <string name="tut_untangle_s1_explain">Drag dots freely until no two connecting lines cross each other.</string>
+    <string name="tut_untangle_s1_title">Uncross the lines</string>
+    <string name="tut_untangle_s1_body">Drag the glowing dot into the center of the triangle so every crossing disappears.</string>
+
+    <string name="tut_netslide_s1_explain">Slide entire rows or columns (they wrap around) until all wires connect to the center power source.</string>
+    <string name="tut_netslide_s1_title">Slide row 1 into place</string>
+    <string name="tut_netslide_s1_body">Tap the highlighted arrow on the left of row 1 to slide the wires together.</string>
+
+    <string name="tut_guess_s1_explain">Deduce the hidden color code. Drag colors into the current row, then tap the right feedback box to submit: black = right spot, white = right color only.</string>
+    <string name="tut_guess_s1_title">Place your first color peg</string>
+    <string name="tut_guess_s1_body">Drag red from the left palette into the first empty slot.</string>
+    <string name="tut_guess_s2_title">Crack the 3-peg code</string>
+    <string name="tut_guess_s2_body">Fill the row and tap the feedback box on the right until you find the secret code.</string>
+
+    <string name="tut_flood_s1_explain">Starting from the top-left corner, tap any adjacent color to flood-fill your connected region in that color.</string>
+    <string name="tut_flood_s1_title">Expand your top-left region</string>
+    <string name="tut_flood_s1_body">Tap the highlighted neighboring square to merge its color into yours.</string>
+    <string name="tut_flood_s2_title">Flood the entire grid</string>
+    <string name="tut_flood_s2_body">Keep tapping colors until the whole board turns one solid color.</string>
+
+    <string name="tut_fifteen_s1_explain">Tap any tile adjacent to the empty space to slide it into place. Arrange numbers 1–8 in order.</string>
+    <string name="tut_fifteen_s1_title">Slide tile 7 left</string>
+    <string name="tut_fifteen_s1_body">Tap tile 7 to slide it into the empty bottom-left slot.</string>
+    <string name="tut_fifteen_s2_title">Finish the order</string>
+    <string name="tut_fifteen_s2_body">Slide tile 8 into place to complete the board.</string>
+
+    <string name="tut_sixteen_s1_explain">Tap the border arrows around the grid to slide an entire row or column, wrapping tiles around the edge.</string>
+    <string name="tut_sixteen_s1_title">Wrap row 1 into order</string>
+    <string name="tut_sixteen_s1_body">Tap the arrow to the right of row 1 to shift 1, 2, 3 into place.</string>
+
+    <string name="tut_twiddle_s1_explain">Tap the intersection between four tiles to rotate that 2×2 block 90° counterclockwise (or hold for clockwise).</string>
+    <string name="tut_twiddle_s1_title">Rotate the top-left block</string>
+    <string name="tut_twiddle_s1_body">Tap the highlighted center point of the top-left 2×2 block to sort 1–9.</string>
+
+    <string name="tut_flip_s1_explain">Tapping a square flips its color along with a fixed pattern of neighbors. Turn every square light.</string>
+    <string name="tut_flip_s1_title">Test a flip</string>
+    <string name="tut_flip_s1_body">Tap the top-right square to see its neighbor pattern flip.</string>
+    <string name="tut_flip_s2_title">Turn all tiles light</string>
+    <string name="tut_flip_s2_body">Keep flipping squares until no dark tiles remain.</string>
+
+    <string name="tut_cube_s1_explain">Tap an adjacent square to roll the cube. Blue squares paint the bottom face — cover all 6 faces with blue!</string>
+    <string name="tut_cube_s1_title">Pick up your first painted face</string>
+    <string name="tut_cube_s1_body">Tap the blue square to the right of the cube to roll onto it.</string>
+    <string name="tut_cube_s2_title">Paint all 6 faces</string>
+    <string name="tut_cube_s2_body">Follow the staircase of blue squares without dropping paint onto empty tiles.</string>
+
+    <string name="tut_inertia_s1_explain">Tap in any of the 8 directions to slide. You keep gliding until a wall or stop circle halts you. Collect every gem and avoid mines.</string>
+    <string name="tut_inertia_s1_title">Slide right to grab a gem</string>
+    <string name="tut_inertia_s1_body">Tap to the right of your ball to glide along the top row until the wall.</string>
+    <string name="tut_inertia_s2_title">Collect the last gem</string>
+    <string name="tut_inertia_s2_body">Glide down and left to gather the remaining gem safely.</string>
+
+    <string name="tut_pegs_s1_explain">Jump a peg horizontally or vertically over an adjacent peg into an empty hole to remove the jumped peg.</string>
+    <string name="tut_pegs_s1_title">Make the winning jump</string>
+    <string name="tut_pegs_s1_body">Drag the highlighted peg over its neighbor into the open hole to leave just one peg.</string>
+
+    <string name="tut_samegame_s1_explain">Tap a group of 2 or more matching tiles to highlight it, then tap again to clear it. Remaining tiles fall down and left.</string>
+    <string name="tut_samegame_s1_title">Clear the top color group</string>
+    <string name="tut_samegame_s1_body">Tap the highlighted tile twice to clear the entire top block.</string>
+    <string name="tut_samegame_s2_title">Clear the board</string>
+    <string name="tut_samegame_s2_body">Double-tap the remaining group to empty the grid.</string>
+</resources>

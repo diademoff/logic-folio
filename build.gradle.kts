@@ -8,6 +8,6 @@ plugins {
 
 tasks.register("testAll") {
     group = "verification"
-    description = "Runs all JVM tests."
-    dependsOn(":engine:jvmTest", ":core:showcase-api:jvmTest")
+    description = "Runs all pure-JVM engine/core tests and Android debug unit tests."
+    dependsOn(":engine:jvmTest", ":core:showcase-api:jvmTest", ":app:testDebugUnitTest")
 }

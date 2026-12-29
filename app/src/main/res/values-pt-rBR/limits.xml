@@ -1,0 +1,4 @@
+<resources>
+    <string name="board_too_large">O tabuleiro é grande demais. Escolha um tamanho menor.</string>
+    <string name="dialog_copy_failed">Não foi possível copiar o jogo. Tente um tabuleiro menor.</string>
+</resources>

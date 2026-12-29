@@ -1,0 +1,4 @@
+<resources>
+    <string name="board_too_large">Le plateau est trop grand. Choisissez une taille inférieure.</string>
+    <string name="dialog_copy_failed">Copie impossible. Essayez une grille plus petite.</string>
+</resources>

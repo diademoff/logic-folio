@@ -1,0 +1,481 @@
+<resources>
+    <string name="app_name">Logic Folio</string>
+    <string name="gallery_subtitle">离线逻辑谜题合集</string>
+    <string name="daily_title">每日挑战</string>
+    <string name="daily_subtitle">今天所有人同题竞技</string>
+    <string name="daily_solved">今日已完成</string>
+    <string name="daily_play">开始</string>
+
+    <string name="cat_all">全部</string>
+    <string name="cat_deduction">推理</string>
+    <string name="cat_loops">回路与连线</string>
+    <string name="cat_numbers">数字</string>
+    <string name="cat_regions">区域</string>
+    <string name="cat_spatial">空间</string>
+
+    <string name="badge_learn">教程</string>
+    <string name="badge_new">新游戏</string>
+    <string name="badge_solved_count">已解 %1$d 局</string>
+    <string name="badge_best_time">最佳 %1$s</string>
+
+    <string name="settings_title">外观与手感</string>
+    <string name="settings_theme">主题</string>
+    <string name="settings_language">语言</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_light">暖纸浅色</string>
+    <string name="settings_theme_dark">石墨深色</string>
+    <string name="theme_short_light">浅色</string>
+    <string name="theme_short_auto">自动</string>
+    <string name="theme_short_dark">深色</string>
+    <string name="settings_dynamic_color">动态取色外壳</string>
+    <string name="settings_dynamic_color_desc">菜单跟随壁纸配色，同时保留校准的棋盘墨色</string>
+    <string name="settings_haptics">触觉反馈</string>
+    <string name="settings_haptics_desc">落子轻击、拖动刻度感与冲突震动提示</string>
+    <string name="settings_sound">触感音效</string>
+    <string name="settings_sound_desc">温润木质按键声、连击提示音与胜利和弦</string>
+    <string name="settings_reduced_motion">减弱动态效果</string>
+    <string name="settings_reduced_motion_desc">关闭弹性波纹与通关庆祝动画</string>
+
+    <string name="cd_back">返回</string>
+    <string name="cd_settings">设置</string>
+    <string name="cd_toggle_theme">切换浅色或深色主题</string>
+    <string name="cd_tutorial">互动教程</string>
+    <string name="cd_menu">谜题菜单</string>
+    <string name="cd_undo">撤销</string>
+    <string name="cd_redo">重做</string>
+    <string name="cd_hint">提示</string>
+    <string name="cd_reset_zoom">重置缩放</string>
+
+    <string name="menu_new_game">新开一局</string>
+    <string name="menu_restart">重开本局</string>
+    <string name="menu_presets">尺寸与难度</string>
+    <string name="menu_custom">自定义规则…</string>
+    <string name="menu_share_import">分享或导入…</string>
+    <string name="menu_tutorial">互动教程</string>
+    <string name="menu_solve">显示答案</string>
+
+    <string name="btn_undo">撤销</string>
+    <string name="btn_redo">重做</string>
+    <string name="btn_hint">提示</string>
+    <string name="btn_fit">适配</string>
+    <string name="btn_cancel">取消</string>
+    <string name="btn_apply">应用</string>
+    <string name="btn_close">关闭</string>
+    <string name="btn_skip">跳过</string>
+    <string name="btn_reset">重置</string>
+    <string name="btn_copy_id">复制题目 ID</string>
+    <string name="btn_copy_save">复制存档</string>
+    <string name="btn_load">载入</string>
+    <string name="btn_new_puzzle">再来一局</string>
+    <string name="btn_start_playing">开始游戏</string>
+    <string name="btn_reveal_solution">揭晓</string>
+
+    <string name="generating_board">正在生成唯一解谜题…</string>
+    <string name="solved_banner_title">解谜成功</string>
+    <string name="solved_banner_time">用时 %1$s</string>
+    <string name="game_over">游戏结束</string>
+    <string name="lost_banner_title">触发地雷</string>
+    <string name="lost_banner_hint">可撤销上一步或重开当前棋盘</string>
+
+    <string name="dialog_presets_title">选择规格</string>
+    <string name="dialog_custom_title">自定义谜题</string>
+    <string name="dialog_share_title">分享与导入</string>
+    <string name="dialog_share_label">题目 ID 或 .sgtp 存档文本</string>
+    <string name="dialog_copied">已复制到剪贴板</string>
+    <string name="dialog_solve_title">显示完整解答？</string>
+    <string name="dialog_solve_body">这会直接用正确答案填满整个棋盘。</string>
+
+    <string name="tut_step_counter">第 %1$d / %2$d 步</string>
+    <string name="tut_done_title">准备就绪！</string>
+    <string name="tut_done_body">你已解开练习棋盘，随时可以挑战正式关卡。</string>
+    <string name="tut_free_finish_badge">轮到你了</string>
+    <string name="tut_badge_rule">规则</string>
+    <string name="tut_badge_question">思考</string>
+    <string name="tut_btn_got_it">明白了 →</string>
+    <string name="tut_coach_tap">点击高亮圆点</string>
+    <string name="tut_coach_edge">点击高亮边线</string>
+    <string name="tut_coach_long_press">长按该点（或在下方切换模式）</string>
+    <string name="tut_coach_drag">沿虚线箭头拖动</string>
+
+    <!-- Game titles & taglines -->
+    <string name="game_mines_title">扫雷</string>
+    <string name="game_mines_tagline">纯逻辑推理排雷，无需猜测</string>
+    <string name="game_loopy_title">数回</string>
+    <string name="game_loopy_tagline">画出一整条连续闭合回路</string>
+    <string name="game_bridges_title">数桥</string>
+    <string name="game_bridges_tagline">按数字用桥梁连接所有岛屿</string>
+    <string name="game_net_title">电网</string>
+    <string name="game_net_tagline">旋转方块接通所有终端</string>
+    <string name="game_solo_title">数独</string>
+    <string name="game_solo_tagline">填入数字且行列宫不重复</string>
+    <string name="game_tents_title">帐篷</string>
+    <string name="game_tents_tagline">在每棵树旁搭起一顶帐篷</string>
+    <string name="game_slant_title">斜线</string>
+    <string name="game_slant_tagline">画斜线满足顶点数字且无环</string>
+    <string name="game_galaxies_title">星系</string>
+    <string name="game_galaxies_tagline">将棋盘划分为中心对称区域</string>
+
+    <!-- Primary / secondary mode labels -->
+    <string name="key_ghost">幽灵</string>
+    <string name="key_vampire">吸血鬼</string>
+    <string name="key_zombie">僵尸</string>
+    <string name="key_mark_all">全部标记</string>
+    <string name="key_jumble">打乱</string>
+    <string name="key_labels">标签</string>
+    <string name="key_colors">颜色</string>
+    <string name="key_grid">网格</string>
+    <string name="key_solve_from_here">从这里求解</string>
+
+    <string name="action_reveal">翻开</string>
+    <string name="action_flag">标旗</string>
+    <string name="action_line">连线</string>
+    <string name="action_cross">划叉</string>
+    <string name="action_bridge">建桥</string>
+    <string name="action_mark">标记</string>
+    <string name="action_rotate_left">旋转</string>
+    <string name="action_lock">锁定</string>
+    <string name="action_number">填数</string>
+    <string name="action_pencil">候选</string>
+    <string name="action_tent">帐篷</string>
+    <string name="action_grass">草地</string>
+    <string name="action_backslash">\\ 斜线</string>
+    <string name="action_slash">/ 斜线</string>
+    <string name="action_wall">墙壁</string>
+
+    <!-- Tutorial nudges -->
+    <string name="tut_hint_use_flag">请长按格子，或切换到下方的第二模式</string>
+    <string name="tut_hint_tap_spotlight">请点击高亮提示区域内</string>
+    <string name="tut_hint_drag_islands">请从一个高亮目标拖到另一个</string>
+    <string name="tut_hint_select_and_type">先点击高亮格子，再在下方选择答案</string>
+    <string name="tut_hint_tap_border">请直接点击两个高亮格之间的边界</string>
+
+    <!-- Tutorial lessons (Socratic Explain -> Ask) -->
+    <string name="tut_mines_s1_explain">数字表示它周围 8 个相邻格中藏有几颗雷。</string>
+    <string name="tut_mines_s1_title">雷藏在哪里？</string>
+    <string name="tut_mines_s1_body">这个 1 周围只剩一个未翻开格子。给它插旗（长按或切换标旗）。</string>
+    <string name="tut_mines_s2_explain">当数字周围的雷全部标出后，其余相邻格一定安全。</string>
+    <string name="tut_mines_s2_title">哪一格是安全的？</string>
+    <string name="tut_mines_s2_body">旗子上方的 1 所指的雷已标记。翻开旗子右边的格子。</string>
+    <string name="tut_mines_s3_title">轮到你了</string>
+    <string name="tut_mines_s3_body">翻开最后 2 个安全格。</string>
+
+    <string name="tut_loopy_s1_explain">画一条闭合回路。数字表示围绕它的线段数，0 不接触任何线。</string>
+    <string name="tut_loopy_s1_title">哪条边必须连线？</string>
+    <string name="tut_loopy_s1_body">3 下方的 0 封死了底边，请点击 3 的上边。</string>
+    <string name="tut_loopy_s2_explain">回路在任意拐角都不能分叉出 3 条线。</string>
+    <string name="tut_loopy_s2_title">哪条边绝不可能？</string>
+    <string name="tut_loopy_s2_body">把左侧多余的边划叉排除（长按或切换划叉）。</string>
+    <string name="tut_loopy_s3_title">亲自闭合回路</string>
+    <string name="tut_loopy_s3_body">绕过两个 3 并连成一整条闭合回路。</string>
+
+    <string name="tut_bridges_s1_explain">每个岛的数字代表相连桥梁总数，所有岛必须连成一体。</string>
+    <string name="tut_bridges_s1_title">1 必须连向哪里？</string>
+    <string name="tut_bridges_s1_body">顶部的 1 右边只有一座相邻岛，从 1 拖向 2 建桥。</string>
+    <string name="tut_bridges_s2_title">连接其余岛屿</string>
+    <string name="tut_bridges_s2_body">拖动建桥，让每座岛的桥数与数字一致。</string>
+
+    <string name="tut_net_s1_explain">旋转方块，让中心电源点亮全部导线且不形成闭环。</string>
+    <string name="tut_net_s1_title">角落该朝哪转？</string>
+    <string name="tut_net_s1_body">左上角正对着外墙，点击它转向下方。</string>
+    <string name="tut_net_s2_title">点亮整张电网</string>
+    <string name="tut_net_s2_body">点击旋转方块，直到所有导线通电发光。</string>
+
+    <string name="tut_solo_s1_explain">每行、每列和每个 2×2 宫都必须恰好包含 1–4 各一次。</string>
+    <string name="tut_solo_s1_title">左上宫的 1 填在哪？</string>
+    <string name="tut_solo_s1_body">第 2 行右侧已有 1。点开空位，再点下方 1。</string>
+    <string name="tut_solo_s2_title">完成 4×4 棋盘</string>
+    <string name="tut_solo_s2_body">填完剩余数字且不重复。</string>
+
+    <string name="tut_tents_s1_explain">每棵树旁（上下左右）配一顶帐篷。边缘数字表示该行或列帐篷数。</string>
+    <string name="tut_tents_s1_title">第 1 列的帐篷放哪？</string>
+    <string name="tut_tents_s1_body">第 1 列需 1 顶帐篷，只有最上方挨着树。点击它。</string>
+    <string name="tut_tents_s2_explain">帐篷彼此不能相邻，连对角也不行。</string>
+    <string name="tut_tents_s2_title">哪一格一定是草地？</string>
+    <string name="tut_tents_s2_body">把帐篷下方标为草地（长按或切换草地）。</string>
+    <string name="tut_tents_s3_title">再放 2 顶帐篷</string>
+    <string name="tut_tents_s3_body">为剩余树木配好帐篷并符合边缘计数。</string>
+
+    <string name="tut_slant_s1_explain">每格放 \\ 或 /。顶点数字等于触碰它的斜线数，且不能成环。</string>
+    <string name="tut_slant_s1_title">哪条斜线避开 0？</string>
+    <string name="tut_slant_s1_body">左下角是 0，不能有线碰到它。点击画 \\。</string>
+    <string name="tut_slant_s2_explain">这里左上角也是 0，画 \\ 会碰到它。</string>
+    <string name="tut_slant_s2_title">这里该画哪条？</string>
+    <string name="tut_slant_s2_body">画上 /（长按或切换到 / 斜线）。</string>
+    <string name="tut_slant_s3_title">填满其余格子</string>
+    <string name="tut_slant_s3_body">满足所有顶点数字并避免形成闭合环。</string>
+
+    <string name="tut_galaxies_s1_explain">划分棋盘为若干区域，每个圆点恰好是其区域的 180° 中心对称点。</string>
+    <string name="tut_galaxies_s1_title">角落区域在哪里结束？</string>
+    <string name="tut_galaxies_s1_body">角落圆点紧贴棋盘边，无法向右延伸。点击其右侧边界。</string>
+    <string name="tut_galaxies_s2_title">划分剩余棋盘</string>
+    <string name="tut_galaxies_s2_body">筑墙使全部 3 个圆点都位于各自区域正中央。</string>
+
+    <!-- Waves 2–5 game titles & taglines (32 games) -->
+    <string name="game_lightup_title">点灯</string>
+    <string name="game_lightup_tagline">放置灯泡照亮每一格</string>
+    <string name="game_pattern_title">数织</string>
+    <string name="game_pattern_tagline">按行列连块数字还原图案</string>
+    <string name="game_unruly_title">平衡</string>
+    <string name="game_unruly_tagline">黑白数量相等且无三连</string>
+    <string name="game_mosaic_title">马赛克</string>
+    <string name="game_mosaic_tagline">按数字涂黑 3×3 邻域</string>
+    <string name="game_range_title">视野</string>
+    <string name="game_range_tagline">用黑墙限定可见白格数量</string>
+    <string name="game_singles_title">数壹</string>
+    <string name="game_singles_tagline">涂黑重复数字并保持白格连通</string>
+    <string name="game_magnets_title">磁铁</string>
+    <string name="game_magnets_tagline">摆放 +/− 磁极且同极不相邻</string>
+    <string name="game_undead_title">亡灵</string>
+    <string name="game_undead_tagline">借助镜子视线推理怪物位置</string>
+    <string name="game_keen_title">算独</string>
+    <string name="game_keen_tagline">填入数字满足粗框算术目标</string>
+    <string name="game_towers_title">摩天楼</string>
+    <string name="game_towers_tagline">按四周视野数字排列楼高</string>
+    <string name="game_unequal_title">不等号</string>
+    <string name="game_unequal_tagline">填入拉丁方并满足所有 &lt; 号</string>
+    <string name="game_filling_title">数块</string>
+    <string name="game_filling_tagline">将数字扩展为对应大小的区块</string>
+    <string name="game_rect_title">矩形</string>
+    <string name="game_rect_tagline">按面积数字把棋盘切分矩形</string>
+    <string name="game_dominosa_title">多米诺</string>
+    <string name="game_dominosa_tagline">成对切分且每种骨牌仅一次</string>
+    <string name="game_palisade_title">围栏</string>
+    <string name="game_palisade_tagline">按提示把棋盘围成等大区域</string>
+    <string name="game_map_title">地图</string>
+    <string name="game_map_tagline">四色填涂且相邻区域不同色</string>
+    <string name="game_pearl_title">珍珠</string>
+    <string name="game_pearl_tagline">画出单一回路穿过黑白珍珠</string>
+    <string name="game_tracks_title">铁轨</string>
+    <string name="game_tracks_tagline">按行列计数铺设单条铁路</string>
+    <string name="game_signpost_title">路标</string>
+    <string name="game_signpost_tagline">沿箭头从 1 串联到终点</string>
+    <string name="game_blackbox_title">黑箱</string>
+    <string name="game_blackbox_tagline">发射激光定位隐藏的小球</string>
+    <string name="game_untangle_title">解结</string>
+    <string name="game_untangle_tagline">移动节点消除全部线条交叉</string>
+    <string name="game_netslide_title">移网</string>
+    <string name="game_netslide_tagline">滑动整行整列接通中心电网</string>
+    <string name="game_guess_title">猜码</string>
+    <string name="game_guess_tagline">根据反馈破解隐藏颜色密码</string>
+    <string name="game_flood_title">漫溢</string>
+    <string name="game_flood_tagline">在步数内把全盘染成同一色</string>
+    <string name="game_fifteen_title">十五拼图</string>
+    <string name="game_fifteen_tagline">滑动方块按数字顺序排列</string>
+    <string name="game_sixteen_title">循环拼图</string>
+    <string name="game_sixteen_tagline">循环推拉行列还原数字顺序</string>
+    <string name="game_twiddle_title">旋块</string>
+    <string name="game_twiddle_tagline">旋转 2×2 方块还原顺序</string>
+    <string name="game_flip_title">翻转</string>
+    <string name="game_flip_tagline">翻转方块群让全盘变亮</string>
+    <string name="game_cube_title">滚方</string>
+    <string name="game_cube_tagline">滚动立方体蘸满六面蓝漆</string>
+    <string name="game_inertia_title">惯性</string>
+    <string name="game_inertia_tagline">滑行收集宝石并避开地雷</string>
+    <string name="game_pegs_title">跳棋</string>
+    <string name="game_pegs_tagline">跳吃棋子直到场上仅剩一枚</string>
+    <string name="game_samegame_title">消消块</string>
+    <string name="game_samegame_tagline">消除同色连块清空棋盘</string>
+
+    <!-- Additional mode labels -->
+    <string name="action_light">灯泡</string>
+    <string name="action_black">涂黑</string>
+    <string name="action_white">留白</string>
+    <string name="action_plus">磁极</string>
+    <string name="action_place">放置</string>
+    <string name="action_clear">清除</string>
+    <string name="action_pair">配对</string>
+    <string name="action_colour">填色</string>
+    <string name="action_track">铺轨</string>
+    <string name="action_link">串联</string>
+    <string name="action_ball">小球</string>
+    <string name="action_drag">拖动</string>
+    <string name="action_slide">滑动</string>
+    <string name="action_slide_back">反向</string>
+    <string name="action_flood">染色</string>
+    <string name="action_rotate_ccw">逆转 ↺</string>
+    <string name="action_rotate_cw">顺转 ↻</string>
+    <string name="action_flip">翻转</string>
+    <string name="action_roll">滚动</string>
+    <string name="action_jump">跳跃</string>
+
+    <!-- Waves 2–5 Socratic tutorials -->
+    <string name="tut_lightup_s1_explain">灯泡会照亮整行和整列直到遇墙。墙上的数字表示相邻灯泡数，灯泡间不能互相照射。</string>
+    <string name="tut_lightup_s1_title">哪里必放灯泡？</string>
+    <string name="tut_lightup_s1_body">数字 3 的墙仅有 3 侧空位，必须全部放灯。点击左上角格子。</string>
+    <string name="tut_lightup_s2_title">照亮其余格子</string>
+    <string name="tut_lightup_s2_body">放置灯泡直到全部白格被照亮且无冲突。</string>
+
+    <string name="tut_pattern_s1_explain">数字表示每行每列中连续黑块的长度，不同连块间至少隔一格白。</string>
+    <string name="tut_pattern_s1_title">哪一格必定是黑？</string>
+    <string name="tut_pattern_s1_body">第 1 行 3 格内要有 2 连黑，所以中间必然是黑。点击它。</string>
+    <string name="tut_pattern_s2_title">完成 3×3 图案</string>
+    <string name="tut_pattern_s2_body">涂黑并标记白格（长按或切换模式）以符合全部数字。</string>
+
+    <string name="tut_unruly_s1_explain">每行每列黑白格数相等，且绝不允许连续 3 格同色。</string>
+    <string name="tut_unruly_s1_title">如何避免三白相连？</string>
+    <string name="tut_unruly_s1_body">下方已有两个白格。点击它们上方的格子，将其涂黑。</string>
+    <string name="tut_unruly_s2_title">平衡整张棋盘</string>
+    <string name="tut_unruly_s2_body">让每行每列各有 3 黑 3 白且无三连。</string>
+
+    <string name="tut_mosaic_s1_explain">数字表示以其为中心的 3×3 区域（含自身）内共有几格黑色。</string>
+    <string name="tut_mosaic_s1_title">0 代表什么？</string>
+    <string name="tut_mosaic_s1_body">0 周围没有任何黑格。把左上格标白（长按或切换留白）。</string>
+    <string name="tut_mosaic_s2_title">完成马赛克</string>
+    <string name="tut_mosaic_s2_body">标注黑白直到每个数字都吻合。</string>
+
+    <string name="tut_range_s1_explain">数字等于从它向四方看到的连续白格总数（含自身）。黑墙不能四向相邻。</string>
+    <string name="tut_range_s1_title">哪一格必须挡住？</string>
+    <string name="tut_range_s1_body">第 1 行数字向右看得太远了，点击右上角放黑墙。</string>
+    <string name="tut_range_s2_title">调整所有视野</string>
+    <string name="tut_range_s2_body">放下剩余黑墙，不相邻且不割裂白格。</string>
+
+    <string name="tut_singles_s1_explain">涂黑重复数字使每行每列不重复。黑格不相邻，白格需保持连通。</string>
+    <string name="tut_singles_s1_title">该涂掉哪个重复数？</string>
+    <string name="tut_singles_s1_body">第 1 行有两个相邻的 3，点击高亮的 3 将其涂黑。</string>
+    <string name="tut_singles_s2_title">消除全部重复</string>
+    <string name="tut_singles_s2_body">涂黑多余数字，让每行每列留下的数字唯一。</string>
+
+    <string name="tut_magnets_s1_explain">每块骨牌为 +/− 或中性。同极不能相邻，边缘数字统计每行列的 + 与 −。</string>
+    <string name="tut_magnets_s1_title">正极 + 放哪？</string>
+    <string name="tut_magnets_s1_body">点击高亮半格放入 +（另一半会自动变成 −）。</string>
+    <string name="tut_magnets_s2_title">平衡所有磁铁</string>
+    <string name="tut_magnets_s2_body">按边缘计数放好剩余磁铁且避免同极相邻。</string>
+
+    <string name="tut_undead_s1_explain">放置幽灵、吸血鬼或僵尸。边缘数字表示视线内看到的怪物：幽灵仅在镜中可见，吸血鬼镜中不可见，僵尸始终可见。</string>
+    <string name="tut_undead_s1_title">角落里是谁？</string>
+    <string name="tut_undead_s1_body">点击左上角的格子，再点击下方的“吸血鬼”。</string>
+    <string name="tut_undead_s2_title">填满整间密室</string>
+    <string name="tut_undead_s2_body">按总数与镜面视线放好其余怪物。</string>
+
+    <string name="tut_keen_s1_explain">每行每列填入 1–4 各一次，每个粗框内数字按所示运算得到目标值。</string>
+    <string name="tut_keen_s1_title">左上角先填几？</string>
+    <string name="tut_keen_s1_body">点击左上格，再点下方数字 4。</string>
+    <string name="tut_keen_s2_title">解开所有算框</string>
+    <string name="tut_keen_s2_body">填入 1–4 满足全部运算且行列不重。</string>
+
+    <string name="tut_towers_s1_explain">每行每列填入楼高 1–4 各一次，边缘数字表示从该侧能看到几栋高楼。</string>
+    <string name="tut_towers_s1_title">边缘的 1 说明什么？</string>
+    <string name="tut_towers_s1_body">只看到 1 栋楼，说明最高的 4 就在最前。点击角落再选 4。</string>
+    <string name="tut_towers_s2_title">完成天际线</string>
+    <string name="tut_towers_s2_body">填入其余楼高以符合全部边缘数字。</string>
+
+    <string name="tut_unequal_s1_explain">每行每列填入 1–3 各一次，同时满足相邻格间的所有 &gt; 号。</string>
+    <string name="tut_unequal_s1_title">最大的数在哪里？</string>
+    <string name="tut_unequal_s1_body">中心格大于左边的格子，下方的格子又大于中心格。在中心格下方填 3。</string>
+    <string name="tut_unequal_s2_title">完成 3×3 棋盘</string>
+    <string name="tut_unequal_s2_body">按全部不等号填完剩余数字。</string>
+
+    <string name="tut_filling_s1_explain">每个由相同数字连成的区块大小必须恰好等于该数字，同数字区块不能相邻。</string>
+    <string name="tut_filling_s1_title">2 该往哪扩展？</string>
+    <string name="tut_filling_s1_body">左上角的 2 需要旁边再连一格。点击空位并选 2。</string>
+    <string name="tut_filling_s2_title">填满所有区块</string>
+    <string name="tut_filling_s2_body">补全棋盘，让每块的大小与数字一致。</string>
+
+    <string name="tut_rect_s1_explain">将棋盘切分为若干矩形，每个矩形内恰好有一个等于其格数面积的数字。</string>
+    <string name="tut_rect_s1_title">画出第一个 1×2 矩形</string>
+    <string name="tut_rect_s1_body">在第 1 行两个高亮格间拖动，框出 1×2 矩形。</string>
+    <string name="tut_rect_s2_title">切分整张棋盘</string>
+    <string name="tut_rect_s2_body">拖动框出其余矩形，使每个数字对应正确面积。</string>
+
+    <string name="tut_dominosa_s1_explain">把相邻数字两两配成多米诺骨牌，使 0-0 到 2-2 每种组合恰好出现一次。</string>
+    <string name="tut_dominosa_s1_title">哪一组唯一出现？</string>
+    <string name="tut_dominosa_s1_body">点击两个高亮 1 之间的边界，锁定 1–1 骨牌。</string>
+    <string name="tut_dominosa_s2_title">配齐剩余骨牌</string>
+    <string name="tut_dominosa_s2_body">点击数字间边界，将全盘配对完毕且不重复。</string>
+
+    <string name="tut_palisade_s1_explain">沿网格画围栏，将棋盘分为等大的 3 格区域。数字表示该格四周有几条围栏。</string>
+    <string name="tut_palisade_s1_title">哪里必有围栏？</string>
+    <string name="tut_palisade_s1_body">角落的 3 需要 3 面围栏。点击高亮的下边界。</string>
+    <string name="tut_palisade_s2_title">围出全部区域</string>
+    <string name="tut_palisade_s2_body">补齐围栏，让每区都是 3 格并吻合所有数字。</string>
+
+    <string name="tut_map_s1_explain">用 4 种颜色填涂所有区域，相邻共享边界的区域不能同色。</string>
+    <string name="tut_map_s1_title">复制一种安全色</string>
+    <string name="tut_map_s1_body">把左上角区域的颜色拖到空白区域。这两个区域没有共同边界。</string>
+
+    <string name="tut_pearl_s1_explain">画一条单一回路。黑珠处必须直角转弯且两侧直行两格；白珠处直穿且至少一侧立刻转弯。</string>
+    <string name="tut_pearl_s1_title">从角落起笔</string>
+    <string name="tut_pearl_s1_body">从左上角的珍珠向右拖一格。抬起手指，再从同一颗珍珠向下拖一格。</string>
+    <string name="tut_pearl_s2_title">闭合整条回路</string>
+    <string name="tut_pearl_s2_body">穿过所有珍珠连成一个闭合大环。</string>
+
+    <string name="tut_tracks_s1_explain">用连续单轨连接入口 A 与出口 B，边缘数字表示各行列经过的铁轨格数。</string>
+    <string name="tut_tracks_s1_title">从入口 A 延伸铁轨</string>
+    <string name="tut_tracks_s1_body">从 A 出发的轨道向下转弯。点击第一列最下方两格之间的边。</string>
+    <string name="tut_tracks_s2_title">直达出口 B</string>
+    <string name="tut_tracks_s2_body">点击边界将铁轨连到 B 并符合全部计数。</string>
+
+    <string name="tut_signpost_s1_explain">按顺序串联 1 到 9，每格箭头直接指向下一数字所在方向。</string>
+    <string name="tut_signpost_s1_title">1 指向哪里？</string>
+    <string name="tut_signpost_s1_body">从 1 沿对角线拖向高亮格。</string>
+    <string name="tut_signpost_s2_title">一直连到 9</string>
+    <string name="tut_signpost_s2_body">顺着箭头串联，让 1 到 9 形成完整路径。</string>
+
+    <string name="tut_blackbox_s1_explain">从边缘发射激光寻找隐藏小球。正面命中吸收光束，擦边则偏折 90°。</string>
+    <string name="tut_blackbox_s1_title">发射第一束激光</string>
+    <string name="tut_blackbox_s1_body">点击顶部高亮边界，沿第 1 列向下发射激光。</string>
+    <string name="tut_blackbox_s2_title">标记小球并验证</string>
+    <string name="tut_blackbox_s2_body">H 表示直接命中！在第 1 列放球后，点击角落验证按钮。</string>
+
+    <string name="tut_untangle_s1_explain">自由拖动节点，直到所有连线互不交叉。</string>
+    <string name="tut_untangle_s1_title">解开交叉线条</string>
+    <string name="tut_untangle_s1_body">把发光节点拖进三角形内部，消除所有交叉。</string>
+
+    <string name="tut_netslide_s1_explain">整行或整列循环滑动方块，直到全部线路连通中心电源。</string>
+    <string name="tut_netslide_s1_title">对齐第 1 行</string>
+    <string name="tut_netslide_s1_body">点击第 1 行左侧的高亮箭头，将导线接通。</string>
+
+    <string name="tut_guess_s1_explain">破解隐藏颜色密码。把颜色拖入当前行再点右侧提交：黑点表示颜色位置全对，白点表示仅颜色对。</string>
+    <string name="tut_guess_s1_title">放入第一枚色珠</string>
+    <string name="tut_guess_s1_body">从左侧色盘将红色拖入第一个空槽。</string>
+    <string name="tut_guess_s2_title">破解 3 色密码</string>
+    <string name="tut_guess_s2_body">填满该行并点击右侧反馈区，直到猜中密码。</string>
+
+    <string name="tut_flood_s1_explain">从左上角出发，点击相邻颜色即可把你的连通区域染成该色。</string>
+    <string name="tut_flood_s1_title">扩大左上区域</string>
+    <string name="tut_flood_s1_body">点击高亮邻格，将其颜色并入你的区域。</string>
+    <string name="tut_flood_s2_title">染满整个棋盘</string>
+    <string name="tut_flood_s2_body">继续选色，直到整个棋盘化为纯色。</string>
+
+    <string name="tut_fifteen_s1_explain">点击空位旁的方块使其滑入，将 1–8 按顺序排好。</string>
+    <string name="tut_fifteen_s1_title">将 7 向左滑动</string>
+    <string name="tut_fifteen_s1_body">点击方块 7，滑入左下空位。</string>
+    <string name="tut_fifteen_s2_title">完成排序</string>
+    <string name="tut_fifteen_s2_body">滑动方块 8 归位即可完成。</string>
+
+    <string name="tut_sixteen_s1_explain">点击四周箭头，将整行或整列循环滑动以排列顺序。</string>
+    <string name="tut_sixteen_s1_title">理顺第 1 行</string>
+    <string name="tut_sixteen_s1_body">点击第 1 行右侧箭头，使 1、2、3 归位。</string>
+
+    <string name="tut_twiddle_s1_explain">点击四格交点，将 2×2 区块逆时针旋转 90°（长按为顺时针）。</string>
+    <string name="tut_twiddle_s1_title">旋转左上区块</string>
+    <string name="tut_twiddle_s1_body">点击左上 2×2 区块的高亮中心点，排好 1–9。</string>
+
+    <string name="tut_flip_s1_explain">点击格子会连同固定模式的相邻格一起翻转颜色，让全部格子变亮。</string>
+    <string name="tut_flip_s1_title">尝试翻转一次</string>
+    <string name="tut_flip_s1_body">点击右上格，观察哪些邻格跟着翻转。</string>
+    <string name="tut_flip_s2_title">点亮全部方块</string>
+    <string name="tut_flip_s2_body">继续翻转直到不再有深色方块。</string>
+
+    <string name="tut_cube_s1_explain">点击相邻格滚动立方体。蓝色格子会给底面沾漆——把 6 个面全部涂蓝！</string>
+    <string name="tut_cube_s1_title">沾上第一面蓝漆</string>
+    <string name="tut_cube_s1_body">点击立方体右侧的蓝格滚动过去。</string>
+    <string name="tut_cube_s2_title">涂满全部 6 面</string>
+    <string name="tut_cube_s2_body">沿着蓝色阶梯滚动，别把蓝漆留在空格上。</string>
+
+    <string name="tut_inertia_s1_explain">向 8 个方向点击滑行，直到撞墙或停在圆环处才停下。收集全部宝石并避开地雷。</string>
+    <string name="tut_inertia_s1_title">向右滑行拿宝石</string>
+    <string name="tut_inertia_s1_body">点击小球右侧，沿顶行一直滑到墙边。</string>
+    <string name="tut_inertia_s2_title">拿取最后一颗宝石</string>
+    <string name="tut_inertia_s2_body">向下再向左滑行，安全收齐宝石。</string>
+
+    <string name="tut_pegs_s1_explain">横向或纵向跳过一枚相邻棋子落入空洞，即可吃掉被跳过的棋子。</string>
+    <string name="tut_pegs_s1_title">完成制胜一跳</string>
+    <string name="tut_pegs_s1_body">把高亮棋子拖过相邻棋子落入空洞，只留一枚。</string>
+
+    <string name="tut_samegame_s1_explain">点击 2 枚以上同色连块选中，再点一次消除，其余方块会向左下方掉落。</string>
+    <string name="tut_samegame_s1_title">消除顶部色块</string>
+    <string name="tut_samegame_s1_body">连续点击高亮方块两次，清掉整个顶部色块。</string>
+    <string name="tut_samegame_s2_title">清空棋盘</string>
+    <string name="tut_samegame_s2_body">双击剩余色块即可清空过关。</string>
+</resources>
