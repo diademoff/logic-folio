@@ -1,0 +1,23 @@
+name: Report an accessibility barrier
+description: Tell us where reading a board, navigating or making a move was difficult.
+labels: [accessibility]
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: What were you trying to do?
+      description: Name the puzzle or screen and the action you wanted to take.
+    validations:
+      required: true
+  - type: textarea
+    id: barrier
+    attributes:
+      label: What got in the way?
+      description: For spoken feedback, include what you heard and what you expected to hear. Screenshots are optional.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Relevant settings
+      description: Include only what matters, such as language, theme, text size, TalkBack, input method and Android version.

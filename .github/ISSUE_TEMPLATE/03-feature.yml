@@ -1,0 +1,23 @@
+name: Suggest an improvement
+description: Propose a change to the puzzles, controls or development tools.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: Describe a specific situation in a puzzle, tutorial or development workflow.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: How would it work?
+      description: A short example helps explain what should change and how to tell if it works.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Alternatives or constraints
+      description: Mention any effects on accessibility, offline play or existing saves.

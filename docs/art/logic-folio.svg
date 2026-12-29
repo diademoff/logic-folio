@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="424" viewBox="0 0 1120 424"
+     role="img" aria-labelledby="title description">
+  <title id="title">Logic Folio</title>
+  <desc id="description">40 offline puzzles for Android. A partially drawn Loopy board has four rows of clues, with a dot for each empty cell. 31.1, .2.0, 2.2., .3.3.</desc>
+  <style>
+    .paper { fill: #f2ece2 }
+    .ink { fill: #201d19 }
+    .muted { fill: #51493f }
+    .line { stroke: #201d19 }
+    .guide { stroke: #d7cdbe }
+    .paint { stroke: #bd432a }
+    .accent { fill: #bd432a }
+    .cross { stroke: #2b5b84 }
+    @media (prefers-color-scheme: dark) {
+      .paper { fill: #211e19 }
+      .ink { fill: #f6eee1 }
+      .muted { fill: #d4c9ba }
+      .line { stroke: #f6eee1 }
+      .guide { stroke: #50473c }
+      .paint { stroke: #ff977b }
+      .accent { fill: #ff977b }
+      .cross { stroke: #95c6ee }
+    }
+  </style>
+  <defs>
+    <g id="dots" class="ink">
+      <circle r="6"/><circle cx="80" r="6"/><circle cx="160" r="6"/>
+      <circle cx="240" r="6"/><circle cx="320" r="6"/>
+    </g>
+    <path id="x" d="M-7 -7 7 7M7 -7 -7 7" fill="none" stroke-width="5" stroke-linecap="round"/>
+  </defs>
+
+  <rect width="1120" height="424" rx="26" class="paper"/>
+  <g transform="translate(78 69) scale(1.16)">
+    <g fill="none" class="line" stroke-linejoin="round">
+      <rect width="52" height="52" stroke-width="4.5"/>
+      <path d="M26 0V52M0 26H52" stroke-width="3.5"/>
+    </g>
+    <circle cx="13" cy="13" r="7" class="accent"/>
+    <use href="#x" x="39" y="39" class="cross"/>
+  </g>
+  <text x="70" y="253" class="ink" font-family="Georgia, 'Noto Serif', serif"
+        font-weight="bold" font-size="96" letter-spacing="-1.8" word-spacing="4">Logic Folio</text>
+  <text x="76" y="324" class="muted" font-family="Arial, 'Liberation Sans', sans-serif"
+        font-size="39" letter-spacing="-.5">40 offline puzzles for Android</text>
+
+  <g transform="translate(732 52)">
+    <path d="M0 0H320V320H0ZM0 80H320M0 160H320M0 240H320M80 0V320M160 0V320M240 0V320"
+          class="guide" stroke-width="2" fill="none" stroke-dasharray="3 7"/>
+    <path d="M80 80H0V0H240V80H160V160M160 240V320H320V240H240"
+          class="paint" stroke-width="11" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+    <g class="cross">
+      <use href="#x" x="280" y="80"/>
+      <use href="#x" x="320" y="120"/>
+    </g>
+    <use href="#dots"/><use href="#dots" y="80"/><use href="#dots" y="160"/>
+    <use href="#dots" y="240"/><use href="#dots" y="320"/>
+    <g class="ink" font-family="Arial, 'Liberation Sans', sans-serif" font-size="40"
+       font-weight="bold" text-anchor="middle">
+      <text x="40" y="54">3</text><text x="120" y="54">1</text><text x="280" y="54">1</text>
+      <text x="120" y="134">2</text><text x="280" y="134">0</text>
+      <text x="40" y="214">2</text><text x="200" y="214">2</text>
+      <text x="120" y="294">3</text><text x="280" y="294">3</text>
+    </g>
+  </g>
+</svg>

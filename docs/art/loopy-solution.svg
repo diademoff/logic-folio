@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"
+     role="img" aria-labelledby="title description">
+  <title id="title">Loopy solution</title>
+  <desc id="description">A single loop visits 22 edges. It starts at the top left and runs three squares to the right.</desc>
+  <style>
+    .paper { fill: #f2ece2 }
+    .ink { fill: #201d19 }
+    .guide { stroke: #d7cdbe }
+    .paint { stroke: #bd432a }
+    @media (prefers-color-scheme: dark) {
+      .paper { fill: #211e19 }
+      .ink { fill: #f6eee1 }
+      .guide { stroke: #50473c }
+      .paint { stroke: #ff977b }
+    }
+  </style>
+  <defs>
+    <g id="dots" class="ink">
+      <circle r="6"/><circle cx="80" r="6"/><circle cx="160" r="6"/>
+      <circle cx="240" r="6"/><circle cx="320" r="6"/>
+    </g>
+  </defs>
+  <rect width="400" height="400" rx="24" class="paper"/>
+  <g transform="translate(40 40)">
+    <path d="M0 0H320V320H0ZM0 80H320M0 160H320M0 240H320M80 0V320M160 0V320M240 0V320"
+          class="guide" stroke-width="2" fill="none" stroke-dasharray="3 7"/>
+    <path d="M0 0H240V80H160V160H240V240H320V320H160V240H80V320H0V160H80V80H0Z"
+          class="paint" stroke-width="11" fill="none" stroke-linejoin="round"/>
+    <use href="#dots"/><use href="#dots" y="80"/><use href="#dots" y="160"/>
+    <use href="#dots" y="240"/><use href="#dots" y="320"/>
+    <g class="ink" font-family="Arial, 'Liberation Sans', sans-serif" font-size="40"
+       font-weight="bold" text-anchor="middle">
+      <text x="40" y="54">3</text><text x="120" y="54">1</text><text x="280" y="54">1</text>
+      <text x="120" y="134">2</text><text x="280" y="134">0</text>
+      <text x="40" y="214">2</text><text x="200" y="214">2</text>
+      <text x="120" y="294">3</text><text x="280" y="294">3</text>
+    </g>
+  </g>
+</svg>

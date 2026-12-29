@@ -1,0 +1,38 @@
+name: Report a bug
+description: Share a puzzle or a sequence of steps that produces an unexpected result.
+labels: [bug]
+body:
+  - type: input
+    id: screen
+    attributes:
+      label: Puzzle or screen
+      placeholder: "Bridges, daily challenge"
+    validations:
+      required: true
+  - type: textarea
+    id: position
+    attributes:
+      label: Game ID or position
+      description: Open the puzzle menu, choose Share or import and copy the Game ID. Only include a save if the move history matters. Check it for personal information first.
+      render: text
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the preset, moves and gestures needed to reach the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results
+      description: What did you expect to see, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: App version or commit, Android version and device
+      placeholder: "Logic Folio 1.1.0, Android 15, phone"
+    validations:
+      required: true
