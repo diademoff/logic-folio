@@ -45,7 +45,7 @@ class TutorialLayoutTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun lesson(name: String, check: (ComponentActivity) -> Unit) {
+    private fun lesson(name: String, scale: Float = 2f, check: (ComponentActivity) -> Unit) {
         val item = requireNotNull(ShowcaseRegistry.byBackend(name))
         val activity = rule.activity
         val manager = shadowOf(checkNotNull(activity.getSystemService(AccessibilityManager::class.java)))
@@ -55,10 +55,10 @@ class TutorialLayoutTest {
         try {
             rule.runOnIdle { manager.setTouchExplorationEnabled(true) }
             rule.setContent {
-                val config = Configuration(LocalConfiguration.current).apply { fontScale = 2f }
+                val config = Configuration(LocalConfiguration.current).apply { fontScale = scale }
                 CompositionLocalProvider(
                     LocalConfiguration provides config,
-                    LocalDensity provides Density(LocalDensity.current.density, 2f),
+                    LocalDensity provides Density(LocalDensity.current.density, scale),
                 ) {
                     LogicFolioTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false, reducedMotion = true) {
                         TutorialScreen(item, false, storage, haptics, sound, onBack = {}, onStartPlaying = {})
@@ -191,6 +191,54 @@ class TutorialLayoutTest {
         assertFullText(title)
         cell(1, 1).assertIsDisplayed()
         cell(4, 4).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "ru-w390dp-h840dp-port-xhdpi")
+    fun defaultTextKeepsTheTowersInstructionsOpen() = lesson("towers", scale = 1f) { activity ->
+        reachTowersFreeFinish()
+        assertFullText(activity.getString(R.string.tut_towers_s2_body), singleLine = false)
+        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Expand)).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "ru-w390dp-h840dp-port-xhdpi")
+    fun largeTextLeavesRoomForTowersAndItsInstructions() = checkTowers(1.5f)
+
+    @Test
+    @Config(qualifiers = "ru-w390dp-h840dp-port-xhdpi")
+    fun maximumTextLeavesRoomForTowersAndItsInstructions() = checkTowers(2f)
+
+    private fun reachTowersFreeFinish() {
+        assertContinueButtonFullyVisible().performClick()
+        cell(1, 1).performClick()
+        rule.onNodeWithText("4").performClick()
+    }
+
+    private fun checkTowers(scale: Float) = lesson("towers", scale) { activity ->
+        reachTowersFreeFinish()
+        val body = activity.getString(R.string.tut_towers_s2_body)
+        fun assertPlayable() {
+            val bounds = cell(4, 4).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val minimum = 40f * rule.density.density
+            assertTrue(bounds.width >= minimum && bounds.height >= minimum, "Tower cell at $scale: $bounds")
+            assertFullText(activity.getString(R.string.tut_free_finish_badge))
+            assertFullText(activity.getString(R.string.tut_towers_s2_title), singleLine = false)
+            rule.onNodeWithText(body).assertDoesNotExist()
+            assertFullText(activity.getString(R.string.btn_reset))
+            assertFullText(activity.getString(R.string.action_pencil))
+        }
+        assertPlayable()
+        val bounds = cell(4, 4).fetchSemanticsNode().boundsInRoot
+        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Expand)).performTouchInput { click() }
+        assertFullText(body, singleLine = false)
+        assertTrue(cell(4, 4).fetchSemanticsNode().boundsInRoot == bounds, "Reading must not shrink the board")
+        rule.onNodeWithText(activity.getString(R.string.btn_close)).assertIsDisplayed().performClick()
+        assertPlayable()
+        cell(1, 2).performClick()
+        rule.onNodeWithText("3").performClick()
+        rule.onNodeWithContentDescription(activity.getString(R.string.board_cell, 1, 2, "3"), substring = true)
+            .assertIsDisplayed()
     }
 
     @Test

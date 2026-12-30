@@ -75,6 +75,111 @@ class PaintStrokeTest {
     }
 
     @Test
+    fun straightPalisadeStrokesFollowOnlyTheFenceAtAnySampleRate() {
+        val vertical = listOf("F1,0,8F0,0,2", "F1,1,8F0,1,2")
+        val horizontal = listOf("F0,1,1F0,0,4", "F1,1,1F1,0,4")
+        for (tile in listOf(95, 96)) for (offset in -1..1) for (samples in listOf(1, 7, 96)) {
+            val edge = (tile / 2 + tile + offset).toFloat()
+            val start = tile / 2 + tile * 0.5f
+            fun paint(alongColumn: Boolean, reverse: Boolean): List<String> {
+                val game = Midend.fromGameId(Palisade, "3x3n3:3b3b3")
+                val stroke = PaintStroke(Palisade, game, Buttons.LEFT_BUTTON, tile)
+                fun pos(i: Int) = start + tile * (if (reverse) samples - i else i).toFloat() / samples
+                for (i in 0 until samples) {
+                    if (alongColumn) stroke.line(edge, pos(i), edge, pos(i + 1))
+                    else stroke.line(pos(i), edge, pos(i + 1), edge)
+                }
+                return game.serialise().values("MOVE")
+            }
+            val trace = "tile=$tile offset=$offset samples=$samples"
+            assertEquals(vertical, paint(alongColumn = true, reverse = false), trace)
+            assertEquals(horizontal, paint(alongColumn = false, reverse = false), trace)
+            assertEquals(vertical.reversed(), paint(alongColumn = true, reverse = true), trace)
+            assertEquals(horizontal.reversed(), paint(alongColumn = false, reverse = true), trace)
+        }
+    }
+
+    @Test
+    fun shortPalisadeStrokesReachBothSidesOfAVertex() {
+        val vertical = listOf("F1,0,8F0,0,2", "F1,1,8F0,1,2")
+        val horizontal = listOf("F0,1,1F0,0,4", "F1,1,1F1,0,4")
+        // The vertex at 144 meets the two fence boxes at 120 and 168.
+        val paths = listOf(
+            listOf(121, 167), listOf(143, 145), (121..167).toList(),
+            listOf(121, 168), listOf(121, 167, 168), listOf(120, 168), (120..168).toList(),
+        )
+        for (samples in paths) {
+            fun paint(alongColumn: Boolean, points: List<Int>): List<String> {
+                val game = Midend.fromGameId(Palisade, "3x3n3:3b3b3")
+                val stroke = PaintStroke(Palisade, game, Buttons.LEFT_BUTTON, 96)
+                points.zipWithNext { a, b ->
+                    if (alongColumn) stroke.line(144f, a.toFloat(), 144f, b.toFloat())
+                    else stroke.line(a.toFloat(), 144f, b.toFloat(), 144f)
+                }
+                return game.serialise().values("MOVE")
+            }
+            assertEquals(vertical, paint(true, samples), "vertical $samples")
+            assertEquals(horizontal, paint(false, samples), "horizontal $samples")
+            assertEquals(vertical.reversed(), paint(true, samples.reversed()), "up $samples")
+            assertEquals(horizontal.reversed(), paint(false, samples.reversed()), "left $samples")
+        }
+    }
+
+    @Test
+    fun palisadeCanTurnAndRetraceBetweenExactFenceBoundaries() {
+        for (tile in listOf(95, 96)) {
+            val game = Midend.fromGameId(Palisade, "3x3n3:3b3b3")
+            val stroke = PaintStroke(Palisade, game, Buttons.RIGHT_BUTTON, tile)
+            val vertex = (tile / 2 + tile).toFloat()
+            val boundary = vertex + tile / 4f
+            assertTrue(stroke.line(vertex, boundary, vertex, vertex))
+            assertTrue(stroke.line(boundary, vertex))
+            assertFalse(stroke.line(vertex, vertex))
+            assertFalse(stroke.line(vertex, boundary))
+            assertEquals(listOf("F1,1,128F0,1,32", "F1,1,16F1,0,64"), game.serialise().values("MOVE"))
+        }
+    }
+
+    @Test
+    fun palisadeDiagonalsThroughAVertexNeverChooseAFence() {
+        val paths = listOf(listOf(96, 192), listOf(96, 132, 156, 192), (96..192).toList())
+        for (path in paths) for (mirror in listOf(false, true)) {
+            val game = Midend.fromGameId(Palisade, "3x3n3:3b3b3")
+            val stroke = PaintStroke(Palisade, game, Buttons.LEFT_BUTTON, 96)
+            fun y(x: Float) = if (mirror) 288f - x else x
+            // The one-pixel path also stops on the half-grid corners at 120 and 168.
+            for ((a, b) in (path + path.reversed()).zipWithNext()) {
+                val x0 = a.toFloat()
+                val x1 = b.toFloat()
+                assertFalse(stroke.line(x0, y(x0), x1, y(x1)), "mirror=$mirror, $a to $b")
+            }
+            assertTrue(game.serialise().values("MOVE").isEmpty())
+        }
+    }
+
+    @Test
+    fun palisadeStopsAtTheVertexUntilTheFingerChoosesAnEdge() {
+        val game = Midend.fromGameId(Palisade, "3x3n3:3b3b3")
+        val stroke = PaintStroke(Palisade, game, Buttons.LEFT_BUTTON, 96)
+        assertTrue(stroke.line(144f, 143f, 144f, 144f))
+        assertEquals(listOf("F1,0,8F0,0,2"), game.serialise().values("MOVE"))
+        assertFalse(stroke.line(144f, 144f))
+        assertTrue(stroke.line(145f, 144f))
+        assertEquals(listOf("F1,0,8F0,0,2", "F1,1,1F1,0,4"), game.serialise().values("MOVE"))
+    }
+
+    @Test
+    fun palisadeTurnsAtAVertexAndCanRetraceTheSameCrosses() {
+        val game = Midend.fromGameId(Palisade, "3x3n3:3b3b3")
+        val stroke = PaintStroke(Palisade, game, Buttons.RIGHT_BUTTON, 96)
+        stroke.line(144f, 96f, 144f, 144f)
+        stroke.line(240f, 144f)
+        stroke.line(144f, 144f)
+        stroke.line(144f, 96f)
+        assertEquals(listOf("F1,0,128F0,0,32", "F1,1,16F1,0,64"), game.serialise().values("MOVE"))
+    }
+
+    @Test
     fun pearlPreviewsAPathBetweenCellCentersBeforeOneRelease() =
         checkNativeDrag("pearl", 1, 1, 1, 2)
 

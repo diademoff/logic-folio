@@ -316,11 +316,14 @@ fun CustomConfigDialog(
 fun SolveConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    guided: Boolean = false,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.dialog_solve_title)) },
-        text = { Text(stringResource(R.string.dialog_solve_body)) },
+        text = {
+            Text(stringResource(if (guided) R.string.dialog_solve_guide else R.string.dialog_solve_body))
+        },
         confirmButton = {
             Button(onClick = {
                 onConfirm()

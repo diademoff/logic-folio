@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +28,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -45,6 +49,7 @@ import com.logicfolio.showcase.BoardInputMode
 import com.logicfolio.showcase.GestureCoach
 import com.logicfolio.showcase.GestureEffect
 import com.logicfolio.showcase.GestureEvent
+import com.logicfolio.showcase.GestureState
 import com.logicfolio.showcase.ResolvedBoardPalette
 import com.logicfolio.showcase.ShowcaseRegistry
 import kotlin.math.PI
@@ -71,7 +76,7 @@ import name.boyle.chris.sgtpuzzles.engine.SpokenUnit
 fun PuzzleBoardCanvas(
     snapshot: GameBoardSnapshot?,
     backingBitmap: ImageBitmap?,
-    frameVersion: Int,
+    frameVersion: () -> Int,
     boardGeometry: BoardGeometry,
     palette: ResolvedBoardPalette,
     inputMode: BoardInputMode,
@@ -94,6 +99,7 @@ fun PuzzleBoardCanvas(
     onKeyInput: ((Int) -> Unit)? = null,
     spokenInputEnabled: Boolean = !isTerminalState,
     onSpokenAction: (Float, Float, Int) -> Unit = { x, y, button -> onTap(x, y, button == Buttons.RIGHT_BUTTON) },
+    hintSource: SpokenUnit? = null,
 ) {
     val scope = rememberCoroutineScope()
     val viewConfig = LocalViewConfiguration.current
@@ -102,10 +108,12 @@ fun PuzzleBoardCanvas(
     val snapshotState = rememberUpdatedState(snapshot)
     val bitmapState = rememberUpdatedState(backingBitmap)
     val versionState = rememberUpdatedState(frameVersion)
+    val terminalState = rememberUpdatedState(isTerminalState)
     val paletteState = rememberUpdatedState(palette)
     val effectsState = rememberUpdatedState(unitEffects)
     val spotlightState = rememberUpdatedState(spotlightUnits)
     val hintState = rememberUpdatedState(hintHighlight)
+    val hintSourceState = rememberUpdatedState(hintSource)
     val coachState = rememberUpdatedState(gestureCoach)
     val spokenState = rememberUpdatedState(spokenBoard)
     val geometryState = rememberUpdatedState(boardGeometry)
@@ -127,13 +135,33 @@ fun PuzzleBoardCanvas(
     val machine = remember(backendName, inputMode, viewConfig.touchSlop) {
         BoardGestureStateMachine(touchSlopPx = viewConfig.touchSlop, inputMode = inputMode)
     }
-    machine.isTerminalState = isTerminalState
 
+    var timerJob by remember(machine) { mutableStateOf<Job?>(null) }
     var ripples by remember { mutableStateOf<List<TouchRipple>>(emptyList()) }
     var longPressPos by remember { mutableStateOf<Offset?>(null) }
     var longPressStartMs by remember { mutableLongStateOf(0L) }
     var pressActive by remember { mutableStateOf(false) }
     var animClockMs by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
+
+    fun cancelPendingPress() {
+        timerJob?.cancel()
+        timerJob = null
+        longPressPos = null
+        animator.pressedGamePos = null
+        pressActive = false
+    }
+
+    fun cancelStroke() {
+        cancelPendingPress()
+        animator.liveDragGamePos = null
+        onCancelState.value()
+    }
+
+    fun syncBoard() {
+        if (machine.updateBoard(versionState.value(), terminalState.value)) cancelPendingPress()
+    }
+
+    SideEffect { syncBoard() }
 
     LaunchedEffect(snapshot, reducedMotion, unitEffects, ripples, longPressPos, pressActive, hintHighlight, gestureCoach) {
         // A keyboard move can start a native animation without a touch ripple.
@@ -193,6 +221,14 @@ fun PuzzleBoardCanvas(
             }
             .clipToBounds()
             .onSizeChanged { newSize ->
+                // Centering can shift a cell even when the tile size is unchanged.
+                if (camera.initialized && camera.viewport != newSize) {
+                    when (machine.onResize()) {
+                        GestureEffect.CancelStroke -> cancelStroke()
+                        GestureEffect.CancelLongPressTimer -> cancelPendingPress()
+                        else -> Unit
+                    }
+                }
                 val minSide = minOf(newSize.width, newSize.height)
                 if (minSide > 0) onViewportState.value(minSide)
                 val geom = geometryState.value
@@ -205,8 +241,8 @@ fun PuzzleBoardCanvas(
                     }
                 }
             }
-            .pointerInput(machine, camera, reducedMotion, viewConfig.longPressTimeoutMillis) {
-                var timerJob: Job? = null
+            // Leaving a screen must also cancel a drag already past the touch slop.
+            .pointerInput(machine, camera, reducedMotion, viewConfig.longPressTimeoutMillis, isTerminalState) {
                 var lastDownPos = Offset.Zero
                 var mouseClick = false
                 var secondaryClick = false
@@ -235,8 +271,10 @@ fun PuzzleBoardCanvas(
                         .takeLast(6)
                 }
 
-                fun dispatchEffects(effects: List<GestureEffect>) {
-                    for (eff in effects) {
+                fun send(event: GestureEvent) {
+                    // A second tap can start before Compose draws the first move.
+                    if (event is GestureEvent.Down || machine.state is GestureState.SingleFingerPending) syncBoard()
+                    for (eff in machine.onEvent(event)) {
                         when (eff) {
                             is GestureEffect.StartLongPressTimer -> {
                                 timerJob?.cancel()
@@ -253,16 +291,10 @@ fun PuzzleBoardCanvas(
                                     longPressPos = null
                                     animator.pressedGamePos = null
                                     pressActive = false
-                                    dispatchEffects(machine.onEvent(GestureEvent.TimerElapsed(eff.id, eff.token)))
+                                    send(GestureEvent.TimerElapsed(eff.id, eff.token))
                                 }
                             }
-                            GestureEffect.CancelLongPressTimer -> {
-                                timerJob?.cancel()
-                                timerJob = null
-                                longPressPos = null
-                                animator.pressedGamePos = null
-                                pressActive = false
-                            }
+                            GestureEffect.CancelLongPressTimer -> cancelPendingPress()
                             is GestureEffect.PrimaryTap -> {
                                 longPressPos = null
                                 animator.pressedGamePos = null
@@ -310,13 +342,7 @@ fun PuzzleBoardCanvas(
                                 spawnRipple(g)
                                 onCommitState.value(g.x, g.y)
                             }
-                            GestureEffect.CancelStroke -> {
-                                longPressPos = null
-                                animator.pressedGamePos = null
-                                animator.liveDragGamePos = null
-                                pressActive = false
-                                onCancelState.value()
-                            }
+                            GestureEffect.CancelStroke -> cancelStroke()
                             is GestureEffect.PanDelta -> {
                                 longPressPos = null
                                 animator.pressedGamePos = null
@@ -336,15 +362,20 @@ fun PuzzleBoardCanvas(
                         secondaryClick = secondary
                         if (!secondary || hasSecondaryAction) triggerBoardTilt(position)
                     },
-                    dispatch = ::dispatchEffects,
+                    send = ::send,
                     onPinchEnd = { camera.settle(scaleAnim, offsetXAnim, offsetYAnim, scope) },
                 )
             }
             .drawWithCache {
                 val reusablePath = Path()
+                val dragSource = hintSourceState.value
+                val hintDashes = if (dragSource == null) null else {
+                    val dash = geometryState.value.tileSize * 0.16f
+                    PathEffect.dashPathEffect(floatArrayOf(dash, dash * 0.65f), 0f)
+                }
                 onDrawBehind {
                     @Suppress("UNUSED_VARIABLE")
-                    val ver = versionState.value
+                    val ver = versionState.value()
                     val snap = snapshotState.value
                     val bmp = bitmapState.value
                     if (snap == null && bmp == null) return@onDrawBehind
@@ -376,6 +407,9 @@ fun PuzzleBoardCanvas(
                         drawTouchFeedback(ripples, longPressPos, lpProgress, now, accent, strokeW)
 
                         hintState.value?.let { h ->
+                            if (dragSource != null && hintDashes != null) {
+                                drawHintArrow(dragSource, h, accent, visualTheme.boardCard, ringStroke, hintDashes)
+                            }
                             val pulse = 0.55f + 0.35f * sin(((now % 1200L) / 1200f) * 2f * PI.toFloat())
                             drawRoundRect(
                                 color = accent.copy(alpha = pulse),
@@ -422,4 +456,31 @@ fun PuzzleBoardCanvas(
         }
     }
     }
+}
+
+/** A static arrow also shows the direction of the drag with reduced motion enabled. */
+private fun DrawScope.drawHintArrow(
+    source: SpokenUnit,
+    target: SpokenUnit,
+    accent: Color,
+    paper: Color,
+    ring: Stroke,
+    dashes: PathEffect,
+) {
+    val start = Offset(source.left + source.width * 0.5f, source.top + source.height * 0.5f)
+    val end = Offset(target.left + target.width * 0.5f, target.top + target.height * 0.5f)
+    val distance = (end - start).getDistance()
+    if (distance < 1f) return
+    val width = ring.width
+    val head = (end - start) * (minOf(width * 3.5f, distance * 0.35f) / distance)
+    val wing = Offset(-head.y, head.x) * 0.65f
+    // Keep the shaft legible over every peg color and over existing graph edges.
+    fun arrow(color: Color, stroke: Float) {
+        drawLine(color, start, end, stroke, StrokeCap.Round, dashes)
+        drawLine(color, end, end - head + wing, stroke, StrokeCap.Round)
+        drawLine(color, end, end - head - wing, stroke, StrokeCap.Round)
+    }
+    arrow(paper, width * 1.9f)
+    arrow(accent, width)
+    drawCircle(accent, source.width * 0.36f, start, style = ring)
 }

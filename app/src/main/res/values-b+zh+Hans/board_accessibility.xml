@@ -53,4 +53,21 @@
     <string name="board_slide_right">向右滑动</string>
     <string name="board_slide_up">向上滑动</string>
     <string name="board_slide_down">向下滑动</string>
+    <string name="solution_shown">已显示解答</string>
+    <string name="hint_enter_digit">在高亮的格子中填入 %1$s</string>
+    <string name="hint_conflict">请检查高亮区域</string>
+    <string-array name="board_colors">
+        <item>红色</item>
+        <item>黄色</item>
+        <item>绿色</item>
+        <item>蓝色</item>
+        <item>橙色</item>
+        <item>紫色</item>
+        <item>棕色</item>
+        <item>浅蓝色</item>
+        <item>浅绿色</item>
+        <item>粉色</item>
+        <item>青色</item>
+        <item>品红色</item>
+    </string-array>
 </resources>

@@ -416,14 +416,15 @@ object Filling : Game {
             oldState != null && !(oldState as State).completed
     }
 
-    /**
-     * `game_request_keys`: `1`..`9`, `0`, and backspace, all with the
-     * label the midend's `button2label` would give them. The seam has no
-     * `button2label`, so the game supplies the names.
-     */
+    private fun maxDigit(width: Int, height: Int): Int =
+        if (width == 2 && height == 2) 3 else minOf(9, maxOf(width, height))
+
+    /** Only offer digits that are valid for this board. */
     override fun requestKeys(params: Game.Params): KeyRequest {
-        val labels = ArrayList<KeyLabel>(11)
-        for (i in 1..9) labels += KeyLabel('0'.code + i, i.toString())
+        val p = params as Params
+        val limit = maxDigit(p.width, p.height)
+        val labels = ArrayList<KeyLabel>(limit + 2)
+        for (i in 1..limit) labels += KeyLabel('0'.code + i, i.toString())
         labels += KeyLabel('0'.code, "0")
         labels += KeyLabel('\b'.code, "Clear")
         return KeyRequest(labels, ArrowMode.ARROWS_LEFT_RIGHT)
@@ -847,7 +848,7 @@ object Filling : Game {
         if (key == '\b'.code) key = '0'.code
         if (key < '0'.code || key > '9'.code) return MoveResult.Unused
         val value = key - '0'.code
-        if (value > (if (w == 2 && h == 2) 3 else maxOf(w, h))) return MoveResult.Unused
+        if (value > maxDigit(w, h)) return MoveResult.Unused
         u.keyDragging = false
 
         val indices = ArrayList<Int>()

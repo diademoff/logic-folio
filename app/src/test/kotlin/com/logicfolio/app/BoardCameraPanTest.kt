@@ -45,7 +45,7 @@ class BoardCameraPanTest {
                 PuzzleBoardCanvas(
                     snapshot = null,
                     backingBitmap = null,
-                    frameVersion = 0,
+                    frameVersion = { 0 },
                     boardGeometry = BoardGeometry(tile, 0, 0, tile * 10, tile * 10),
                     palette = palette,
                     inputMode = game.inputMode,

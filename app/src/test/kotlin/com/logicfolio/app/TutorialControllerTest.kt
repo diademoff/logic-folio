@@ -7,11 +7,9 @@ import com.logicfolio.app.haptics.PuzzleHapticsEngine
 import com.logicfolio.app.storage.FolioStorage
 import com.logicfolio.app.tutorial.TutorialPhase
 import com.logicfolio.app.tutorial.TutorialSessionController
-import com.logicfolio.showcase.BoardGestureStateMachine
 import com.logicfolio.showcase.ExpectedTutorialAction
 import com.logicfolio.showcase.GestureCoach
 import com.logicfolio.showcase.GestureEffect
-import com.logicfolio.showcase.GestureEvent
 import com.logicfolio.showcase.ShowcaseRegistry
 import com.logicfolio.showcase.UnitSelector
 import kotlin.test.assertEquals
@@ -51,6 +49,78 @@ class TutorialControllerTest {
         } finally {
             session.dispose()
         }
+    }
+
+    @Test
+    fun solvingKeysCannotCompleteALesson() {
+        for ((name, key) in listOf("unequal" to 'H', "bridges" to 'H', "net" to 'J')) lesson(name) {
+            acknowledgeExplain(view)
+            val before = spokenBoard
+            assertTrue(keyRequest.labels.none { it.button == key.code }, name)
+            onKeyInput(key.code, view)
+            assertEquals(before, spokenBoard, name)
+            assertEquals(TutorialPhase.ASK, phase, name)
+        }
+    }
+
+    @Test
+    fun changingToolsInALessonKeepsTheTargetUntilTheNextStep() {
+        for (name in listOf("towers", "solo", "keen", "unequal", "undead")) lesson(name) {
+            acknowledgeExplain(view)
+            val (select, enter) = currentStep.expectedActions
+            secondaryMode = true
+            perform(select)
+            assertTrue(activeGestureCoach is GestureCoach.LongPress, name)
+            secondaryMode = false
+            assertEquals(null, activeGestureCoach, name)
+            perform(enter)
+            assertEquals(TutorialPhase.FREE_FINISH, phase, name)
+            val before = spokenBoard
+            onKeyInput(if (name == "undead") 'G'.code else '2'.code, view)
+            assertEquals(before, spokenBoard, name)
+            assertTrue(!canUndoFreeFinish, name)
+        }
+    }
+
+    @Test
+    fun followingTheHoldPromptDoesNotInviteATapThatReversesIt() {
+        for (name in listOf("towers", "solo", "keen", "unequal", "undead")) lesson(name) {
+            acknowledgeExplain(view)
+            secondaryMode = true
+            val hold = activeGestureCoach as GestureCoach.LongPress
+            perform(ExpectedTutorialAction(hold.target, Buttons.RIGHT_BUTTON))
+            assertTrue(!secondaryMode, name)
+            assertEquals(null, activeGestureCoach, name)
+            perform(currentStep.expectedActions.last())
+            assertEquals(TutorialPhase.FREE_FINISH, phase, name)
+        }
+    }
+
+    @Test
+    fun aPencilMarkCannotCountAsTheAnswerInALesson() {
+        for (name in listOf("towers", "solo", "keen", "unequal", "undead")) lesson(name) {
+            acknowledgeExplain(view)
+            val (select, enter) = currentStep.expectedActions
+            perform(select)
+            secondaryMode = true
+            perform(enter)
+            assertEquals(TutorialPhase.ASK, phase, name)
+        }
+    }
+
+    @Test
+    fun stoppingALessonInvalidatesAPendingPressBeforeItReachesTheBoard() = lesson("mines") {
+        acknowledgeExplain(view)
+        val press = currentStep.expectedActions.first()
+        val version = frameVersion
+        onStop()
+        assertTrue(frameVersion != version)
+        perform(press)
+        assertEquals(TutorialPhase.ASK, phase)
+        onResume()
+        perform(press)
+        assertEquals(1, stepIndex)
+        assertEquals(TutorialPhase.EXPLAIN, phase)
     }
 
     @Test
@@ -103,6 +173,28 @@ class TutorialControllerTest {
     }
 
     @Test
+    fun flagModeShowsATapThatPlacesTheRequestedFlag() = lesson("mines") {
+        acknowledgeExplain(view)
+        val target = UnitSelector.GridCell(3, 3)
+        assertEquals(GestureCoach.LongPress(target), activeGestureCoach)
+        secondaryMode = true
+        assertEquals(GestureCoach.Tap(target), activeGestureCoach)
+        perform(ExpectedTutorialAction(target, Buttons.LEFT_BUTTON))
+        assertEquals(1, stepIndex)
+        assertEquals(TutorialPhase.EXPLAIN, phase)
+        assertTrue(!secondaryMode)
+    }
+
+    @Test
+    fun alternateModeKeepsTheHoldOnTheSharedEdge() = lesson("galaxies") {
+        acknowledgeExplain(view)
+        secondaryMode = true
+        val coach = activeGestureCoach as GestureCoach.LongPress
+        perform(ExpectedTutorialAction(coach.target, Buttons.RIGHT_BUTTON))
+        assertEquals(TutorialPhase.FREE_FINISH, phase)
+    }
+
+    @Test
     fun oneStepFreeLessonsExplainAndPointToTheActualTarget() {
         lesson("sixteen") {
             assertEquals(TutorialPhase.EXPLAIN, phase)
@@ -112,6 +204,10 @@ class TutorialControllerTest {
             val coach = activeGestureCoach as GestureCoach.Tap
             assertEquals(arrow, center(coach.target))
             assertTrue(spotlightUnits.isNotEmpty())
+            secondaryMode = true
+            assertEquals(GestureCoach.LongPress(coach.target), activeGestureCoach)
+            perform(ExpectedTutorialAction(coach.target, Buttons.RIGHT_BUTTON))
+            assertEquals(TutorialPhase.COMPLETED, phase)
         }
         lesson("untangle") {
             assertEquals(TutorialPhase.EXPLAIN, phase)
@@ -262,6 +358,49 @@ class TutorialControllerTest {
     }
 
     @Test
+    fun fillingHasOneEraseKeyInTheLesson() = lesson("filling") {
+        assertTrue(keyRequest.labels.none { it.name == "0" })
+        assertTrue(keyRequest.labels.any { it.name == "Clear" })
+    }
+
+    @Test
+    fun fillingRejectsExtraCellsSelectedWithTheCursor() = lesson("filling") {
+        acknowledgeExplain(view)
+        val before = spokenBoard
+        pressKeys(Buttons.CURSOR_RIGHT, Buttons.CURSOR_SELECT, Buttons.CURSOR_RIGHT, '2'.code)
+        assertEquals(TutorialPhase.ASK, phase)
+        assertEquals(before, spokenBoard)
+        assertNotNull(nudgeKey)
+        // A separate group can be valid on the board but outside the question.
+        pressKeys(
+            Buttons.CURSOR_RIGHT, Buttons.CURSOR_SELECT2, Buttons.CURSOR_DOWN,
+            Buttons.CURSOR_DOWN, Buttons.CURSOR_SELECT2, '2'.code,
+        )
+        assertEquals(TutorialPhase.ASK, phase)
+        assertEquals(before, spokenBoard)
+        pressKeys(Buttons.CURSOR_RIGHT, '2'.code)
+        assertEquals(TutorialPhase.FREE_FINISH, phase)
+    }
+
+    @Test
+    fun guessUndoRestoresTheGuidedPegBeforeAnotherAttempt() = lesson("guess") {
+        acknowledgeExplain(view)
+        perform(currentStep.expectedActions.single())
+        assertEquals(TutorialPhase.FREE_FINISH, phase)
+        val draft = spokenBoard
+        val (middle, last, submit) = showcase.tutorial.freeFinishSolution
+        perform(middle.copy(target = UnitSelector.ByTextPrefix("red")))
+        perform(last)
+        perform(submit)
+        assertTrue(canUndoFreeFinish)
+        undoInFreeFinish(view)
+        assertEquals(draft, spokenBoard)
+        assertTrue(!canUndoFreeFinish)
+        showcase.tutorial.freeFinishSolution.forEach { perform(it) }
+        assertEquals(TutorialPhase.COMPLETED, phase)
+    }
+
+    @Test
     fun floodAcceptsTheColorSelectedWithTheCursor() = lesson("flood") {
         acknowledgeExplain(view)
         pressKeys(Buttons.CURSOR_RIGHT, Buttons.CURSOR_SELECT)
@@ -320,23 +459,7 @@ class TutorialControllerTest {
             onKeyInput(action.button, view)
             return
         }
-        val start = center(action.target)
-        val target = action.dragTo?.let { center(it) }
-        val down = if (action.clickEdgeMidpoint) (start + requireNotNull(target)) / 2f else start
-        val machine = BoardGestureStateMachine(8f, showcase.inputMode)
-        val timer = machine.onEvent(GestureEvent.Down(0L, down.x, down.y))
-            .filterIsInstance<GestureEffect.StartLongPressTimer>().single()
-        val effects = buildList {
-            if (target != null && !action.clickEdgeMidpoint) {
-                for (i in 1..4) {
-                    val point = start + (target - start) * (i / 4f)
-                    addAll(machine.onEvent(GestureEvent.Move(0L, point.x, point.y)))
-                }
-            } else if (action.button == Buttons.RIGHT_BUTTON) {
-                addAll(machine.onEvent(GestureEvent.TimerElapsed(0L, timer.token)))
-            }
-            addAll(machine.onEvent(GestureEvent.Up(0L)))
-        }
+        val effects = action.effectsFor(showcase.inputMode, checkNotNull(spokenBoard))
         for (effect in effects) {
             when (effect) {
                 is GestureEffect.PrimaryTap -> onTap(effect.x, effect.y, false, view)

@@ -53,4 +53,21 @@
     <string name="board_slide_right">إزاحة لليمين</string>
     <string name="board_slide_up">إزاحة لأعلى</string>
     <string name="board_slide_down">إزاحة لأسفل</string>
+    <string name="solution_shown">تم عرض الحل</string>
+    <string name="hint_enter_digit">أدخل %1$s في الخلية المحددة</string>
+    <string name="hint_conflict">تحقق من المنطقة المميزة</string>
+    <string-array name="board_colors">
+        <item>أحمر</item>
+        <item>أصفر</item>
+        <item>أخضر</item>
+        <item>أزرق</item>
+        <item>برتقالي</item>
+        <item>بنفسجي</item>
+        <item>بني</item>
+        <item>أزرق فاتح</item>
+        <item>أخضر فاتح</item>
+        <item>وردي</item>
+        <item>سماوي</item>
+        <item>أرجواني</item>
+    </string-array>
 </resources>

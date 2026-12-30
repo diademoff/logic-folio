@@ -159,6 +159,38 @@ class GalaxiesTest {
     }
 
     @Test
+    fun `dragging an arrow onto its opposite preserves redo`() {
+        val board = Midend.fromGameId(Galaxies, "7x7:hzctytezyah")
+        val tile = 60
+        val center = 5 * tile
+        val y = tile + tile / 2
+        board.processKey(center, y, Buttons.RIGHT_BUTTON, tile)
+        board.processKey(center, y, Buttons.RIGHT_RELEASE, tile)
+        val state = board.state as Galaxies.State
+        assertEquals(8 to 1, state.associatedDot(9, 1))
+        assertEquals(8 to 1, state.associatedDot(7, 1))
+
+        board.processKey(2 * tile, y, Buttons.LEFT_BUTTON, tile)
+        board.processKey(2 * tile, y, Buttons.LEFT_RELEASE, tile)
+        assertTrue(board.undo())
+        assertTrue(board.canRedo)
+        val before = board.serialise()
+
+        board.processKey(center + tile / 2, y, Buttons.RIGHT_BUTTON, tile)
+        val ui = board.ui as Galaxies.Ui
+        assertTrue(ui.dragging)
+        assertEquals(9 to 1, ui.srcX to ui.srcY)
+        board.processKey(center - tile / 2, y, Buttons.RIGHT_DRAG, tile)
+        board.processKey(center - tile / 2, y, Buttons.RIGHT_RELEASE, tile)
+
+        assertFalse(ui.dragging)
+        assertTrue(board.canRedo)
+        assertEquals(before, board.serialise())
+        assertTrue(board.redo())
+        assertTrue((board.state as Galaxies.State).isEdgeSet(2, 1))
+    }
+
+    @Test
     fun `currentKeyLabel names the cursor action`() {
         val midend = Midend.newGame(Galaxies, "7x7dn", "12345")
         val ui = midend.ui as Galaxies.Ui

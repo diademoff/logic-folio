@@ -1,6 +1,7 @@
 package com.logicfolio.app
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -12,11 +13,13 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import com.logicfolio.app.board.BoardCameraState
 import com.logicfolio.app.board.PuzzleBoardCanvas
 import com.logicfolio.app.theme.LocalReducedMotion
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import name.boyle.chris.sgtpuzzles.engine.Buttons
 import name.boyle.chris.sgtpuzzles.engine.SgtpSave
 import org.junit.Rule
@@ -34,6 +37,8 @@ class BoardInputCancellationTest {
     private val visible = mutableStateOf(true)
     private val events = mutableListOf<String>()
 
+    private val heightDp = mutableStateOf(0)
+
     private fun showBoard(fixture: SessionFixture) {
         fixture.loadLesson()
         val camera = BoardCameraState()
@@ -44,12 +49,12 @@ class BoardInputCancellationTest {
                 PuzzleBoardCanvas(
                     snapshot = c.boardSnapshot,
                     backingBitmap = c.backingBitmap,
-                    frameVersion = c.frameVersion,
+                    frameVersion = { c.frameVersion },
                     boardGeometry = c.boardGeometry,
                     palette = c.palette,
                     backendName = fixture.showcase.backendName,
                     inputMode = fixture.showcase.inputMode,
-                    isTerminalState = false,
+                    isTerminalState = c.hud.status != 0 || c.hud.isGenerating,
                     spokenBoard = c.spokenBoard,
                     unitEffects = emptyList(),
                     spotlightUnits = emptyList(),
@@ -76,8 +81,123 @@ class BoardInputCancellationTest {
                         events += "cancel"
                         c.onCancelStroke()
                     },
-                    modifier = Modifier.testTag("board"),
+                    modifier = Modifier.testTag("board").then(
+                        if (heightDp.value == 0) Modifier else Modifier.size(300.dp, heightDp.value.dp),
+                    ),
                 )
+            }
+        }
+    }
+
+    @Test
+    fun heightChangeWithTheSameShortSideCancelsThePendingTap() = resizeDuringTouch(drag = false)
+
+    @Test
+    fun heightChangeWithTheSameShortSideCancelsTheStroke() = resizeDuringTouch(drag = true)
+
+    @Test
+    fun aSecondFingerAfterResizeCannotCommitASeparateMove() = resizeDuringTouch(drag = true, pinch = true)
+
+    private fun resizeDuringTouch(drag: Boolean, pinch: Boolean = false) {
+        SessionFixture("slant").use { fixture ->
+            heightDp.value = 480
+            showBoard(fixture)
+            val board = rule.onNodeWithTag("board")
+            board.performTouchInput {
+                down(center)
+                if (drag) moveTo(center + Offset(width * 0.2f, 0f))
+            }
+            rule.runOnIdle { heightDp.value = 588 }
+            rule.waitForIdle()
+            board.performTouchInput {
+                if (pinch) {
+                    down(1, center - Offset(width * 0.2f, 0f))
+                    up(1)
+                }
+                up(0)
+            }
+            rule.runOnIdle {
+                if (drag) assertEquals(listOf("begin", "cancel"), events) else assertTrue(events.isEmpty())
+                assertFalse(fixture.controller.hud.canUndo)
+            }
+        }
+    }
+
+    @Test
+    fun leavingTheSessionDiscardsAPressBeforeRelease() {
+        SessionFixture("slant").use { fixture ->
+            showBoard(fixture)
+            val board = rule.onNodeWithTag("board")
+            rule.waitForIdle()
+            board.performTouchInput { down(center) }
+            rule.runOnIdle { fixture.controller.saveBeforeNavigation() }
+            board.performTouchInput { up() }
+            rule.runOnIdle {
+                assertTrue(events.isEmpty())
+                assertFalse(fixture.controller.hud.canUndo)
+            }
+        }
+    }
+
+    @Test
+    fun aSecondTapBeforeTheNextFrameUsesTheNewPosition() {
+        SessionFixture("slant").use { fixture ->
+            showBoard(fixture)
+            val board = rule.onNodeWithTag("board")
+            rule.waitForIdle()
+            rule.mainClock.autoAdvance = false
+            board.performTouchInput {
+                down(center)
+                up()
+                down(center + Offset(width * 0.2f, 0f))
+            }
+            rule.mainClock.advanceTimeBy(64L)
+            board.performTouchInput { up() }
+            rule.mainClock.autoAdvance = true
+            rule.runOnIdle {
+                assertEquals(listOf("primary", "primary"), events)
+                val save = SgtpSave.parse(checkNotNull(fixture.controller.exportSgtp()))
+                assertEquals(listOf("\\1,1", "\\2,1"), save.values("MOVE"))
+            }
+        }
+    }
+
+    @Test
+    fun undoOnAFinishedBoardNeverReplaysThePendingTap() = undoDuringPress(hold = false)
+
+    @Test
+    fun undoOnAFinishedBoardNeverReplaysThePendingLongPress() = undoDuringPress(hold = true)
+
+    private fun undoDuringPress(hold: Boolean) {
+        SessionFixture("slant").use { fixture ->
+            showBoard(fixture)
+            val c = fixture.controller
+            rule.runOnIdle {
+                val tile = c.boardGeometry.tileSize.toFloat()
+                listOf("BBS", "SSB", "SBB").forEachIndexed { y, row ->
+                    row.forEachIndexed { x, mark ->
+                        c.onTap((x + 1.5f) * tile, (y + 1.5f) * tile, mark == 'S', fixture.view)
+                    }
+                }
+                assertEquals(1, c.hud.status)
+            }
+            val board = rule.onNodeWithTag("board")
+            rule.waitForIdle()
+            rule.mainClock.autoAdvance = false
+            board.performTouchInput { down(center) }
+            val undone = rule.runOnIdle {
+                c.undo(fixture.view)
+                assertEquals(0, c.hud.status)
+                checkNotNull(c.exportSgtp())
+            }
+            rule.mainClock.advanceTimeBy(if (hold) 1_200L else 64L)
+            board.performTouchInput { up() }
+            rule.mainClock.autoAdvance = true
+            rule.runOnIdle {
+                assertEquals(emptyList(), events)
+                assertEquals(undone, c.exportSgtp())
+                c.redo(fixture.view)
+                assertEquals(1, c.hud.status)
             }
         }
     }

@@ -53,4 +53,21 @@
     <string name="board_slide_right">Deslizar para a direita</string>
     <string name="board_slide_up">Deslizar para cima</string>
     <string name="board_slide_down">Deslizar para baixo</string>
+    <string name="solution_shown">Solução exibida</string>
+    <string name="hint_enter_digit">Digite %1$s na célula destacada</string>
+    <string name="hint_conflict">Verifique a área destacada</string>
+    <string-array name="board_colors">
+        <item>Vermelho</item>
+        <item>Amarelo</item>
+        <item>Verde</item>
+        <item>Azul</item>
+        <item>Laranja</item>
+        <item>Roxo</item>
+        <item>Marrom</item>
+        <item>Azul-claro</item>
+        <item>Verde-claro</item>
+        <item>Rosa</item>
+        <item>Ciano</item>
+        <item>Magenta</item>
+    </string-array>
 </resources>

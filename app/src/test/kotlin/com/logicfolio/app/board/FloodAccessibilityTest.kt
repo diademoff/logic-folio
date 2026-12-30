@@ -98,7 +98,7 @@ class FloodAccessibilityTest {
                 PuzzleBoardCanvas(
                     snapshot = null,
                     backingBitmap = bitmap.asImageBitmap(),
-                    frameVersion = 1,
+                    frameVersion = { 1 },
                     boardGeometry = BoardGeometry(size, 0, 0, bitmap.width, bitmap.height),
                     palette = item.paletteMapper.resolve(Flood, dark),
                     inputMode = item.inputMode,

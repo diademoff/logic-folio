@@ -578,13 +578,9 @@ object Solo : Game {
     }
 
     /** `struct game_ui`, `solo.c:4588-4614`. */
-    class Ui internal constructor() : Game.Ui {
-        var hx: Int = 0
-        var hy: Int = 0
-        var hpencil: Boolean = false
-        var hshow: Boolean = false
-        var hcursor: Boolean = false
-        var pencilKeepHighlight: Boolean = true
+    class Ui internal constructor() : PencilUi() {
+        override fun isEmpty(state: Game.State): Boolean =
+            (state as State).valueAt(hx, hy) == 0
     }
 
     /** `struct game_drawstate`, `solo.c:4657-4667`. */
@@ -3266,37 +3262,8 @@ object Solo : Game {
         val ty = (y + tileSize - border) / tileSize - 1
 
         if (tx in 0 until cr && ty in 0 until cr) {
-            if (key == Buttons.LEFT_BUTTON) {
-                if (s.immutable[ty * cr + tx]) {
-                    u.hshow = false
-                    u.hpencil = false
-                } else if (tx == u.hx && ty == u.hy && u.hshow) {
-                    u.hpencil = !u.hpencil
-                    u.hshow = true
-                } else {
-                    u.hx = tx
-                    u.hy = ty
-                    u.hshow = true
-                }
-                u.hcursor = false
-                return MoveResult.UiUpdate
-            }
-            if (key == Buttons.RIGHT_BUTTON) {
-                if (s.grid[ty * cr + tx] == 0) {
-                    if (tx == u.hx && ty == u.hy && u.hshow && u.hpencil) {
-                        u.hshow = false
-                    } else {
-                        u.hpencil = true
-                        u.hx = tx
-                        u.hy = ty
-                        u.hshow = true
-                    }
-                } else {
-                    u.hshow = false
-                    u.hpencil = false
-                }
-                u.hcursor = false
-                return MoveResult.UiUpdate
+            if (key == Buttons.LEFT_BUTTON || key == Buttons.RIGHT_BUTTON) {
+                return u.selectCell(s, tx, ty, key, !s.immutable[ty * cr + tx])
             }
         } else if (key == Buttons.LEFT_BUTTON || key == Buttons.RIGHT_BUTTON) {
             u.hshow = false
@@ -3315,22 +3282,28 @@ object Solo : Game {
             return MoveResult.UiUpdate
         }
 
+        // The keypad uses lowercase letters for values from 10 onward.
+        // Reserve uppercase M for the separate Mark key, even on large grids.
+        if (key == 'M'.code) return MoveResult.Move("M")
+        val letter = when (key) {
+            in 'a'.code..'z'.code -> key - 'a'.code + 10
+            in 'A'.code..'Z'.code -> key - 'A'.code + 10
+            else -> -1
+        }
+        // A keypad letter must not reach the one-key undo or redo shortcuts.
+        if (letter in 10..cr && !u.hshow) return MoveResult.NoEffect
+
         if (u.hshow) {
             var n = -1
             when {
                 key in '0'.code..'9'.code && key - '0'.code <= cr -> n = key - '0'.code
-                key in 'a'.code..'z'.code && key - 'a'.code + 10 <= cr ->
-                    n = key - 'a'.code + 10
-
-                key in 'A'.code..'Z'.code && key - 'A'.code + 10 <= cr ->
-                    n = key - 'A'.code + 10
-
+                letter in 10..cr -> n = letter
                 key == Buttons.CURSOR_SELECT2 || key == '\b'.code -> n = 0
             }
             if (n >= 0) {
-                if (s.immutable[u.hy * cr + u.hx]) return MoveResult.Unused
+                if (s.immutable[u.hy * cr + u.hx]) return MoveResult.NoEffect
                 if (u.hpencil && s.grid[u.hy * cr + u.hx] != 0) {
-                    return MoveResult.Unused
+                    return MoveResult.NoEffect
                 }
                 if ((!u.hpencil || n == 0) &&
                     s.grid[u.hy * cr + u.hx] == n
@@ -3357,7 +3330,7 @@ object Solo : Game {
             }
         }
 
-        if (key == 'M'.code || key == 'm'.code) return MoveResult.Move("M")
+        if (key == 'm'.code) return MoveResult.Move("M")
         return MoveResult.Unused
     }
 
@@ -3920,12 +3893,8 @@ object Solo : Game {
      *
      * One unit per cell: the digit, the given, or the pencil marks, with
      * the killer cage sum where the board draws it, and the cursor with
-     * its pencil mode. The numerals come from the keypad, so no unit
-     * types a digit; the pointer actions are the two the game has. A
-     * left click selects a free cell and switches the selected cell
-     * between ink and pencil, and a right click starts or clears a
-     * pencil selection. A given offers no action, because a click on it
-     * only clears the highlight.
+     * its pencil mode. Actions select an editable cell and its tool.
+     * The keypad enters the actual digit.
      */
     override fun spokenBoard(
         state: Game.State,
@@ -3960,35 +3929,12 @@ object Solo : Game {
                 if (!s.immutable[cell] && errorFlags(s, counts, cell) != 0) text += SPOKEN_WRONG
                 text
             },
-            actions = { x, y -> cellActions(s, u, x, y) },
+            actions = { x, y ->
+                val cell = y * cr + x
+                if (s.immutable[cell]) emptyList() else u.cellActions(x, y, s.grid[cell] == 0)
+            },
         )
         return cells.capped(cells.units.getOrNull(u.hy * cr + u.hx))
-    }
-
-    /** The pointer buttons of one cell, as `interpret_move` reads them. */
-    private fun cellActions(s: State, u: Ui, x: Int, y: Int): List<SpokenAction> {
-        val cell = y * s.cr + x
-        if (s.immutable[cell]) return emptyList()
-        val selected = u.hshow && u.hx == x && u.hy == y
-        val empty = s.grid[cell] == 0
-        val actions = ArrayList<SpokenAction>(2)
-        actions += SpokenAction(
-            when {
-                !selected -> "Select"
-                u.hpencil -> "Ink"
-                else -> "Pencil"
-            },
-            Buttons.LEFT_BUTTON,
-        )
-        // A right click marks an empty cell in pencil, and clears the
-        // highlight of the selected pencil cell or of a filled cell.
-        val right = when {
-            !empty -> if (u.hshow) "Clear" else null
-            selected && u.hpencil -> "Clear"
-            else -> "Mark"
-        }
-        if (right != null) actions += SpokenAction(right, Buttons.RIGHT_BUTTON)
-        return actions
     }
 
     // ------------------------------------------------------------------

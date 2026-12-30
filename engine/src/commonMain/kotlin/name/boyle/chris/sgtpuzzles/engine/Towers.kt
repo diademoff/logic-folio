@@ -139,13 +139,7 @@ object Towers : Game {
     }
 
     /** `struct game_ui`, `towers.c:1151-1204`. */
-    class Ui internal constructor() : Game.Ui {
-        internal var hx: Int = 0
-        internal var hy: Int = 0
-        internal var hpencil: Boolean = false
-        internal var hshow: Boolean = false
-        internal var hcursor: Boolean = false
-
+    class Ui internal constructor() : PencilUi() {
         /**
          * The `appearance` preference: true is the C default 3D. Drawing
          * and the click hit test read it. It is not saved and not in the
@@ -153,11 +147,8 @@ object Towers : Game {
          */
         var threeD: Boolean = true
 
-        /**
-         * The `pencil-keep-highlight` preference: true is the C default,
-         * read only by `interpretMove`.
-         */
-        var pencilKeepHighlight: Boolean = true
+        override fun isEmpty(state: Game.State): Boolean =
+            (state as State).let { it.grid[hy * it.w + hx] == 0 }
     }
 
     /** `struct game_drawstate`, `towers.c:1326-1331`. */
@@ -1281,36 +1272,8 @@ object Towers : Game {
         }
 
         if (tx >= 0 && tx < w && ty >= 0 && ty < w) {
-            if (key == Buttons.LEFT_BUTTON) {
-                // Android keeps `hpencil` when the highlight moves and
-                // toggles it on a second click of the same cell.
-                if (tx == u.hx && ty == u.hy && u.hshow) {
-                    u.hpencil = !u.hpencil
-                    u.hshow = true
-                } else {
-                    u.hx = tx
-                    u.hy = ty
-                    u.hshow = s.shared.immutable[ty * w + tx] == 0
-                }
-                return MoveResult.UiUpdate
-            }
-            if (key == Buttons.RIGHT_BUTTON) {
-                if (s.grid[ty * w + tx] == 0) {
-                    if (tx == u.hx && ty == u.hy && u.hshow && u.hpencil) {
-                        u.hshow = false
-                        u.hpencil = false
-                    } else {
-                        u.hpencil = true
-                        u.hx = tx
-                        u.hy = ty
-                        u.hshow = true
-                    }
-                } else {
-                    u.hshow = false
-                    u.hpencil = false
-                }
-                u.hcursor = false
-                return MoveResult.UiUpdate
+            if (key == Buttons.LEFT_BUTTON || key == Buttons.RIGHT_BUTTON) {
+                return u.selectCell(s, tx, ty, key, s.shared.immutable[ty * w + tx] == 0)
             }
         } else if (key == Buttons.LEFT_BUTTON || key == Buttons.RIGHT_BUTTON) {
             if (isClue(s, tx, ty)) {
@@ -1655,9 +1618,7 @@ object Towers : Game {
      * digit, `given`, or its pencil marks, with the cursor; a clue speaks
      * its sight count and offers the `Done` toggle.
      *
-     * A cell click only moves the highlight and a digit comes from the
-     * keypad, so no cell offers an action: the digit and pencil entry
-     * stay on the key path, as `singles` does in wave 2.
+     * Actions select an editable cell and its tool. The keypad enters the value.
      */
     override fun spokenBoard(
         state: Game.State,
@@ -1669,6 +1630,9 @@ object Towers : Game {
         val w = s.w
         val t = tileSize
         val border = t * 9 / 8
+        val errors = BooleanArray((w + 2) * (w + 2))
+        checkErrors(s, errors)
+        fun wrong(x: Int, y: Int) = if (errors[(y + 1) * (w + 2) + x + 1]) SPOKEN_WRONG else ""
         val cells = gridSpeech(
             width = w,
             height = w,
@@ -1683,7 +1647,11 @@ object Towers : Game {
                     value = s.grid[cell],
                     given = s.shared.immutable[cell] != 0,
                     pencil = pencilDigits(s.pencil[cell], w),
-                ) + cursor
+                ) + cursor + if (s.shared.immutable[cell] == 0) wrong(x, y) else ""
+            },
+            actions = { x, y ->
+                val cell = y * w + x
+                if (s.shared.immutable[cell] != 0) emptyList() else u.cellActions(x, y, s.grid[cell] == 0)
             },
         )
 
@@ -1715,7 +1683,7 @@ object Towers : Game {
                         top = border + y * t,
                         width = t,
                         height = t,
-                        text = "$name, $n $from" + if (done) ", done" else "",
+                        text = "$name, $n $from" + (if (done) ", done" else "") + wrong(x, y),
                         actions = listOf(
                             SpokenAction(
                                 if (done) "Not done" else "Done",
@@ -1962,15 +1930,21 @@ object Towers : Game {
                 else -> COL_USER
             }
             val size = if (tile and DF_PLAYAREA != 0L) t / 2 else t * 2 / 5
+            // Leave room between the top clue and the roof of a four-story tower.
+            val lift = if (y < 0) t / 20 else 0
             sink.text(
                 tx + t / 2,
-                ty + t / 2,
+                ty + t / 2 - lift,
                 Text.FONT_VARIABLE,
                 size,
                 Text.ALIGN_VCENTRE or Text.ALIGN_HCENTRE,
                 colour,
                 ((tile and DF_DIGIT_MASK).toInt()).toString(),
             )
+            if (colour == COL_ERROR) {
+                val offset = if (tile and DF_PLAYAREA == 0L) t * 7 / 10 else t * 4 / 5
+                sink.underlineConflict(tx, ty + offset - lift, t, COL_ERROR)
+            }
         } else {
             var npencil = 0
             for (i in 1..w) {

@@ -53,4 +53,21 @@
     <string name="board_slide_right">Slide right</string>
     <string name="board_slide_up">Slide up</string>
     <string name="board_slide_down">Slide down</string>
+    <string name="solution_shown">Solution shown</string>
+    <string name="hint_enter_digit">Enter %1$s in the highlighted cell</string>
+    <string name="hint_conflict">Check the highlighted area</string>
+    <string-array name="board_colors">
+        <item>Red</item>
+        <item>Yellow</item>
+        <item>Green</item>
+        <item>Blue</item>
+        <item>Orange</item>
+        <item>Purple</item>
+        <item>Brown</item>
+        <item>Light blue</item>
+        <item>Light green</item>
+        <item>Pink</item>
+        <item>Cyan</item>
+        <item>Magenta</item>
+    </string-array>
 </resources>

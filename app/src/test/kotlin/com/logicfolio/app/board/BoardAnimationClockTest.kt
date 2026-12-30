@@ -57,7 +57,7 @@ class BoardAnimationClockTest {
                 PuzzleBoardCanvas(
                     snapshot = snapshot,
                     backingBitmap = bitmap,
-                    frameVersion = 1,
+                    frameVersion = { 1 },
                     boardGeometry = BoardGeometry(64, 4, 4, 136, 72),
                     palette = palette,
                     inputMode = game.inputMode,

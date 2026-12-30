@@ -83,6 +83,7 @@
     <string name="dialog_share_label">题目 ID 或 .sgtp 存档文本</string>
     <string name="dialog_copied">已复制到剪贴板</string>
     <string name="dialog_solve_title">显示完整解答？</string>
+    <string name="dialog_solve_guide">棋盘会提示接下来的操作。你可以继续游戏，但本局成绩不会计入统计。</string>
     <string name="dialog_solve_body">这会直接用正确答案填满整个棋盘。</string>
 
     <string name="tut_step_counter">第 %1$d / %2$d 步</string>

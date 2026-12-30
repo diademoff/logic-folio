@@ -83,6 +83,7 @@
     <string name="dialog_share_label">معرّف اللعبة أو نص حفظ .sgtp</string>
     <string name="dialog_copied">تم النسخ إلى الحافظة</string>
     <string name="dialog_solve_title">إظهار الحل؟</string>
+    <string name="dialog_solve_guide">ستظهر الحركات التالية على اللوحة. يمكنك متابعة اللعب، لكن النتيجة لن تُحتسب ضمن إحصاءاتك.</string>
     <string name="dialog_solve_body">سيتم ملء اللوح بالكامل بالحل الصحيح.</string>
 
     <string name="tut_step_counter">الخطوة %1$d من %2$d</string>

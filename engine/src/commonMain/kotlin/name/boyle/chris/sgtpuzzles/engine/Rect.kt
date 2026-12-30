@@ -1508,12 +1508,14 @@ object Rect : Game {
                     }
                 } else {
                     if ((xc and 1) != 0 && (yc and 1) == 0 &&
-                        from.hRange(xc / 2, yc / 2)
+                        from.hRange(xc / 2, yc / 2) &&
+                        (!u.erasing || from.hedgeAt(xc / 2, yc / 2) != 0)
                     ) {
                         move = "H${xc / 2},${yc / 2}"
                     }
                     if ((yc and 1) != 0 && (xc and 1) == 0 &&
-                        from.vRange(xc / 2, yc / 2)
+                        from.vRange(xc / 2, yc / 2) &&
+                        (!u.erasing || from.vedgeAt(xc / 2, yc / 2) != 0)
                     ) {
                         move = "V${xc / 2},${yc / 2}"
                     }

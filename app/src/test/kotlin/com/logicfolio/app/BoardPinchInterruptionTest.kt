@@ -38,7 +38,7 @@ class BoardPinchInterruptionTest {
                 PuzzleBoardCanvas(
                     snapshot = null,
                     backingBitmap = null,
-                    frameVersion = 0,
+                    frameVersion = { 0 },
                     boardGeometry = geometry,
                     palette = palette,
                     inputMode = game.inputMode,

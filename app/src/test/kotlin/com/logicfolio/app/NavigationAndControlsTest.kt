@@ -1,5 +1,7 @@
 package com.logicfolio.app
 
+import android.content.ComponentName
+import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
@@ -47,6 +49,15 @@ class NavigationAndControlsTest {
 
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun appearanceChangesDoNotRecreateTheActivityInTheMiddleOfATurn() {
+        val context = rule.activity
+        val component = ComponentName(context, MainActivity::class.java)
+        val changes = context.packageManager.getActivityInfo(component, 0).configChanges
+        val required = ActivityInfo.CONFIG_UI_MODE or ActivityInfo.CONFIG_FONT_SCALE or ActivityInfo.CONFIG_ORIENTATION
+        assertEquals(required, changes and required)
+    }
 
     @Test
     fun galleryCategoriesDailyCardsAndSettingsControlsAllWork() {
@@ -137,6 +148,7 @@ class NavigationAndControlsTest {
                         elapsedSeconds = 65,
                         menuExpanded = menuOpen,
                         canConfigure = true,
+                        canRestart = true,
                         canSolve = true,
                         onBack = { events += "back" },
                         onPresetClick = { events += "preset_chip" },

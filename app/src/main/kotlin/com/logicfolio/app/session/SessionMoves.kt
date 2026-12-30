@@ -6,8 +6,12 @@ import name.boyle.chris.sgtpuzzles.engine.Game
 import name.boyle.chris.sgtpuzzles.engine.Inertia
 import name.boyle.chris.sgtpuzzles.engine.Midend
 import name.boyle.chris.sgtpuzzles.engine.Mines
+import name.boyle.chris.sgtpuzzles.engine.Net
+import name.boyle.chris.sgtpuzzles.engine.PencilUi
+import name.boyle.chris.sgtpuzzles.engine.Rect
 import name.boyle.chris.sgtpuzzles.engine.SameGame
 import name.boyle.chris.sgtpuzzles.engine.SgtpSave
+import name.boyle.chris.sgtpuzzles.engine.Undead
 
 /** Only multi-move strokes need extra boundaries. Undo keeps them for the next redo. */
 internal class StrokeHistory {
@@ -55,7 +59,10 @@ internal class ActiveStroke(
     val tileSize: Int,
     private val paint: PaintStroke?,
 ) {
+    private var originalWires: IntArray? = null
+
     fun begin(m: Midend, downX: Float, downY: Float, moveX: Float, moveY: Float) {
+        originalWires = (m.state as? Net.State)?.tiles
         if (paint != null) {
             paint.line(downX, downY, moveX, moveY)
         } else {
@@ -65,16 +72,23 @@ internal class ActiveStroke(
     }
 
     fun move(m: Midend, fromX: Float, fromY: Float, x: Float, y: Float): Boolean {
-        if (paint != null) return paint.line(fromX, fromY, x, y)
+        return paint?.line(fromX, fromY, x, y) ?: move(m, x, y)
+    }
+
+    fun move(m: Midend, x: Float, y: Float): Boolean {
+        if (paint != null) return paint.line(x, y)
         // Native drags can update the preview without adding a move to history.
         m.processKey(x.toInt(), y.toInt(), button + Buttons.LEFT_DRAG - Buttons.LEFT_BUTTON, tileSize)
         return true
     }
 
-    fun finish(m: Midend, x: Float, y: Float) {
+    /** Return false to roll back intermediate rotations that ended where the gesture began. */
+    fun finish(m: Midend, x: Float, y: Float): Boolean {
         if (paint == null) {
             m.processKey(x.toInt(), y.toInt(), button + Buttons.LEFT_RELEASE - Buttons.LEFT_BUTTON, tileSize)
         }
+        val wires = originalWires ?: return true
+        return m.statePos == start || !wires.contentEquals((m.state as Net.State).tiles)
     }
 
     fun rollback(live: Midend): Midend {
@@ -90,6 +104,11 @@ internal class ActiveStroke(
 internal fun Midend.tap(x: Float, y: Float, button: Int, tileSize: Int) {
     processKey(x.toInt(), y.toInt(), button, tileSize)
     processKey(x.toInt(), y.toInt(), button + Buttons.LEFT_RELEASE - Buttons.LEFT_BUTTON, tileSize)
+}
+
+internal fun Midend.pressKey(button: Int, tileSize: Int, secondary: Boolean) {
+    processKey(0, 0, button, tileSize)
+    if (Buttons.isCursorMove(button)) (ui as? PencilUi)?.moveWithPencil(secondary)
 }
 
 internal fun Midend.needsMineLayout(): Boolean =
@@ -120,9 +139,14 @@ internal fun uncoverFirstSquare(
     return copy
 }
 
-// The engine's portable status leaves some lost games open for inspection.
+// Some portable games allow further input on lost or fully revealed boards.
 internal fun Midend.playStatus(): Int = when (val position = state) {
-    is Mines.State -> if (position.dead) -1 else status()
+    is Mines.State -> when {
+        position.dead -> -1
+        position.usedSolve -> 1
+        else -> status()
+    }
+    is Rect.State, is Undead.State -> if (isSolution) 1 else status()
     is Inertia.State -> if (position.dead) -1 else status()
     is SameGame.State -> if (!position.complete && !position.hasPair()) -1 else status()
     else -> status()

@@ -14,19 +14,28 @@ import com.logicfolio.app.board.UnitEffectKind
 import com.logicfolio.app.board.UnitVisualEffect
 import com.logicfolio.app.board.computeCrispTileSize
 import com.logicfolio.app.haptics.PuzzleHapticsEngine
+import com.logicfolio.app.session.ActiveStroke
 import com.logicfolio.app.session.PaintStroke
+import com.logicfolio.app.session.boardKeys
+import com.logicfolio.app.session.pressKey
+import com.logicfolio.app.session.tap
 import com.logicfolio.app.storage.FolioStorage
 import com.logicfolio.showcase.GestureCoach
 import com.logicfolio.showcase.ResolvedBoardPalette
 import com.logicfolio.showcase.ShowcaseGame
 import com.logicfolio.showcase.TextKey
 import com.logicfolio.showcase.TutorialStep
+import com.logicfolio.showcase.UnitSelector
 import name.boyle.chris.sgtpuzzles.engine.BoardGeometry
 import name.boyle.chris.sgtpuzzles.engine.BoardSnapshotFactory
 import name.boyle.chris.sgtpuzzles.engine.Buttons
+import name.boyle.chris.sgtpuzzles.engine.Filling
 import name.boyle.chris.sgtpuzzles.engine.GameBoardSnapshot
+import name.boyle.chris.sgtpuzzles.engine.Guess
 import name.boyle.chris.sgtpuzzles.engine.KeyRequest
 import name.boyle.chris.sgtpuzzles.engine.Midend
+import name.boyle.chris.sgtpuzzles.engine.PencilUi
+import name.boyle.chris.sgtpuzzles.engine.SPOKEN_SELECTED
 import name.boyle.chris.sgtpuzzles.engine.SgtpSave
 import name.boyle.chris.sgtpuzzles.engine.SpokenBoard
 import name.boyle.chris.sgtpuzzles.engine.SpokenUnit
@@ -40,6 +49,7 @@ class TutorialSessionController(
     private val storage: FolioStorage,
     private val haptics: PuzzleHapticsEngine,
     private val sound: PuzzleSoundEngine,
+    private val isCurrent: () -> Boolean = { true },
 ) {
     private val game = showcase.game
     private val lesson = showcase.tutorial
@@ -47,10 +57,10 @@ class TutorialSessionController(
     private var midend: Midend = Midend.fromGameId(game, lesson.frozenGameId)
     private var checkpoint: SgtpSave = midend.serialise()
     private var freeFinishEntryPos: Int = 1
-    private var preStrokeSave: SgtpSave? = null
-    private var strokeStartPos: Int = 1
-    private var strokeButton = Buttons.LEFT_BUTTON
-    private var paintStroke: PaintStroke? = null
+    private var stroke: ActiveStroke? = null
+    private var paused = false
+    // Back can change the route in the same frame as the final pointer release.
+    private val acceptsInput get() = !paused && isCurrent() && phase != TutorialPhase.COMPLETED
     private val undoTargets = ArrayDeque<Int>()
     private var viewportMinPx: Int = 1080
 
@@ -76,26 +86,53 @@ class TutorialSessionController(
         private set
     var nudgeKey by mutableStateOf<TextKey?>(null)
         private set
-    var secondaryMode by mutableStateOf(false)
+    private var selectedTool by mutableStateOf(false)
+    var secondaryMode: Boolean
+        get() = selectedTool
+        set(value) {
+            if (value != selectedTool) frameVersion++
+            selectedTool = value
+            if ((midend.ui as? PencilUi)?.selectPencil(value) == true) {
+                render(diffJuice = false, view = null)
+            }
+        }
     var canUndoFreeFinish by mutableStateOf(false)
         private set
 
     val currentStep: TutorialStep get() = lesson.steps[stepIndex.coerceIn(0, lesson.steps.lastIndex)]
     val totalSteps: Int get() = lesson.steps.size
-    val keyRequest: KeyRequest = game.requestKeys(midend.currentParams, false).let { request ->
+    val keyRequest: KeyRequest = midend.boardKeys().let { request ->
         request.copy(labels = request.labels.filterNot { isLessonShortcut(it.button) })
     }
 
     private fun isLessonShortcut(button: Int): Boolean =
-        (showcase.backendName == "bridges" && button == 'H'.code) ||
-            (showcase.backendName == "net" && button == 'J'.code)
+        when (showcase.backendName) {
+            "bridges", "unequal" -> button == 'H'.code || button == 'h'.code
+            "net" -> button == 'J'.code || button == 'j'.code
+            else -> false
+        }
 
-    /** Shows animated gesture coach immediately on non-faded ASK steps, or after 2 misses on faded steps. */
+    /** Lessons describe the default touch mode. The alternate mode swaps taps and holds. */
     val activeGestureCoach: GestureCoach?
-        get() = when {
-            phase == TutorialPhase.FREE_FINISH && !canUndoFreeFinish -> currentStep.gestureCoach
-            phase != TutorialPhase.ASK || (currentStep.fadeScaffold && missCount < 2) -> null
-            else -> spokenBoard?.let(currentStep.remainingGesture) ?: currentStep.gestureCoach
+        get() {
+            val coach = when {
+                phase == TutorialPhase.FREE_FINISH && !canUndoFreeFinish -> currentStep.gestureCoach
+                phase != TutorialPhase.ASK || (currentStep.fadeScaffold && missCount < 2) -> null
+                else -> spokenBoard?.let(currentStep.remainingGesture) ?: currentStep.gestureCoach
+            } ?: return null
+            // The keypad is next. Repeating the tap would switch the selected cell back to pencil.
+            if (coach is GestureCoach.Tap && (midend.ui as? PencilUi)?.selectedPencil == false) {
+                val target = spokenBoard?.let { coach.target.resolve(it) }
+                if (target != null && ", cursor" in target.text) return null
+            }
+            if (!secondaryMode) return coach
+            return when (coach) {
+                is GestureCoach.Tap -> GestureCoach.LongPress(coach.target)
+                is GestureCoach.LongPress -> GestureCoach.Tap(coach.target)
+                is GestureCoach.TapEdge -> GestureCoach.LongPress(UnitSelector.Centroid(listOf(coach.from, coach.to)))
+                // A hold cannot start a primary drag in the alternate mode.
+                is GestureCoach.Drag -> null
+            }
         }
 
     init {
@@ -120,10 +157,11 @@ class TutorialSessionController(
     }
 
     fun acknowledgeExplain(view: View) {
-        if (phase != TutorialPhase.EXPLAIN) return
+        if (!acceptsInput || phase != TutorialPhase.EXPLAIN) return
         if (currentStep.allowAnyValidMove) enterFreeFinish() else phase = TutorialPhase.ASK
         missCount = 0
         nudgeKey = null
+        frameVersion++
         haptics.playDragTick(view, storage.settings.hapticsEnabled)
         sound.playSecondary(storage.settings.soundEnabled)
         refreshSpotlights()
@@ -144,6 +182,7 @@ class TutorialSessionController(
     private fun rebuildSurfaceForViewport(minPx: Int) {
         val ts = computeCrispTileSize(game, midend.params, midend.ui, minPx)
         if (boardSnapshot != null && kotlin.math.abs(ts - boardGeometry.tileSize) < 6) return
+        onCancelStroke()
         val size = game.computeSize(midend.params, midend.ui, ts)
         midend.freeDrawState()
         boardGeometry = BoardGeometry(ts, 0, 0, size.width, size.height)
@@ -159,13 +198,12 @@ class TutorialSessionController(
 
     /** A named action already specifies the engine button regardless of the current touch mode. */
     fun onSpokenAction(gameX: Float, gameY: Float, button: Int, view: View) {
-        if (phase == TutorialPhase.COMPLETED || preStrokeSave != null) return
+        if (!acceptsInput || stroke != null) return
         if (phase == TutorialPhase.EXPLAIN) {
             acknowledgeExplain(view)
             return
         }
         if (!Buttons.isMouseDown(button)) return onKeyInput(button, view)
-        val rel = button + (Buttons.LEFT_RELEASE - Buttons.LEFT_BUTTON)
         val ts = boardGeometry.tileSize
 
         if (phase == TutorialPhase.ASK && !isWithinAllowedUnits(gameX, gameY)) {
@@ -174,13 +212,12 @@ class TutorialSessionController(
         }
 
         val prevPos = midend.statePos
-        midend.processKey(gameX.toInt(), gameY.toInt(), button, ts)
-        midend.processKey(gameX.toInt(), gameY.toInt(), rel, ts)
+        midend.tap(gameX, gameY, button, ts)
         evaluateAfterInput(prevPos, view)
     }
 
     fun onBeginStroke(downX: Float, downY: Float, moveX: Float, moveY: Float, view: View) {
-        if (phase == TutorialPhase.COMPLETED || preStrokeSave != null) return
+        if (!acceptsInput || stroke != null) return
         if (phase == TutorialPhase.EXPLAIN) {
             acknowledgeExplain(view)
             return
@@ -189,55 +226,40 @@ class TutorialSessionController(
             recordGentleMiss(view)
             return
         }
-        preStrokeSave = midend.serialise()
-        strokeStartPos = midend.statePos
         val ts = boardGeometry.tileSize
-        strokeButton = if (secondaryMode) Buttons.RIGHT_BUTTON else Buttons.LEFT_BUTTON
-        if (showcase.supportsDragPaint && phase == TutorialPhase.FREE_FINISH) {
-            paintStroke = PaintStroke(game, midend, strokeButton, ts, spokenBoard).also {
-                it.line(downX, downY, moveX, moveY)
-            }
-        } else {
-            val drag = strokeButton + (Buttons.LEFT_DRAG - Buttons.LEFT_BUTTON)
-            midend.processKey(downX.toInt(), downY.toInt(), strokeButton, ts)
-            midend.processKey(moveX.toInt(), moveY.toInt(), drag, ts)
+        val button = if (secondaryMode) Buttons.RIGHT_BUTTON else Buttons.LEFT_BUTTON
+        val paint = if (showcase.supportsDragPaint && phase == TutorialPhase.FREE_FINISH) {
+            PaintStroke(game, midend, button, ts, spokenBoard)
+        } else null
+        stroke = ActiveStroke(midend.serialise(), midend.statePos, button, ts, paint).also {
+            it.begin(midend, downX, downY, moveX, moveY)
         }
         render(diffJuice = false, view = null)
     }
 
     fun onDragStep(toX: Float, toY: Float) {
-        if (phase == TutorialPhase.COMPLETED || preStrokeSave == null) return
-        val paint = paintStroke
-        if (paint != null) {
-            if (!paint.line(toX, toY)) return
-        } else {
-            val drag = strokeButton + (Buttons.LEFT_DRAG - Buttons.LEFT_BUTTON)
-            midend.processKey(toX.toInt(), toY.toInt(), drag, boardGeometry.tileSize)
-        }
-        render(diffJuice = false, view = null)
+        val active = stroke ?: return
+        if (!acceptsInput) return onCancelStroke()
+        if (active.move(midend, toX, toY)) render(diffJuice = false, view = null)
     }
 
     fun onCommitStroke(x: Float, y: Float, view: View) {
-        if (phase == TutorialPhase.COMPLETED || preStrokeSave == null) return
+        val active = stroke ?: return
+        if (!acceptsInput) return onCancelStroke()
         if (phase == TutorialPhase.ASK && !isWithinAllowedUnits(x, y)) {
             onCancelStroke()
             recordGentleMiss(view)
             return
         }
-        if (paintStroke == null) {
-            val rel = strokeButton + (Buttons.LEFT_RELEASE - Buttons.LEFT_BUTTON)
-            midend.processKey(x.toInt(), y.toInt(), rel, boardGeometry.tileSize)
-        }
-        paintStroke = null
-        preStrokeSave = null
-        evaluateAfterInput(strokeStartPos, view)
+        if (!active.finish(midend, x, y)) return onCancelStroke()
+        stroke = null
+        evaluateAfterInput(active.start, view)
     }
 
     fun onCancelStroke() {
-        val saved = preStrokeSave ?: return
-        preStrokeSave = null
-        paintStroke = null
-        restore(saved)
+        val active = stroke ?: return
+        stroke = null
+        restore(active.save)
         render(diffJuice = false, view = null)
     }
 
@@ -248,36 +270,48 @@ class TutorialSessionController(
     }
 
     fun onKeyInput(button: Int, view: View) {
-        if (phase == TutorialPhase.COMPLETED || phase == TutorialPhase.EXPLAIN) return
-        if (preStrokeSave != null || isLessonShortcut(button)) return
+        if (!acceptsInput || phase == TutorialPhase.EXPLAIN) return
+        if (stroke != null || isLessonShortcut(button)) return
         val prevPos = midend.statePos
-        midend.processKey(0, 0, button, boardGeometry.tileSize)
+        midend.pressKey(button, boardGeometry.tileSize, secondaryMode)
         evaluateAfterInput(prevPos, view)
     }
 
     fun undoInFreeFinish(view: View) {
-        if (phase != TutorialPhase.FREE_FINISH || preStrokeSave != null) return
+        if (!acceptsInput || phase != TutorialPhase.FREE_FINISH || stroke != null) return
         val target = undoTargets.removeLastOrNull() ?: return
-        while (midend.statePos > target && midend.canUndo) midend.undo()
+        if (game === Guess && target == freeFinishEntryPos) {
+            // Guess stores the guided peg in the draft. Undoing the first submitted row clears it.
+            restore(checkpoint)
+        } else {
+            while (midend.statePos > target && midend.canUndo) midend.undo()
+        }
         canUndoFreeFinish = midend.statePos > freeFinishEntryPos
         render(diffJuice = true, view = view)
     }
 
     fun resetFreeFinish(view: View) {
-        if (phase != TutorialPhase.FREE_FINISH || preStrokeSave != null) return
+        if (!acceptsInput || phase != TutorialPhase.FREE_FINISH || stroke != null) return
         undoTargets.clear()
         canUndoFreeFinish = false
-        secondaryMode = false
+        selectedTool = false
         restore(checkpoint)
         render(diffJuice = false, view = view)
     }
 
-    fun onStop() {
+    fun onPause() {
+        paused = true
+        frameVersion++
         onCancelStroke()
+    }
+
+    fun onStop() {
+        if (!paused) onPause()
         dispose()
     }
 
     fun onResume() {
+        paused = false
         if (backingBitmap == null && boardSnapshot == null) rebuildSurfaceForViewport(viewportMinPx)
     }
 
@@ -307,6 +341,15 @@ class TutorialSessionController(
         }
     }
 
+    private fun selectionMatchesStep(step: TutorialStep): Boolean {
+        if (game !== Filling || step.allowedInputUnits.isEmpty()) return true
+        // Entering a digit clears the selection. Check the cells selected before that key.
+        val before = spokenBoard ?: return false
+        return before.units.none { unit ->
+            SPOKEN_SELECTED in unit.text && step.allowedInputUnits.none { it.resolve(before) == unit }
+        }
+    }
+
     private fun evaluateAfterInput(prevPos: Int, view: View) {
         nudgeKey = null
         val ts = boardGeometry.tileSize
@@ -326,15 +369,16 @@ class TutorialSessionController(
         }
 
         val step = currentStep
-        if (step.isStepSatisfied(nextSpoken, midend.status())) {
+        if (step.isStepSatisfied(nextSpoken, midend.status()) && selectionMatchesStep(step)) {
             missCount = 0
             if (midend.status() == 1) {
                 phase = TutorialPhase.COMPLETED
                 storage.markTutorialCompleted(showcase.backendName)
             } else if (stepIndex + 1 < lesson.steps.size) {
+                (midend.ui as? PencilUi)?.clearSelection()
                 checkpoint = midend.serialise()
                 stepIndex++
-                secondaryMode = false
+                selectedTool = false
                 phase = initialPhaseFor(stepIndex)
                 if (phase == TutorialPhase.FREE_FINISH) enterFreeFinish()
             }
@@ -342,7 +386,7 @@ class TutorialSessionController(
         } else if (midend.statePos > prevPos && step.remainingGesture(nextSpoken) == null) {
             // Undo alone can leave a selected cell. Tapping it again would toggle pencil mode in Solo.
             restore(checkpoint)
-            secondaryMode = false
+            selectedTool = false
             recordGentleMiss(view)
             render(diffJuice = false, view = null)
         } else {
@@ -365,6 +409,7 @@ class TutorialSessionController(
     }
 
     private fun render(diffJuice: Boolean, view: View?) {
+        (midend.ui as? PencilUi)?.selectedPencil?.let { selectedTool = it }
         val ts = boardGeometry.tileSize
         val size = game.computeSize(midend.params, midend.ui, ts)
         val snap = BoardSnapshotFactory.capture(game, midend.state, midend.ui, ts)

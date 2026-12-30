@@ -53,4 +53,21 @@
     <string name="board_slide_right">Nach rechts schieben</string>
     <string name="board_slide_up">Nach oben schieben</string>
     <string name="board_slide_down">Nach unten schieben</string>
+    <string name="solution_shown">Lösung angezeigt</string>
+    <string name="hint_enter_digit">Trage %1$s in das markierte Feld ein</string>
+    <string name="hint_conflict">Prüfe den markierten Bereich</string>
+    <string-array name="board_colors">
+        <item>Rot</item>
+        <item>Gelb</item>
+        <item>Grün</item>
+        <item>Blau</item>
+        <item>Orange</item>
+        <item>Violett</item>
+        <item>Braun</item>
+        <item>Hellblau</item>
+        <item>Hellgrün</item>
+        <item>Rosa</item>
+        <item>Cyan</item>
+        <item>Magenta</item>
+    </string-array>
 </resources>

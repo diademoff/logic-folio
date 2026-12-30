@@ -32,19 +32,29 @@ internal fun TerminalBanner(
     onUndo: () -> Unit,
     modifier: Modifier = Modifier,
     mineTriggered: Boolean = false,
+    solutionShown: Boolean = false,
     canUndo: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
-    val offerUndo = !won && canUndo
+    val offerUndo = !won && !solutionShown && canUndo
     val title = when {
+        solutionShown -> R.string.solution_shown
         won -> R.string.solved_banner_title
         mineTriggered -> R.string.lost_banner_title
         else -> R.string.game_over
     }
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = if (won) colors.tertiaryContainer else colors.errorContainer,
-        contentColor = if (won) colors.onTertiaryContainer else colors.onErrorContainer,
+        color = when {
+            solutionShown -> colors.secondaryContainer
+            won -> colors.tertiaryContainer
+            else -> colors.errorContainer
+        },
+        contentColor = when {
+            solutionShown -> colors.onSecondaryContainer
+            won -> colors.onTertiaryContainer
+            else -> colors.onErrorContainer
+        },
         border = BorderStroke(1.dp, colors.outlineVariant),
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -58,7 +68,7 @@ internal fun TerminalBanner(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (won) {
+                if (won && !solutionShown) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = colors.tertiary,
@@ -71,7 +81,7 @@ internal fun TerminalBanner(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-                    if (won) {
+                    if (won && !solutionShown) {
                         Text(
                             text = stringResource(R.string.solved_banner_time, TextKeyResolver.formatElapsed(elapsedSeconds)),
                             style = MaterialTheme.typography.bodyMedium,

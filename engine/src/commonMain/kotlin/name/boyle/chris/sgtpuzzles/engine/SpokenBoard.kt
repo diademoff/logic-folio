@@ -116,7 +116,7 @@ const val BOARD_UNIT_CAP = 400
  * grid (a clue row, a palette, a laser ring) to the result with
  * [SpokenUnit.row] and [SpokenUnit.column] zero, and applies the cap
  * with [capped]. Section 8 of `board-a11y-spec.md` marks the games that
- * use this helper.
+ * use this helper. Set [stride] when a gap separates two touch targets.
  */
 internal fun gridSpeech(
     width: Int,
@@ -125,6 +125,7 @@ internal fun gridSpeech(
     left: Int,
     top: Int,
     summary: String,
+    stride: Int = tileSize,
     text: (x: Int, y: Int) -> String,
     actions: (x: Int, y: Int) -> List<SpokenAction> = { _, _ -> emptyList() },
 ): SpokenBoard = SpokenBoard(
@@ -138,8 +139,8 @@ internal fun gridSpeech(
                     SpokenUnit(
                         row = y + 1,
                         column = x + 1,
-                        left = left + x * tileSize,
-                        top = top + y * tileSize,
+                        left = left + x * stride,
+                        top = top + y * stride,
                         width = tileSize,
                         height = tileSize,
                         text = text(x, y),

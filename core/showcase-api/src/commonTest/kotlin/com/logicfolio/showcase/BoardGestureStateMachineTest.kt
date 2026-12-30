@@ -3,9 +3,55 @@ package com.logicfolio.showcase
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class BoardGestureStateMachineTest {
+
+    @Test
+    fun `resize leaves every pressed finger in the pinch until the last release`() {
+        for (drag in listOf(false, true)) {
+            val m = BoardGestureStateMachine(touchSlopPx = 8f)
+            val timer = m.onEvent(GestureEvent.Down(0, 10f, 10f)).single() as GestureEffect.StartLongPressTimer
+            if (drag) m.onEvent(GestureEvent.Move(0, 40f, 10f))
+            val cancel = if (drag) GestureEffect.CancelStroke else GestureEffect.CancelLongPressTimer
+            assertEquals(cancel, m.onResize())
+            assertTrue(m.onEvent(GestureEvent.TimerElapsed(0, timer.token)).isEmpty())
+            assertTrue(m.onEvent(GestureEvent.Down(1, 50f, 10f)).isEmpty())
+            assertEquals(GestureState.PinchPanning(setOf(0L, 1L)), m.state)
+            assertEquals(null, m.onResize())
+            assertTrue(m.onEvent(GestureEvent.Up(1)).isEmpty())
+            assertEquals(GestureState.LockedUntilAllUp(setOf(0L)), m.state)
+            assertTrue(m.onEvent(GestureEvent.Up(0)).isEmpty())
+            assertEquals(GestureState.Idle, m.state)
+        }
+    }
+
+    @Test
+    fun `a pending finger on an old position can still join a pinch`() {
+        val m = BoardGestureStateMachine(touchSlopPx = 10f)
+        val timer = m.onEvent(GestureEvent.Down(0, 10f, 10f)).single() as GestureEffect.StartLongPressTimer
+        assertTrue(m.updateBoard(revision = 1, terminal = false))
+        assertTrue(m.onEvent(GestureEvent.TimerElapsed(0, timer.token)).isEmpty())
+        assertTrue(m.onEvent(GestureEvent.Move(0, 40f, 10f)).isEmpty())
+        assertTrue(m.onEvent(GestureEvent.Down(1, 50f, 10f)).isEmpty())
+        assertEquals(GestureState.PinchPanning(setOf(0L, 1L)), m.state)
+        assertFalse(m.updateBoard(revision = 2, terminal = true))
+        assertTrue(m.onEvent(GestureEvent.Up(1)).isEmpty())
+        assertTrue(m.onEvent(GestureEvent.Up(0)).isEmpty())
+        assertEquals(GestureState.Idle, m.state)
+    }
+
+    @Test
+    fun `a stroke survives its own board updates`() {
+        val m = BoardGestureStateMachine(touchSlopPx = 10f)
+        m.updateBoard(revision = 1, terminal = false)
+        m.onEvent(GestureEvent.Down(0, 10f, 10f))
+        assertFalse(m.updateBoard(revision = 1, terminal = false))
+        assertTrue(m.onEvent(GestureEvent.Move(0, 40f, 10f)).any { it is GestureEffect.BeginStroke })
+        assertFalse(m.updateBoard(revision = 2, terminal = false))
+        assertEquals(listOf(GestureEffect.CommitStroke(40f, 10f)), m.onEvent(GestureEvent.Up(0)))
+    }
 
     @Test
     fun `normal drag commits stroke and never fires tap or long-press`() {

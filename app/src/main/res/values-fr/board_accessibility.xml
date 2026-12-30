@@ -53,4 +53,21 @@
     <string name="board_slide_right">Décaler vers la droite</string>
     <string name="board_slide_up">Décaler vers le haut</string>
     <string name="board_slide_down">Décaler vers le bas</string>
+    <string name="solution_shown">Solution affichée</string>
+    <string name="hint_enter_digit">Inscris %1$s dans la case en surbrillance</string>
+    <string name="hint_conflict">Vérifie la zone en surbrillance</string>
+    <string-array name="board_colors">
+        <item>Rouge</item>
+        <item>Jaune</item>
+        <item>Vert</item>
+        <item>Bleu</item>
+        <item>Orange</item>
+        <item>Violet</item>
+        <item>Marron</item>
+        <item>Bleu clair</item>
+        <item>Vert clair</item>
+        <item>Rose</item>
+        <item>Cyan</item>
+        <item>Magenta</item>
+    </string-array>
 </resources>

@@ -9,9 +9,8 @@ import kotlin.math.sin
  *
  * The game is a planar graph: the state is a fixed edge set and `n`
  * free point positions, and the only move moves one point. The rules
- * are small. The parity traps are the generator geometry, the fixed
- * 60-pixel hit radius, and the fact that a click on a point is a real
- * move and not a selection.
+ * are small. The generator geometry and the fixed 60-pixel hit radius
+ * follow upstream. A tap leaves the point and move history untouched.
  *
  * The default arrangement is a circle produced by double `sin`/`cos`
  * and truncated to a `long`. Those coordinates reach the description,
@@ -965,12 +964,8 @@ object Untangle : Game {
      * square big enough to touch. A point names the points it is joined
      * to and whether one of its lines is crossed.
      *
-     * A press on a point is not a move on its own: `interpret_move`
-     * takes the point on the press and commits wherever the release
-     * happens, so a press and release on the same point only writes the
-     * point back where it already is. No unit therefore offers an
-     * action: dragging a point, and the keyboard drag with `Enter` and
-     * the arrows, stay on the pointer and the cursor.
+     * A tap does not move a point, so units offer no tap action. Use
+     * a pointer drag or pick up a point with Enter and use the arrows.
      */
     override fun spokenBoard(
         state: Game.State,
@@ -1084,10 +1079,8 @@ object Untangle : Game {
     }
 
     /**
-     * `interpret_move`. A press on a point starts a drag, a release
-     * commits the stored pixel as a rational with the tile size as the
-     * denominator, and a click is therefore a real move. A press away
-     * from every point is `NoEffect`.
+     * Keep the exact point on pickup, even for an off-center press.
+     * Only a drag or an arrow key changes the preview.
      */
     override fun interpretMove(
         state: Game.State,
@@ -1106,7 +1099,7 @@ object Untangle : Game {
             if (p >= 0) {
                 u.dragPoint = p
                 u.cursorPoint = -1
-                placeDraggedPoint(s, u, tileSize, x, y)
+                u.newPoint = s.pts[p]
                 return MoveResult.UiUpdate
             }
             return MoveResult.NoEffect
@@ -1114,18 +1107,7 @@ object Untangle : Game {
             placeDraggedPoint(s, u, tileSize, x, y)
             return MoveResult.UiUpdate
         } else if (Buttons.isMouseRelease(button) && u.dragPoint >= 0) {
-            val p = u.dragPoint
-            u.dragPoint = -1
-            u.cursorPoint = -1
-            if (u.newPoint.x < 0 ||
-                u.newPoint.x >= s.w.toLong() * u.newPoint.d ||
-                u.newPoint.y < 0 ||
-                u.newPoint.y >= s.h.toLong() * u.newPoint.d
-            ) {
-                return MoveResult.UiUpdate
-            }
-            u.justDragged = true
-            return MoveResult.Move(moveText(p, u.newPoint))
+            return dropPoint(s, u, tileSize, keepCursor = false)
         } else if (Buttons.isMouseDrag(button)) {
             return MoveResult.NoEffect
         } else if (Buttons.isMouseRelease(button)) {
@@ -1194,25 +1176,10 @@ object Untangle : Game {
                 val p = u.cursorPoint
                 u.dragPoint = p
                 u.cursorPoint = -1
-                u.newPoint = Point(
-                    s.pts[p].x * tileSize / s.pts[p].d,
-                    s.pts[p].y * tileSize / s.pts[p].d,
-                    tileSize.toLong(),
-                )
+                u.newPoint = s.pts[p]
                 return MoveResult.UiUpdate
             } else if (u.dragPoint >= 0) {
-                val p = u.dragPoint
-                u.cursorPoint = u.dragPoint
-                u.dragPoint = -1
-                if (u.newPoint.x < 0 ||
-                    u.newPoint.x >= s.w.toLong() * u.newPoint.d ||
-                    u.newPoint.y < 0 ||
-                    u.newPoint.y >= s.h.toLong() * u.newPoint.d
-                ) {
-                    return MoveResult.UiUpdate
-                }
-                u.justDragged = true
-                return MoveResult.Move(moveText(p, u.newPoint))
+                return dropPoint(s, u, tileSize, keepCursor = true)
             } else if (u.cursorPoint < 0) {
                 u.cursorPoint = 0
                 return MoveResult.UiUpdate
@@ -1231,6 +1198,25 @@ object Untangle : Game {
             return MoveResult.UiUpdate
         }
         return MoveResult.Unused
+    }
+
+    private fun dropPoint(state: State, ui: Ui, tileSize: Int, keepCursor: Boolean): MoveResult {
+        val p = ui.dragPoint
+        ui.dragPoint = -1
+        ui.cursorPoint = if (keepCursor) p else -1
+        val from = state.pts[p]
+        val to = ui.newPoint
+        if (to.x < 0 || to.x >= state.w * to.d || to.y < 0 || to.y >= state.h * to.d) {
+            return MoveResult.UiUpdate
+        }
+        // A round trip through screen pixels can change the rational coordinates.
+        if (from.x * tileSize / from.d == to.x * tileSize / to.d &&
+            from.y * tileSize / from.d == to.y * tileSize / to.d
+        ) {
+            return MoveResult.UiUpdate
+        }
+        ui.justDragged = true
+        return MoveResult.Move(moveText(p, to))
     }
 
     private fun moveText(p: Int, point: Point): String = "P$p:${point.x},${point.y}/${point.d}"

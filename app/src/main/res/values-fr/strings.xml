@@ -83,6 +83,7 @@
     <string name="dialog_share_label">ID de partie ou sauvegarde .sgtp</string>
     <string name="dialog_copied">Copié dans le presse-papiers</string>
     <string name="dialog_solve_title">Afficher la solution ?</string>
+    <string name="dialog_solve_guide">Le plateau indiquera les prochains coups. Tu peux continuer à jouer, mais le résultat ne comptera pas dans les statistiques.</string>
     <string name="dialog_solve_body">Toute la grille sera remplie avec la solution.</string>
 
     <string name="tut_step_counter">Étape %1$d sur %2$d</string>

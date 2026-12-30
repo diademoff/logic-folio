@@ -184,19 +184,9 @@ object Unequal : Game {
     }
 
     /** `struct game_ui`, `unequal.c:1453-1469`. */
-    class Ui internal constructor() : Game.Ui {
-        internal var hx: Int = 0
-        internal var hy: Int = 0
-        internal var hshow: Boolean = false
-        internal var hpencil: Boolean = false
-        internal var hcursor: Boolean = false
-
-        /**
-         * The `pencil-keep-highlight` preference, `true` is the C
-         * default. Only `interpretMove` reads it. It is not saved and
-         * not in the drawstate.
-         */
-        var pencilKeepHighlight: Boolean = true
+    class Ui internal constructor() : PencilUi() {
+        override fun isEmpty(state: Game.State): Boolean =
+            (state as State).num(hx, hy) == 0
     }
 
     /** `struct game_drawstate`, `unequal.c:1542-1553`. */
@@ -1215,9 +1205,8 @@ object Unequal : Game {
             } else {
                 ret.nums[y * o + x] = n
                 for (i in 0 until o) ret.setHint(x, y, i, false)
-                if (!ret.completed && checkComplete(ret.nums, ret, true) > 0) {
-                    ret.completed = true
-                }
+                // Older saves can contain ordinary edits after a hint filled the grid.
+                ret.completed = checkComplete(ret.nums, ret, true) > 0
             }
             return ret
         }
@@ -1252,7 +1241,10 @@ object Unequal : Game {
 
         if (move[0] == 'H') {
             val ret = solverHint(s, DIFF_EASY, DIFF_EASY)
-            checkComplete(ret.nums, ret, true)
+            if (checkComplete(ret.nums, ret, true) > 0) {
+                ret.completed = true
+                ret.cheated = true
+            }
             return ret
         }
 
@@ -1334,37 +1326,8 @@ object Unequal : Game {
                 return MoveResult.Unused
             }
 
-            if (key == Buttons.LEFT_BUTTON) {
-                if (s.flags[cell] and F_IMMUTABLE != 0) {
-                    u.hshow = false
-                    u.hpencil = false
-                } else if (tx == u.hx && ty == u.hy && u.hshow) {
-                    // Android toggles the pencil mode and keeps the
-                    // highlight on a second click of the cell.
-                    u.hpencil = !u.hpencil
-                } else {
-                    u.hx = tx
-                    u.hy = ty
-                    u.hshow = true
-                }
-                u.hcursor = false
-                return MoveResult.UiUpdate
-            }
-            if (key == Buttons.RIGHT_BUTTON) {
-                if (s.nums[cell] != 0) {
-                    u.hshow = false
-                    u.hpencil = false
-                } else if (tx == u.hx && ty == u.hy && u.hshow && u.hpencil) {
-                    u.hshow = false
-                    u.hpencil = false
-                } else {
-                    u.hx = tx
-                    u.hy = ty
-                    u.hpencil = true
-                    u.hshow = true
-                }
-                u.hcursor = false
-                return MoveResult.UiUpdate
+            if (key == Buttons.LEFT_BUTTON || key == Buttons.RIGHT_BUTTON) {
+                return u.selectCell(s, tx, ty, key, s.flags[cell] and F_IMMUTABLE == 0)
             }
         } else if (key == Buttons.LEFT_BUTTON || key == Buttons.RIGHT_BUTTON) {
             u.hshow = false
@@ -1374,7 +1337,7 @@ object Unequal : Game {
 
         // Only an uppercase H or M wins over data entry.
         if (key == 'H'.code) return MoveResult.Move("H")
-        if (key == 'M'.code) return MoveResult.Move("M")
+        if (key == 'M'.code) return markEmptyCells(s)
 
         if (Buttons.isCursorMove(key)) {
             if (shiftOrControl) {
@@ -1424,25 +1387,21 @@ object Unequal : Game {
         }
 
         val n = c2n(key, o)
-        if (u.hshow && n in 0..o) {
+        if (n in 0..o) {
+            // Letter digits belong to the keypad even when there is no editable target.
+            if (!u.hshow) return MoveResult.NoEffect
             val cell = u.hy * o + u.hx
-            if (s.flags[cell] and F_IMMUTABLE != 0) return MoveResult.Unused
-            if (u.hpencil && s.nums[cell] > 0) return MoveResult.Unused
+            if (s.flags[cell] and F_IMMUTABLE != 0) return MoveResult.NoEffect
+            if (u.hpencil && s.nums[cell] > 0) return MoveResult.NoEffect
 
             if ((!u.hpencil || n == 0) && s.nums[cell] == n) {
-                var anyPencil = false
-                for (i in 0 until o) {
-                    if (s.hint(u.hx, u.hy, i)) {
-                        anyPencil = true
-                        break
-                    }
-                }
-                if (!anyPencil) {
+                // M also marks filled cells in portable saves. Hidden marks are not an edit.
+                if (n != 0 || (0 until o).none { s.hint(u.hx, u.hy, it) }) {
                     if (!u.hcursor && !u.pencilKeepHighlight) {
                         u.hshow = false
                         return MoveResult.UiUpdate
                     }
-                    return MoveResult.Unused
+                    return MoveResult.NoEffect
                 }
             }
 
@@ -1452,9 +1411,19 @@ object Unequal : Game {
         }
 
         if (key == 'h'.code) return MoveResult.Move("H")
-        if (key == 'm'.code) return MoveResult.Move("M")
+        if (key == 'm'.code) return markEmptyCells(s)
 
         return MoveResult.Unused
+    }
+
+
+    private fun markEmptyCells(state: State): MoveResult {
+        for (x in 0 until state.order) for (y in 0 until state.order) {
+            if (state.num(x, y) == 0 && (0 until state.order).any { !state.hint(x, y, it) }) {
+                return MoveResult.Move("M")
+            }
+        }
+        return MoveResult.NoEffect
     }
 
     /**
@@ -1466,11 +1435,9 @@ object Unequal : Game {
      * arrow points at the smaller value, so a cell that owns a right clue
      * is greater than the cell on its right.
      *
-     * A cell click only moves the highlight and the value comes from the
-     * keypad, so no cell offers an action. The unit rectangle covers the
-     * cell and its right and bottom gaps, which keeps the touch target a
-     * whole cell; the spent marker of a clue is a cosmetic toggle in the
-     * gap and stays on the pointer path.
+     * Actions select an editable cell and its tool. The keypad enters the value.
+     * The comparison gaps have separate pointer actions, so each
+     * target covers just the square that can hold the digit.
      */
     override fun spokenBoard(
         state: Game.State,
@@ -1486,22 +1453,42 @@ object Unequal : Game {
         val cells = gridSpeech(
             width = o,
             height = o,
-            tileSize = square,
+            tileSize = t,
+            stride = square,
             left = gap,
             top = gap,
             summary = statusText(state, ui),
             text = { x, y ->
                 val index = y * o + x
                 val cursor = if (u.hshow && u.hx == x && u.hy == y) ", cursor" else ""
-                val wrong = if (s.flags[index] and F_ERROR != 0) SPOKEN_WRONG else ""
+                val wrong = if (hasEditableConflict(s, x, y)) SPOKEN_WRONG else ""
                 digitSpeech(
                     value = s.nums[index],
                     given = s.flags[index] and F_IMMUTABLE != 0,
                     pencil = (1..o).filter { s.hint(x, y, it - 1) },
                 ) + clueWords(s, index) + cursor + wrong
             },
+            actions = { x, y ->
+                val cell = y * o + x
+                if (s.flags[cell] and F_IMMUTABLE != 0) emptyList() else u.cellActions(x, y, s.nums[cell] == 0)
+            },
         )
         return cells.capped(cells.units.getOrNull(u.hy * o + u.hx))
+    }
+
+    /** A comparison may belong to a fixed neighbor. Only point to the side the player can edit. */
+    private fun hasEditableConflict(state: State, x: Int, y: Int): Boolean {
+        val flags = state.flag(x, y)
+        if (flags and F_IMMUTABLE != 0 || state.num(x, y) == 0) return false
+        if (flags and F_ERROR_MASK != 0) return true
+        for (dir in ADJ) {
+            val nx = x - dir.dx
+            val ny = y - dir.dy
+            if (nx !in 0 until state.order || ny !in 0 until state.order) continue
+            val neighbor = state.flag(nx, ny)
+            if (neighbor and F_IMMUTABLE != 0 && neighbor and dir.fe != 0) return true
+        }
+        return false
     }
 
     /** The greater-than or adjacency clues drawn around one cell. */
@@ -2006,6 +1993,7 @@ object Unequal : Game {
             colour,
             n2c(ds.nums[y * o + x], o).toString(),
         )
+        if (colour == COL_ERROR) sink.underlineConflict(ox, oy + t * 7 / 8, t, COL_ERROR)
     }
 
     /** `draw_hints`, `unequal.c:2051-2086`. */

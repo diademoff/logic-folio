@@ -146,13 +146,18 @@ class MainActivity : ComponentActivity() {
                         },
                         label = "routeTransition",
                     ) { r ->
+                        // An outgoing screen can still receive a release before the next frame.
+                        fun navigate(next: Route) {
+                            if (route == r) route = next
+                        }
+
                         when (r) {
                             Route.Gallery -> GalleryScreen(
                                 storage = storage,
                                 onOpenGame = { game, daily ->
-                                    route = Route.Play(game, if (daily) LocalDate.now().toString() else null)
+                                    navigate(Route.Play(game, if (daily) LocalDate.now().toString() else null))
                                 },
-                                onOpenTutorial = { game -> route = Route.Tutorial(game) },
+                                onOpenTutorial = { game -> navigate(Route.Tutorial(game)) },
                             )
                             is Route.Play -> PlayScreen(
                                 showcase = r.game,
@@ -161,9 +166,9 @@ class MainActivity : ComponentActivity() {
                                 storage = storage,
                                 haptics = haptics,
                                 sound = sound,
-                                onBack = { route = Route.Gallery },
-                                onOpenTutorial = { date -> route = Route.Tutorial(r.game, r.copy(dailyDate = date)) },
-                                isActive = route == r,
+                                onBack = { navigate(Route.Gallery) },
+                                onOpenTutorial = { date -> navigate(Route.Tutorial(r.game, r.copy(dailyDate = date))) },
+                                isCurrent = { route == r },
                             )
                             is Route.Tutorial -> TutorialScreen(
                                 showcase = r.game,
@@ -171,8 +176,9 @@ class MainActivity : ComponentActivity() {
                                 storage = storage,
                                 haptics = haptics,
                                 sound = sound,
-                                onBack = { route = r.back() },
-                                onStartPlaying = { route = r.origin ?: Route.Play(r.game) },
+                                onBack = { navigate(r.back()) },
+                                onStartPlaying = { navigate(r.origin ?: Route.Play(r.game)) },
+                                isCurrent = { route == r },
                             )
                         }
                     }

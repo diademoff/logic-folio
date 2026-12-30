@@ -83,6 +83,7 @@
     <string name="dialog_share_label">ID do jogo ou arquivo .sgtp</string>
     <string name="dialog_copied">Copiado para a área de transferência</string>
     <string name="dialog_solve_title">Revelar Solução?</string>
+    <string name="dialog_solve_guide">O tabuleiro indicará as próximas jogadas. Você poderá continuar jogando, mas o resultado não contará para as estatísticas.</string>
     <string name="dialog_solve_body">Isso preencherá o tabuleiro inteiro com a solução.</string>
 
     <string name="tut_step_counter">Passo %1$d de %2$d</string>

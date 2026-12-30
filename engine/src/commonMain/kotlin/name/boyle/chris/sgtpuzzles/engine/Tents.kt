@@ -865,9 +865,8 @@ object Tents : Game {
      *
      * One unit per cell, then one unit per row clue and one unit per
      * column clue, which are outside the grid and so carry no position.
-     * A cell is its content, and its pointer buttons are the game's own
-     * cycle from `dragXform`: `Tent` and `Green` on grass, `Clear` on a
-     * tent, and nothing on a tree, where a click changes nothing.
+     * The actions name the next state in the pointer cycle from [dragXform].
+     * Trees have no actions.
      *
      * Above [BOARD_UNIT_CAP] cells only the cursor cell is exposed, as
      * `board-a11y-spec.md` S2 decides; the arrow keys move it.
@@ -947,14 +946,14 @@ object Tents : Game {
         return cells.copy(units = cells.units + clues).capped(cursor)
     }
 
-    /**
-     * The pointer cycle of one cell, the button meanings of `dragXform`
-     * in the words of `current_key_label`. A tree ignores both buttons,
-     * and both buttons clear a tent, so one action is enough there.
-     */
+    /** The pointer can switch directly between a tent and grass. */
     private fun cycle(value: Int): List<SpokenAction> = when (value) {
         TREE -> emptyList()
-        TENT -> listOf(SpokenAction("Clear", Buttons.LEFT_BUTTON))
+        TENT -> listOf(
+            SpokenAction("Green", Buttons.LEFT_BUTTON),
+            SpokenAction("Clear", Buttons.RIGHT_BUTTON),
+        )
+
         NONTENT -> listOf(
             SpokenAction("Clear", Buttons.LEFT_BUTTON),
             SpokenAction("Tent", Buttons.RIGHT_BUTTON),

@@ -163,19 +163,9 @@ object Keen : Game {
     }
 
     /** `struct game_ui`, `keen.c:1515-1553`. */
-    class Ui internal constructor() : Game.Ui {
-        internal var hx: Int = 0
-        internal var hy: Int = 0
-        internal var hpencil: Boolean = false
-        internal var hshow: Boolean = false
-        internal var hcursor: Boolean = false
-
-        /**
-         * The `pencil-keep-highlight` preference. C defaults it to true
-         * and reads it only in `interpret_move`, so it is not in the
-         * state, the save file, or the drawstate.
-         */
-        var pencilKeepHighlight: Boolean = true
+    class Ui internal constructor() : PencilUi() {
+        override fun isEmpty(state: Game.State): Boolean =
+            (state as State).let { it.grid[hy * it.w + hx] == 0 }
     }
 
     /** `struct game_drawstate`, `keen.c:1646-1652`. */
@@ -1471,35 +1461,8 @@ object Keen : Game {
         val ty = fromCoord(y, tileSize, border)
 
         if (tx in 0 until w && ty in 0 until w) {
-            if (key == Buttons.LEFT_BUTTON) {
-                if (tx == u.hx && ty == u.hy && u.hshow) {
-                    u.hpencil = !u.hpencil
-                    u.hshow = true
-                } else {
-                    u.hx = tx
-                    u.hy = ty
-                    u.hshow = true
-                }
-                u.hcursor = false
-                return MoveResult.UiUpdate
-            }
-            if (key == Buttons.RIGHT_BUTTON) {
-                if (s.grid[ty * w + tx] == 0) {
-                    if (tx == u.hx && ty == u.hy && u.hshow && u.hpencil) {
-                        u.hshow = false
-                        u.hpencil = false
-                    } else {
-                        u.hpencil = true
-                        u.hx = tx
-                        u.hy = ty
-                        u.hshow = true
-                    }
-                } else {
-                    u.hshow = false
-                    u.hpencil = false
-                }
-                u.hcursor = false
-                return MoveResult.UiUpdate
+            if (key == Buttons.LEFT_BUTTON || key == Buttons.RIGHT_BUTTON) {
+                return u.selectCell(s, tx, ty, key)
             }
         } else if (key == Buttons.LEFT_BUTTON || key == Buttons.RIGHT_BUTTON) {
             u.hshow = false
@@ -1583,9 +1546,7 @@ object Keen : Game {
      * where the block starts, then the cursor. `keen` has no givens,
      * so a value is always the player's.
      *
-     * A cell click only moves the highlight and a digit comes from the
-     * keypad, so no cell offers an action: digit and pencil entry stay on
-     * the key path, as `singles` does in wave 2.
+     * Actions select an editable cell and its tool. The keypad enters the value.
      */
     override fun spokenBoard(
         state: Game.State,
@@ -1596,6 +1557,8 @@ object Keen : Game {
         val u = ui as Ui
         val w = s.w
         val t = tileSize
+        val errors = IntArray(w * w)
+        checkErrors(s, errors)
         val cells = gridSpeech(
             width = w,
             height = w,
@@ -1616,8 +1579,9 @@ object Keen : Game {
                     ""
                 }
                 val cursor = if (u.hshow && u.hx == x && u.hy == y) ", cursor" else ""
-                digit + clue + cursor
+                digit + clue + cursor + if (errors[cell] != 0) SPOKEN_WRONG else ""
             },
+            actions = { x, y -> u.cellActions(x, y, s.grid[y * w + x] == 0) },
         )
         return cells.capped(cells.units.getOrNull(u.hy * w + u.hx))
     }
@@ -2070,6 +2034,9 @@ object Keen : Game {
                 if (tile and DF_ERR_LATIN != 0) COL_ERROR else COL_USER,
                 "${tile and DF_DIGIT_MASK}",
             )
+            if (tile and (DF_ERR_LATIN or DF_ERR_CLUE) != 0) {
+                sink.underlineConflict(tx, ty + t * 4 / 5, t, COL_ERROR)
+            }
         } else {
             var npencil = 0
             for (i in 1..w) {

@@ -1443,28 +1443,24 @@ object Net : Game {
                 nullret = MoveResult.UiUpdate
             }
 
-            var px = x - (WINDOW_OFFSET + lt)
-            var py = y - (WINDOW_OFFSET + lt)
+            val px = x - (WINDOW_OFFSET + lt)
+            val py = y - (WINDOW_OFFSET + lt)
             tx = px / tileSize
             ty = py / tileSize
-            if (px < 0 || py < 0 || tx >= s.width || ty >= s.height) {
-                if (Buttons.isMouseDown(key)) {
-                    u.dragStartX = -1
-                    u.dragStartY = -1
-                    u.dragTileX = -1
-                    u.dragTileY = -1
-                    return nullret
-                }
-                /*
-                 * A drag or a release that moved off the grid still
-                 * manipulates the tile the gesture started on.
-                 */
+            // Even a press on a grid line can be followed by a drag or release.
+            if (Buttons.isMouseDown(key)) {
+                u.dragStartX = -1
+                u.dragStartY = -1
+                u.dragTileX = -1
+                u.dragTileY = -1
+                u.dragged = false
+                if (px < 0 || py < 0 || tx >= s.width || ty >= s.height) return nullret
             }
-            tx = (tx + u.orgX) % s.width
-            ty = (ty + u.orgY) % s.height
             if (px % tileSize >= tileSize - lt || py % tileSize >= tileSize - lt) {
                 return nullret
             }
+            tx = (tx + u.orgX) % s.width
+            ty = (ty + u.orgY) % s.height
 
             if (key == Buttons.MIDDLE_BUTTON || key == Buttons.RIGHT_BUTTON) {
                 action = Action.TOGGLE_LOCK
@@ -1473,7 +1469,6 @@ object Net : Game {
                 u.dragTileY = ty
                 u.dragStartX = px % tileSize
                 u.dragStartY = py % tileSize
-                u.dragged = false
                 return nullret
             } else if (key == Buttons.LEFT_DRAG) {
                 if (u.dragTileX < 0) return nullret
@@ -1563,7 +1558,12 @@ object Net : Game {
             Action.TOGGLE_LOCK -> return MoveResult.Move("L$tx,$ty")
 
             Action.ROTATE_LEFT, Action.ROTATE_RIGHT, Action.ROTATE_180 -> {
-                if ((s.tileAt(tx, ty) and LOCKED) != 0) return nullret
+                val tile = s.tileAt(tx, ty)
+                if (tile and LOCKED != 0) return nullret
+                val wires = tile and 0x0F
+                val turns = if (action == Action.ROTATE_180) 2 else 1
+                // A cross and a half-turned straight wire keep the same connections.
+                if (rot(wires, turns) == wires) return nullret
                 val op = when (action) {
                     Action.ROTATE_LEFT -> 'A'
                     Action.ROTATE_RIGHT -> 'C'
@@ -2094,13 +2094,15 @@ object Net : Game {
                 (if (words.isEmpty()) "empty" else words.joinToString(", ")) + cursor + wrong
             },
             actions = { x, y ->
-                if (s.tiles[indexAt(x, y)] and LOCKED != 0) {
+                val tile = s.tiles[indexAt(x, y)]
+                if (tile and LOCKED != 0) {
                     listOf(SpokenAction("Unlock", Buttons.RIGHT_BUTTON))
                 } else {
-                    listOf(
-                        SpokenAction("Rotate", Buttons.LEFT_BUTTON),
-                        SpokenAction("Lock", Buttons.RIGHT_BUTTON),
-                    )
+                    val wires = tile and 0x0F
+                    buildList {
+                        if (a(wires) != wires) add(SpokenAction("Rotate", Buttons.LEFT_BUTTON))
+                        add(SpokenAction("Lock", Buttons.RIGHT_BUTTON))
+                    }
                 }
             },
         )

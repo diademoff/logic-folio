@@ -8,6 +8,14 @@ import name.boyle.chris.sgtpuzzles.engine.Midend
 import name.boyle.chris.sgtpuzzles.engine.PortedGames
 
 class ShowcaseRegistryTest {
+    @Test
+    fun secondaryDragLabelsMatchTheOperation() {
+        fun label(backend: String) = requireNotNull(ShowcaseRegistry.byBackend(backend)).secondaryActionLabelKey.value
+        assertEquals("action_pencil", label("map"))
+        assertEquals("action_slide_back", label("signpost"))
+        assertEquals("action_clear", label("rect"))
+    }
+
 
     @Test
     fun `showcase registry matches full 40-game engine exactly`() {

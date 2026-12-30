@@ -878,17 +878,7 @@ object Netslide : Game {
         )
     }
 
-    /**
-     * One unit per cell, as `draw_tile` places it, and one unit per
-     * clickable band of the moving ring: the top and bottom band of each
-     * column and the left and right band of each row.
-     *
-     * A band is a real move: `interpret_move` slides the line that the
-     * clicked band belongs to, toward the board with the left button and
-     * away from it with the right one, so the band offers `Slide down`
-     * and `Slide up` (or `right` and `left`). The cells themselves are
-     * read only: a click on a cell is not a move.
-     */
+    /** Each movable line slides toward the clicked band or away from it. */
     override fun spokenBoard(
         state: Game.State,
         ui: Game.Ui,
@@ -915,90 +905,45 @@ object Netslide : Game {
                     val barriers = s.barrierAt(x, y) and 0x0F
                     if (barriers != 0) add("barrier " + sideSpeech(sides(barriers)))
                 }
-                val cursor = if (u.cursorVisible && u.curX == x && u.curY == y) {
-                    ", cursor"
-                } else {
-                    ""
-                }
-                (if (words.isEmpty()) "empty" else words.joinToString(", ")) + cursor
+                if (words.isEmpty()) "empty" else words.joinToString(", ")
             },
         )
 
+        var cursor: SpokenUnit? = null
         val bands = buildList {
-            fun onCursor(x: Int, y: Int): String =
-                if (u.cursorVisible && u.curX == x && u.curY == y) ", cursor" else ""
+            fun band(x: Int, y: Int, text: String, toward: String, away: String) {
+                val selected = u.curX == x && u.curY == y
+                val unit = SpokenUnit(
+                    row = 0,
+                    column = 0,
+                    // The clickable area starts one pixel inside the tile.
+                    left = (x + 1) * t + 1,
+                    top = (y + 1) * t + 1,
+                    width = t,
+                    height = t,
+                    text = if (selected && u.cursorVisible) "$text, cursor" else text,
+                    actions = listOf(
+                        SpokenAction(toward, Buttons.LEFT_BUTTON),
+                        SpokenAction(away, Buttons.RIGHT_BUTTON),
+                    ),
+                )
+                if (selected) cursor = unit
+                add(unit)
+            }
 
-            // The clickable part of a band is one pixel inside the tile,
-            // because `interpret_move` divides the click before it
-            // subtracts the two tiles of margin.
             for (x in 0 until w) {
-                add(
-                    band(
-                        x * t + t, 1, t, t,
-                        "Column ${x + 1}, top band" + onCursor(x, -1),
-                        "Slide down", "Slide up",
-                    ),
-                )
-                add(
-                    band(
-                        x * t + t, (h + 1) * t + 1, t, t,
-                        "Column ${x + 1}, bottom band" + onCursor(x, h),
-                        "Slide up", "Slide down",
-                    ),
-                )
+                if (x == s.cx) continue
+                band(x, -1, "Column ${x + 1}, top band", "Slide up", "Slide down")
+                band(x, h, "Column ${x + 1}, bottom band", "Slide down", "Slide up")
             }
             for (y in 0 until h) {
-                add(
-                    band(
-                        1, y * t + t, t, t,
-                        "Row ${y + 1}, left band" + onCursor(-1, y),
-                        "Slide right", "Slide left",
-                    ),
-                )
-                add(
-                    band(
-                        (w + 1) * t + 1, y * t + t, t, t,
-                        "Row ${y + 1}, right band" + onCursor(w, y),
-                        "Slide left", "Slide right",
-                    ),
-                )
+                if (y == s.cy) continue
+                band(-1, y, "Row ${y + 1}, left band", "Slide left", "Slide right")
+                band(w, y, "Row ${y + 1}, right band", "Slide right", "Slide left")
             }
         }
-        val cursor = cells.units.getOrNull(u.curY * w + u.curX)
-            ?: bands.getOrNull(cursorBand(u, w, h))
         return cells.copy(units = cells.units + bands).cappedUnits(cursor)
     }
-
-    /** The band index of the ring cursor, the order `spokenBoard` builds. */
-    private fun cursorBand(u: Ui, w: Int, h: Int): Int = when {
-        u.curY == -1 -> u.curX
-        u.curY == h -> w + u.curX
-        u.curX == -1 -> 2 * w + u.curY
-        else -> 2 * w + h + u.curY
-    }
-
-    /** One clickable band of the moving ring and its two slides. */
-    private fun band(
-        left: Int,
-        top: Int,
-        width: Int,
-        height: Int,
-        text: String,
-        forwards: String,
-        backwards: String,
-    ): SpokenUnit = SpokenUnit(
-        row = 0,
-        column = 0,
-        left = left,
-        top = top,
-        width = width,
-        height = height,
-        text = text,
-        actions = listOf(
-            SpokenAction(forwards, Buttons.LEFT_BUTTON),
-            SpokenAction(backwards, Buttons.RIGHT_BUTTON),
-        ),
-    )
 
     /** The four sides of a direction mask, in the order they are drawn. */
     private fun sides(mask: Int): List<String> = buildList {

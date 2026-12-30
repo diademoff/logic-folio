@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.graphics.ColorUtils
 import com.logicfolio.showcase.ShowcaseRegistry
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import name.boyle.chris.sgtpuzzles.engine.BlackBox
 import name.boyle.chris.sgtpuzzles.engine.Buttons
@@ -11,6 +12,7 @@ import name.boyle.chris.sgtpuzzles.engine.Flip
 import name.boyle.chris.sgtpuzzles.engine.Game
 import name.boyle.chris.sgtpuzzles.engine.Midend
 import name.boyle.chris.sgtpuzzles.engine.Pearl
+import name.boyle.chris.sgtpuzzles.engine.Towers
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -24,6 +26,44 @@ class BoardClueContrastTest {
     // An odd tile keeps Pearl's effective size equal to the requested size.
     private val tile = 97
     private val first = tile - 1
+
+    @Test
+    fun digitsAndPencilsAreVisibleOnThePaperAndTheSelectedCell() {
+        for ((name, indices) in mapOf("towers" to listOf(2, 5, 3), "keen" to listOf(3, 6, 4), "unequal" to listOf(3, 5, 6))) {
+            val item = checkNotNull(ShowcaseRegistry.byBackend(name))
+            val (digit, pencil, selection) = indices
+            for (dark in listOf(true, false)) {
+                val palette = item.paletteMapper.resolve(item.game, dark)
+                for (foreground in listOf(digit, pencil)) for (background in listOf(0, selection)) {
+                    visible(
+                        palette.colourAt(foreground), palette.colourAt(background),
+                        "$name foreground $foreground on $background, dark=$dark",
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun towerClueConflictsHaveAVisibleUnderlineEvenAboveATallTower() {
+        val id = "4de:2/3/1/4/2/2/2/1/2/1/2/3/2/3/2/1"
+        for (dark in listOf(true, false)) {
+            val empty = render(Towers, id, dark)
+            val blocked = render(Towers, id, dark, "R0,0,4")
+            val border = tile * 9 / 8
+            // The underline needs paper below it before the top edge of the roof.
+            val left = border + tile * 2 / 5
+            val right = border + tile * 3 / 5
+            val top = border - tile
+            val line = (top + tile * 3 / 5..top + tile * 7 / 10).first { y ->
+                (left..right).all { x -> blocked.getPixel(x, y) != empty.getPixel(x, y) }
+            }
+            for (x in left..right) {
+                visible(blocked.getPixel(x, line), empty.getPixel(x, line), "Tower clue at $x, dark=$dark")
+                assertEquals(empty.getPixel(x, line + tile / 16), blocked.getPixel(x, line + tile / 16))
+            }
+        }
+    }
 
     @Test
     fun flipKeepsTheGoalLightAndBothDiagramsVisible() {

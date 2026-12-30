@@ -2320,6 +2320,10 @@ object Galaxies : Game {
         if (inUi(state, px, py)) {
             val sp = b.index(px, py)
             val dot = b.index(ui.dotX, ui.dotY)
+            // Moving an arrow to its opposite would remove and recreate the same pair.
+            if (sp2dot(state, px, py) == dot &&
+                (buffer.isEmpty() || tileOpposite(state, sp) == b.index(ui.srcX, ui.srcY))
+            ) return MoveResult.UiUpdate
             if (okToAddAssocWithOpposite(state, sp, dot)) {
                 if (buffer.isNotEmpty()) buffer.append(';')
                 buffer.append("A$px,$py,${ui.dotX},${ui.dotY}")

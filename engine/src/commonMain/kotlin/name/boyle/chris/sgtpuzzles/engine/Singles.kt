@@ -1597,22 +1597,23 @@ object Singles : Game {
             !(oldState as State).completed
     }
 
-    /**
-     * `current_key_label`, `singles.c:1515-1525`. The seam has no
-     * operation for this, so it is a public helper with a test.
-     */
+    /** The cursor and pointer follow the same three-state cycle. */
     fun currentKeyLabel(ui: Game.Ui, state: Game.State, button: Int): String {
         val u = ui as Ui
         val s = state as State
-        if ((button == Buttons.CURSOR_SELECT || button == Buttons.CURSOR_SELECT2) &&
-            u.cshow
-        ) {
-            val f = s.flags[u.cy * s.w + u.cx]
-            if (f and F_BLACK != 0) return "Restore"
-            if (f and F_CIRCLE != 0) return "Remove"
-            return if (button == Buttons.CURSOR_SELECT) "Black" else "Circle"
+        if (!u.cshow) return ""
+        val flags = s.flag(u.cx, u.cy)
+        return when (button) {
+            Buttons.CURSOR_SELECT -> actionLabel(flags, false)
+            Buttons.CURSOR_SELECT2 -> actionLabel(flags, true)
+            else -> ""
         }
-        return ""
+    }
+
+    private fun actionLabel(flags: Int, alternate: Boolean): String = when {
+        flags and F_BLACK != 0 -> if (alternate) "Restore" else "Circle"
+        flags and F_CIRCLE != 0 -> if (alternate) "Black" else "Remove"
+        else -> if (alternate) "Circle" else "Black"
     }
 
     /**
@@ -1650,18 +1651,11 @@ object Singles : Game {
                 "${s.nums[index]}$mark$cursor$wrong"
             },
             actions = { x, y ->
-                when {
-                    s.flags[y * s.w + x] and F_BLACK != 0 ->
-                        listOf(SpokenAction("Restore", Buttons.LEFT_BUTTON))
-
-                    s.flags[y * s.w + x] and F_CIRCLE != 0 ->
-                        listOf(SpokenAction("Remove", Buttons.LEFT_BUTTON))
-
-                    else -> listOf(
-                        SpokenAction("Black", Buttons.LEFT_BUTTON),
-                        SpokenAction("Circle", Buttons.RIGHT_BUTTON),
-                    )
-                }
+                val flags = s.flag(x, y)
+                listOf(
+                    SpokenAction(actionLabel(flags, false), Buttons.LEFT_BUTTON),
+                    SpokenAction(actionLabel(flags, true), Buttons.RIGHT_BUTTON),
+                )
             },
         )
         val cursor = cells.units.getOrNull(u.cy * s.w + u.cx)

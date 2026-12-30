@@ -589,6 +589,45 @@ class NetTest {
     }
 
     @Test
+    fun `a symmetric tile cannot rotate into itself or delete redo`() {
+        val cross = Midend.fromGameId(Net, "3x3:2d21f4174")
+        assertEquals(listOf("Lock"), Net.spokenBoard(cross.state, cross.ui, 96).units[4].actions.map { it.label })
+        val game = Midend.fromGameId(Net, "3x3:593b78161")
+        game.processKey(150, 150, Buttons.RIGHT_BUTTON, 96)
+        game.processKey(150, 150, Buttons.RIGHT_RELEASE, 96)
+        game.undo()
+        assertTrue(game.canRedo)
+        // Drag half a turn around the center of the straight piece.
+        game.processKey(30, 54, Buttons.LEFT_BUTTON, 96)
+        game.processKey(77, 53, Buttons.LEFT_DRAG, 96)
+        game.processKey(77, 53, Buttons.LEFT_RELEASE, 96)
+        assertTrue(game.canRedo)
+        assertEquals(1, game.statePos)
+    }
+
+    @Test
+    fun `a drag from a grid line cannot rotate the tile from the previous tap`() {
+        val game = Midend.fromGameId(Net, "3x3:493b78161")
+        fun send(x: Int, y: Int, button: Int) = game.processKey(x, y, button, 96)
+        send(53, 53, Buttons.LEFT_BUTTON)
+        send(53, 53, Buttons.LEFT_RELEASE)
+        assertEquals(listOf("A0,0"), game.serialise().values("MOVE"))
+
+        // The two-pixel grid lines start at 100 and 196 on each axis.
+        send(196, 150, Buttons.LEFT_BUTTON)
+        send(246, 150, Buttons.LEFT_DRAG)
+        send(246, 150, Buttons.LEFT_RELEASE)
+        send(150, 196, Buttons.LEFT_BUTTON)
+        send(150, 246, Buttons.LEFT_RELEASE)
+        assertEquals(listOf("A0,0"), game.serialise().values("MOVE"))
+        assertEquals(KeyOutcome.Unused, send(150, 246, Buttons.LEFT_DRAG))
+
+        send(246, 150, Buttons.LEFT_BUTTON)
+        send(246, 150, Buttons.LEFT_RELEASE)
+        assertEquals(listOf("A0,0", "A2,1"), game.serialise().values("MOVE"))
+    }
+
+    @Test
     fun `a real rotation changes the board and the count while an inert click changes neither`() {
         val midend = Midend.fromGameId(Net, "5x5:1863151ea86e7e3c7abc21a32")
         val before = midend.serialise().serialise()

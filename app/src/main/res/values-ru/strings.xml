@@ -83,6 +83,7 @@
     <string name="dialog_share_label">ID задачи или текст сохранения .sgtp</string>
     <string name="dialog_copied">Скопировано в буфер</string>
     <string name="dialog_solve_title">Показать решение?</string>
+    <string name="dialog_solve_guide">На поле появятся подсказки для следующих ходов. Вы сможете продолжить игру, но результат не попадёт в статистику.</string>
     <string name="dialog_solve_body">Всё поле будет заполнено готовым решением.</string>
 
     <string name="tut_step_counter">Шаг %1$d из %2$d</string>
@@ -290,7 +291,7 @@
     <string name="action_ball">Шар</string>
     <string name="action_drag">Тянуть</string>
     <string name="action_slide">Сдвиг</string>
-    <string name="action_slide_back">Назад</string>
+    <string name="action_slide_back">Обратно</string>
     <string name="action_flood">Залить</string>
     <string name="action_rotate_ccw">Влево ↺</string>
     <string name="action_rotate_cw">Вправо ↻</string>

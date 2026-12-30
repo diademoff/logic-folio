@@ -7,8 +7,11 @@ import name.boyle.chris.sgtpuzzles.engine.BlackBox
 import name.boyle.chris.sgtpuzzles.engine.Flip
 import name.boyle.chris.sgtpuzzles.engine.Flood
 import name.boyle.chris.sgtpuzzles.engine.Game
+import name.boyle.chris.sgtpuzzles.engine.Keen
 import name.boyle.chris.sgtpuzzles.engine.Pearl
 import name.boyle.chris.sgtpuzzles.engine.Solo
+import name.boyle.chris.sgtpuzzles.engine.Towers
+import name.boyle.chris.sgtpuzzles.engine.Unequal
 
 /**
  * Maps `:engine`'s legacy float RGB palette (`game.colours()`) into Logic Folio's
@@ -98,6 +101,15 @@ object WarmPaperPaletteMapper : BoardPaletteMapper {
                 mapped[12] = mapped[7] // The inset keyboard cursor crosses both the cover and ports.
             }
             Pearl -> mapped[4] = LIGHT_WHITE_CARD
+            Towers, Keen, Unequal -> {
+                // Darkening the original ink a second time hides it on the selected cell.
+                val digit = if (game === Towers) 2 else 3
+                val pencil = if (game === Keen) 6 else 5
+                if (isDark) {
+                    mapped[digit] = DARK_SAGE
+                    mapped[pencil] = blendArgb(DARK_INDIGO, DARK_INK, 0.3f)
+                }
+            }
             Solo -> {
                 mapped[5] = if (isDark) DARK_SAGE else LIGHT_SAGE
                 mapped[8] = if (isDark) DARK_INDIGO else LIGHT_INDIGO

@@ -67,7 +67,7 @@ class BoardGridVisibilityTest {
                 PuzzleBoardCanvas(
                     snapshot = null,
                     backingBitmap = sink.imageBitmap,
-                    frameVersion = 1,
+                    frameVersion = { 1 },
                     boardGeometry = BoardGeometry(tile, 0, 0, size.width, size.height),
                     palette = palette,
                     inputMode = item.inputMode,

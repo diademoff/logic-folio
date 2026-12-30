@@ -14,18 +14,26 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import name.boyle.chris.sgtpuzzles.engine.BOARD_UNIT_CAP
+import name.boyle.chris.sgtpuzzles.engine.Bridges
 import name.boyle.chris.sgtpuzzles.engine.Buttons
-import name.boyle.chris.sgtpuzzles.engine.Cancellation
+import name.boyle.chris.sgtpuzzles.engine.Filling
+import name.boyle.chris.sgtpuzzles.engine.Flip
+import name.boyle.chris.sgtpuzzles.engine.Flood
 import name.boyle.chris.sgtpuzzles.engine.Game
 import name.boyle.chris.sgtpuzzles.engine.GameBoardSnapshot
+import name.boyle.chris.sgtpuzzles.engine.Inertia
 import name.boyle.chris.sgtpuzzles.engine.KeyRequest
 import name.boyle.chris.sgtpuzzles.engine.Midend
+import name.boyle.chris.sgtpuzzles.engine.Mines
 import name.boyle.chris.sgtpuzzles.engine.MinesSnapshot
-import name.boyle.chris.sgtpuzzles.engine.SgtpSave
+import name.boyle.chris.sgtpuzzles.engine.Netslide
+import name.boyle.chris.sgtpuzzles.engine.SPOKEN_WRONG
 import name.boyle.chris.sgtpuzzles.engine.Size
 import name.boyle.chris.sgtpuzzles.engine.Solo
 import name.boyle.chris.sgtpuzzles.engine.SpokenBoard
-import name.boyle.chris.sgtpuzzles.engine.SpokenUnit
+import name.boyle.chris.sgtpuzzles.engine.Unequal
+import name.boyle.chris.sgtpuzzles.engine.Untangle
 
 internal fun Midend.boardProgress(snapshot: GameBoardSnapshot?): Float =
     snapshot?.progress ?: (state as? Solo.State)?.progress() ?: if (status() == 1) 1f else 0f
@@ -153,8 +161,12 @@ internal fun emitMoveFeedback(
 @Immutable
 data class HudSnapshot(
     val canUndo: Boolean = false,
+    val canRestart: Boolean = false,
     val canRedo: Boolean = false,
     val canHint: Boolean = false,
+    val canSolve: Boolean = false,
+    val solutionShown: Boolean = false,
+    val guidedSolution: Boolean = false,
     val status: Int = 0,
     val mineTriggered: Boolean = false,
     val statusText: String = "",
@@ -171,15 +183,65 @@ data class HudSnapshot(
     val errorBanner: String? = null,
 )
 
-internal fun computeNextHintUnit(
-    game: Game,
-    snapshot: SgtpSave,
-    currentSpoken: SpokenBoard?,
-    tileSize: Int,
-    cancel: Cancellation = Cancellation.NEVER,
-): SpokenUnit? {
-    val clone = Midend.fromSave(game, snapshot)
-    clone.solveAttempt(cancel)?.let { throw IllegalArgumentException(it) }
-    val solvedSpoken = game.spokenBoard(clone.state, clone.ui, tileSize)
-    return SpokenBoardDiff.diff(currentSpoken, solvedSpoken).changedUnits.firstOrNull()
+internal fun PuzzleSessionController.positionHud(
+    m: Midend,
+    nextSpoken: SpokenBoard,
+    inStroke: Boolean,
+    combo: Int,
+    celebrate: Boolean,
+): HudSnapshot {
+    val game = m.game
+    val status = if (inStroke) 0 else m.playStatus()
+    // These two games need the solution stored during generation. A bare game ID lacks it.
+    val hasSolutionData = m.auxInfo != null || (game !== Netslide && game !== Untangle)
+    val canPlay = !inStroke && status == 0
+    val hasGuide = when (val state = m.state) {
+        is Flood.State -> state.soln != null
+        is Inertia.State -> state.soln != null
+        is Flip.State -> state.hintsActive
+        else -> false
+    }
+    val solverAvailable = canPlay && game.canSolve && hasSolutionData && !m.needsMineLayout()
+    val canSuggest = solverAvailable && (game !== Flip || !hasGuide) && nextSpoken.units.size in 2..BOARD_UNIT_CAP
+    val currentEncoded = game.encodeParams(m.currentParams, true)
+    val presetLabel = presets.firstOrNull { it.params == currentEncoded }?.title
+        ?: game.encodeParams(m.currentParams, false)
+    return hud.copy(
+        canUndo = m.canUndo && !inStroke,
+        canRestart = !m.isAtStart && !inStroke,
+        canRedo = m.canRedo && !inStroke,
+        canSolve = solverAvailable && !hasGuide,
+        guidedSolution = game === Flood || game === Inertia || game === Flip,
+        solutionShown = status != 0 && m.isSolution || status == 1 && when (val state = m.state) {
+            is Unequal.State -> state.cheated
+            is Bridges.State -> state.solved
+            is Flood.State -> state.cheated
+            is Inertia.State -> state.cheated
+            is Flip.State -> state.cheated
+            is Mines.State -> state.usedSolve
+            else -> false
+        },
+        canHint = canSuggest || (canPlay && nextSpoken.units.any { SPOKEN_WRONG in it.text }),
+        status = status,
+        mineTriggered = (m.state as? Mines.State)?.dead == true,
+        statusText = m.statusText(),
+        progress = if (status == 1) 1f else m.boardProgress(boardSnapshot),
+        comboStreak = combo,
+        winTrigger = if (celebrate) hud.winTrigger + 1 else hud.winTrigger,
+        gameId = m.id(),
+        presetTitle = presetLabel,
+        isDaily = activeDailyDate != null,
+        keyRequest = m.boardKeys(),
+    )
+}
+
+/** Keep keyboard aliases out of the touch controls in both play and practice. */
+internal fun Midend.boardKeys(): KeyRequest {
+    val keys = game.requestKeys(currentParams, false)
+    val hidden = when (game) {
+        Unequal -> 'H' // This legacy shortcut fills cells. The hint button leaves the board intact.
+        Filling -> '0' // The keypad already has Clear.
+        else -> return keys
+    }
+    return keys.copy(labels = keys.labels.filterNot { it.button == hidden.code })
 }

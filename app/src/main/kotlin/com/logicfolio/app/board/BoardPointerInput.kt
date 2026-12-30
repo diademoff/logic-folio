@@ -7,7 +7,6 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import com.logicfolio.showcase.BoardGestureStateMachine
-import com.logicfolio.showcase.GestureEffect
 import com.logicfolio.showcase.GestureEvent
 import com.logicfolio.showcase.GestureState
 import kotlin.math.hypot
@@ -17,7 +16,7 @@ internal suspend fun PointerInputScope.handleBoardPointers(
     machine: BoardGestureStateMachine,
     camera: BoardCameraState,
     onDown: (position: Offset, mouse: Boolean, secondary: Boolean) -> Unit,
-    dispatch: (List<GestureEffect>) -> Unit,
+    send: (GestureEvent) -> Unit,
     onPinchEnd: () -> Unit,
 ) {
     var previousCentroid = Offset.Zero
@@ -27,8 +26,6 @@ internal suspend fun PointerInputScope.handleBoardPointers(
     var secondary = false
     var blocked = false
     var interruptedReturn = false
-
-    fun send(input: GestureEvent) = dispatch(machine.onEvent(input))
 
     fun finishPinch(allReleased: Boolean = true) {
         if (previousSpan == 0f && !(interruptedReturn && allReleased)) return

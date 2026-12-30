@@ -42,6 +42,7 @@ internal class SessionLoader(
     private val scope: CoroutineScope,
     private val worker: CoroutineDispatcher,
     private val sizeError: String,
+    private val routeError: String,
 ) {
     private var job: Job? = null
     private var token: Cancellation? = null
@@ -115,6 +116,9 @@ internal class SessionLoader(
         return LoadedBoard(board)
     }
 
-    fun message(error: Throwable): String =
-        if (error is BoardSizeException) sizeError else error.message ?: "Invalid puzzle data"
+    fun message(error: Throwable): String = when (error) {
+        is BoardSizeException -> sizeError
+        is RouteTooLongException -> routeError
+        else -> error.message ?: "Invalid puzzle data"
+    }
 }

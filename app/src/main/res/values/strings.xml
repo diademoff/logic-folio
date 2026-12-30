@@ -83,6 +83,7 @@
     <string name="dialog_share_label">Game ID or .sgtp save text</string>
     <string name="dialog_copied">Copied to clipboard</string>
     <string name="dialog_solve_title">Reveal Solution?</string>
+    <string name="dialog_solve_guide">The board will show the moves for you to play. This puzzle will no longer count toward your records.</string>
     <string name="dialog_solve_body">This will fill the entire board with the solution.</string>
 
     <string name="tut_step_counter">Step %1$d of %2$d</string>

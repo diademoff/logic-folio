@@ -201,14 +201,14 @@ object Undead : Game {
     }
 
     /** `struct game_ui`. */
-    class Ui : Game.Ui {
-        var hx: Int = 0
-        var hy: Int = 0
-        var hshow: Boolean = false
-        var hpencil: Boolean = false
-        var hcursor: Boolean = false
+    class Ui : PencilUi() {
         var ascii: Boolean = false
-        var pencilKeepHighlight: Boolean = true
+
+        override fun isEmpty(state: Game.State): Boolean {
+            val s = state as State
+            val cell = s.common.xinfo[hx + hy * (s.common.params.w + 2)]
+            return cell >= 0 && !s.common.fixed[cell] && s.guess[cell] == 7
+        }
     }
 
     /** The count-row hit boxes of `draw_monster_count`. */
@@ -1580,9 +1580,7 @@ object Undead : Game {
      * a fixed monster; a clue speaks its number and offers the `Done`
      * toggle, which is the real pointer move on a clue.
      *
-     * A play cell offers no action: a click only moves the highlight and
-     * the ghost, vampire, and zombie keys mark the highlighted cell, so
-     * marking stays on the key path (DESIGN section 11).
+     * Actions select an editable cell and its tool. The keypad enters the value.
      */
     override fun spokenBoard(
         state: Game.State,
@@ -1618,6 +1616,10 @@ object Undead : Game {
                 val wrong = if (s.cellErrors[at]) SPOKEN_WRONG else ""
                 content + cursor + wrong
             },
+            actions = { x, y ->
+                val cell = common.xinfo[x + 1 + (y + 1) * (w + 2)]
+                if (cell < 0 || common.fixed[cell]) emptyList() else u.cellActions(x + 1, y + 1, s.guess[cell] == 7)
+            },
         )
 
         val clues = buildList {
@@ -1642,6 +1644,7 @@ object Undead : Game {
             else -> "empty"
         }
         val given = if (s.common.fixed[monster]) ", given" else ""
+        if (s.guess[monster] != 7) return content + given
         val marks = buildString {
             if (s.pencils[monster] and 1 != 0) append(" ghost")
             if (s.pencils[monster] and 2 != 0) append(" vampire")
@@ -1838,20 +1841,21 @@ object Undead : Game {
 
         if (u.hshow && u.hpencil) {
             val xi = common.xinfo[u.hx + u.hy * (w + 2)]
-            if (xi >= 0 && !common.fixed[xi]) {
+            if (xi >= 0 && !common.fixed[xi] && s.guess[xi] == 7) {
                 var move: String? = null
+                val countTap = button == Buttons.LEFT_BUTTON || button == Buttons.RIGHT_BUTTON
                 when {
                     button == 'g'.code || button == 'G'.code ||
                         button == '1'.code ||
-                        (button == Buttons.LEFT_BUTTON && onGhost) -> move = "g$xi"
+                        (countTap && onGhost) -> move = "g$xi"
 
                     button == 'v'.code || button == 'V'.code ||
                         button == '2'.code ||
-                        (button == Buttons.LEFT_BUTTON && onVampire) -> move = "v$xi"
+                        (countTap && onVampire) -> move = "v$xi"
 
                     button == 'z'.code || button == 'Z'.code ||
                         button == '3'.code ||
-                        (button == Buttons.LEFT_BUTTON && onZombie) -> move = "z$xi"
+                        (countTap && onZombie) -> move = "z$xi"
 
                     button == 'e'.code || button == 'E'.code ||
                         button == Buttons.CURSOR_SELECT2 || button == '0'.code ||
@@ -1877,72 +1881,10 @@ object Undead : Game {
         }
 
         if (gx > 0 && gx < w + 1 && gy > 0 && gy < h + 1) {
-            val xi = common.xinfo[gx + gy * (w + 2)]
-            if (xi >= 0 && !common.fixed[xi]) {
-                val g = s.guess[xi]
-                if (!u.hshow) {
-                    if (button == Buttons.LEFT_BUTTON) {
-                        u.hshow = true
-                        u.hpencil = false
-                        u.hcursor = false
-                        u.hx = gx
-                        u.hy = gy
-                        return MoveResult.UiUpdate
-                    } else if (button == Buttons.RIGHT_BUTTON && g == 7) {
-                        u.hshow = true
-                        u.hpencil = true
-                        u.hcursor = false
-                        u.hx = gx
-                        u.hy = gy
-                        return MoveResult.UiUpdate
-                    }
-                } else {
-                    if (button == Buttons.LEFT_BUTTON) {
-                        if (!u.hpencil) {
-                            if (gx == u.hx && gy == u.hy) {
-                                // The Android branch toggles pencil mode.
-                                u.hpencil = true
-                                return MoveResult.UiUpdate
-                            }
-                            u.hshow = true
-                            u.hpencil = false
-                            u.hcursor = false
-                            u.hx = gx
-                            u.hy = gy
-                            return MoveResult.UiUpdate
-                        }
-                        u.hshow = true
-                        if (gx == u.hx && gy == u.hy) u.hpencil = false
-                        u.hx = gx
-                        u.hy = gy
-                        return MoveResult.UiUpdate
-                    } else if (button == Buttons.RIGHT_BUTTON) {
-                        if (!u.hpencil && g == 7) {
-                            u.hshow = true
-                            u.hpencil = true
-                            u.hcursor = false
-                            u.hx = gx
-                            u.hy = gy
-                            return MoveResult.UiUpdate
-                        }
-                        if (gx == u.hx && gy == u.hy) {
-                            u.hshow = false
-                            u.hpencil = false
-                            u.hcursor = false
-                            u.hx = 0
-                            u.hy = 0
-                            return MoveResult.UiUpdate
-                        }
-                        if (g == 7) {
-                            u.hshow = true
-                            u.hpencil = true
-                            u.hcursor = false
-                            u.hx = gx
-                            u.hy = gy
-                            return MoveResult.UiUpdate
-                        }
-                    }
-                }
+            if (button == Buttons.LEFT_BUTTON || button == Buttons.RIGHT_BUTTON) {
+                val xi = common.xinfo[gx + gy * (w + 2)]
+                // A mirror or a fixed monster cancels the previous target.
+                return u.selectCell(s, gx, gy, button, xi >= 0 && !common.fixed[xi])
             }
         } else if (button == Buttons.LEFT_BUTTON ||
             button == Buttons.RIGHT_BUTTON

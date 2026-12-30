@@ -5,8 +5,10 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import com.logicfolio.app.R
 import name.boyle.chris.sgtpuzzles.engine.ArrowMode
+import name.boyle.chris.sgtpuzzles.engine.BoardColour
 import name.boyle.chris.sgtpuzzles.engine.Buttons
 import name.boyle.chris.sgtpuzzles.engine.KeyRequest
+import name.boyle.chris.sgtpuzzles.engine.SPOKEN_WRONG
 import name.boyle.chris.sgtpuzzles.engine.SpokenBoard
 import name.boyle.chris.sgtpuzzles.engine.SpokenUnit
 
@@ -79,6 +81,31 @@ internal fun boardActionLabelResource(label: String, backendName: String? = null
     "down and left" -> R.string.board_down_left
     "down and right" -> R.string.board_down_right
     else -> null
+}
+
+internal fun Resources.hintLabel(text: String, backendName: String): String {
+    if (SPOKEN_WRONG in text) return getString(R.string.hint_conflict)
+    when (backendName) {
+        "filling", "solo", "towers", "keen", "unequal" -> return getString(R.string.hint_enter_digit, text)
+    }
+    val color = BoardColour.entries.firstOrNull { it.spokenName == text }
+    if (color != null) return getStringArray(R.array.board_colors)[color.ordinal]
+    val id = when (text) {
+        "Drag" -> R.string.board_drag_drop
+        "ghost" -> R.string.key_ghost
+        "vampire" -> R.string.key_vampire
+        "zombie" -> R.string.key_zombie
+        "tent" -> R.string.action_tent
+        "light" -> R.string.action_light
+        "black" -> R.string.action_black
+        "white" -> R.string.action_white
+        "minus" -> R.string.board_minus
+        "plus" -> R.string.board_plus
+        "neutral" -> R.string.board_neutral
+        "marked" -> if (backendName == "mines") R.string.action_flag else R.string.action_mark
+        else -> boardActionLabelResource(text, backendName)
+    }
+    return id?.let { getString(it) } ?: text
 }
 
 internal fun Resources.boardActionLabel(label: String, backendName: String? = null): String =

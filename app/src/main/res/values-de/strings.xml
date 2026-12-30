@@ -83,6 +83,7 @@
     <string name="dialog_share_label">Rätsel-ID oder .sgtp-Speichertext</string>
     <string name="dialog_copied">In Zwischenablage kopiert</string>
     <string name="dialog_solve_title">Lösung aufdecken?</string>
+    <string name="dialog_solve_guide">Das Spiel zeigt die nächsten Züge an. Du kannst weiterspielen, aber das Ergebnis zählt nicht für die Statistik.</string>
     <string name="dialog_solve_body">Das gesamte Brett wird mit der Lösung gefüllt.</string>
 
     <string name="tut_step_counter">Schritt %1$d von %2$d</string>
@@ -286,7 +287,7 @@
     <string name="action_ball">Kugel</string>
     <string name="action_drag">Ziehen</string>
     <string name="action_slide">Schieben</string>
-    <string name="action_slide_back">Zurück</string>
+    <string name="action_slide_back">Umkehren</string>
     <string name="action_flood">Fluten</string>
     <string name="action_rotate_ccw">Drehen ↺</string>
     <string name="action_rotate_cw">Drehen ↻</string>

@@ -258,6 +258,7 @@ class VisualQaAndInteractionTest {
                         elapsedSeconds = if (isSolved) 84 else 47,
                         menuExpanded = false,
                         canConfigure = true,
+                        canRestart = isSolved,
                         canSolve = true,
                         onBack = {}, onPresetClick = {}, onOpenTutorial = {},
                         onToggleMenu = {}, onDismissMenu = {}, onNewGame = {},
@@ -268,7 +269,7 @@ class VisualQaAndInteractionTest {
                         PuzzleBoardCanvas(
                             snapshot = snap,
                             backingBitmap = null,
-                            frameVersion = if (dark) 2 else 1,
+                            frameVersion = { if (dark) 2 else 1 },
                             boardGeometry = geom,
                             palette = pal,
                             inputMode = mines.inputMode,
@@ -356,6 +357,7 @@ class VisualQaAndInteractionTest {
                         elapsedSeconds = 42,
                         menuExpanded = false,
                         canConfigure = true,
+                        canRestart = true,
                         canSolve = true,
                         onBack = {}, onPresetClick = {}, onOpenTutorial = {},
                         onToggleMenu = {}, onDismissMenu = {}, onNewGame = {},
@@ -366,7 +368,7 @@ class VisualQaAndInteractionTest {
                         PuzzleBoardCanvas(
                             snapshot = tentsSnap,
                             backingBitmap = null,
-                            frameVersion = if (dark) 2 else 1,
+                            frameVersion = { if (dark) 2 else 1 },
                             boardGeometry = geom,
                             palette = pal,
                             inputMode = tents.inputMode,

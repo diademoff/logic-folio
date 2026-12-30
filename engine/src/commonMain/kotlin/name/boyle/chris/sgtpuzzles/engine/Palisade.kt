@@ -1514,9 +1514,8 @@ object Palisade : Game {
      * top-left third of the cell below or to the right of the line, the
      * point whose press hits that line.
      *
-     * A border is a real move: the left button draws a line or clears a
-     * crossed one, and the right button crosses out a border or clears
-     * a drawn one. The outer rim is not playable in C and gets no unit.
+     * Each button cycles through line, cross and empty in its own order.
+     * The outer rim is fixed and gets no unit.
      * The clue cell only reports its clue and its error mark.
      */
     override fun spokenBoard(
@@ -1585,16 +1584,10 @@ object Palisade : Game {
                         width = width,
                         height = height,
                         text = "$text, $state$cursor",
-                        actions = buildList {
-                            when {
-                                on -> add(SpokenAction("Clear", Buttons.LEFT_BUTTON))
-                                off -> add(SpokenAction("Clear", Buttons.RIGHT_BUTTON))
-                                else -> {
-                                    add(SpokenAction("Line", Buttons.LEFT_BUTTON))
-                                    add(SpokenAction("Cross", Buttons.RIGHT_BUTTON))
-                                }
-                            }
-                        },
+                        actions = listOf(
+                            SpokenAction(if (on) "Cross" else if (off) "Clear" else "Line", Buttons.LEFT_BUTTON),
+                            SpokenAction(if (off) "Line" else if (on) "Clear" else "Cross", Buttons.RIGHT_BUTTON),
+                        ),
                     ),
                 )
             }
@@ -1637,7 +1630,9 @@ object Palisade : Game {
 
         val board = cells.copy(units = cells.units + borders)
         val cursor = cursorLocation(ui, state, t)?.let {
-            board.units.unitAt(it.left + it.width / 2, it.top + it.height / 2)
+            // Each border overlaps the cell below it or to its right.
+            val targets = if (u.x % 2 != u.y % 2) borders else cells.units
+            targets.unitAt(it.left + it.width / 2, it.top + it.height / 2)
         }
         return board.cappedUnits(cursor)
     }

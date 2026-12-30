@@ -71,6 +71,7 @@ internal fun PlayTopBar(
     menuExpanded: Boolean,
     canConfigure: Boolean,
     canSolve: Boolean,
+    canRestart: Boolean,
     onBack: () -> Unit,
     onPresetClick: () -> Unit,
     onOpenTutorial: () -> Unit,
@@ -142,7 +143,14 @@ internal fun PlayTopBar(
                 )
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = onDismissMenu) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.menu_new_game)) }, onClick = { onDismissMenu(); onNewGame() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.menu_restart)) }, onClick = { onDismissMenu(); onRestart() })
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.menu_restart)) },
+                        enabled = canRestart,
+                        onClick = {
+                            onDismissMenu()
+                            onRestart()
+                        },
+                    )
                     DropdownMenuItem(text = { Text(stringResource(R.string.menu_presets)) }, onClick = { onDismissMenu(); onOpenPresets() })
                     if (canConfigure) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.menu_custom)) }, onClick = { onDismissMenu(); onOpenCustom() })

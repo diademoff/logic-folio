@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -23,6 +25,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,13 +36,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -53,6 +65,7 @@ import com.logicfolio.app.storage.FolioStorage
 import com.logicfolio.app.tutorial.TutorialPhase
 import com.logicfolio.app.tutorial.TutorialSessionController
 import com.logicfolio.showcase.ShowcaseGame
+import com.logicfolio.showcase.TutorialStep
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -64,13 +77,15 @@ fun TutorialScreen(
     sound: PuzzleSoundEngine,
     onBack: () -> Unit,
     onStartPlaying: () -> Unit,
+    isCurrent: () -> Boolean = { true },
 ) {
+    val isActive = isCurrent()
     val view = LocalView.current
     val palette = remember(showcase.backendName, isDark) {
         showcase.paletteMapper.resolve(showcase.game, isDark)
     }
     val controller = remember(showcase.backendName) {
-        TutorialSessionController(showcase, palette, storage, haptics, sound)
+        TutorialSessionController(showcase, palette, storage, haptics, sound, isCurrent)
     }
     val camera = remember(showcase.backendName) { BoardCameraState() }
 
@@ -82,6 +97,7 @@ fun TutorialScreen(
     DisposableEffect(controller, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
+                Lifecycle.Event.ON_PAUSE -> controller.onPause()
                 Lifecycle.Event.ON_STOP -> if ((lifecycleOwner as? android.app.Activity)?.isChangingConfigurations != true) {
                     controller.onStop()
                 }
@@ -100,7 +116,7 @@ fun TutorialScreen(
     val keys = remember(controller) {
         controller.keyRequest.labels.filter { !it.needsArrows }
     }
-    val inputEnabled = controller.phase == TutorialPhase.ASK || controller.phase == TutorialPhase.FREE_FINISH
+    val inputEnabled = isActive && (controller.phase == TutorialPhase.ASK || controller.phase == TutorialPhase.FREE_FINISH)
     val progress = when (controller.phase) {
         TutorialPhase.COMPLETED -> 1f
         TutorialPhase.EXPLAIN -> (controller.stepIndex + 0.75f) / (controller.totalSteps + 0.25f)
@@ -150,7 +166,7 @@ fun TutorialScreen(
                             TactileKey3D(
                                 onClick = { controller.undoInFreeFinish(view) },
                                 modifier = Modifier.align(Alignment.CenterVertically),
-                                enabled = controller.canUndoFreeFinish,
+                                enabled = isActive && controller.canUndoFreeFinish,
                                 cornerRadius = 13.dp,
                                 depth = 3.dp,
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
@@ -159,6 +175,7 @@ fun TutorialScreen(
                             }
                             TactileKey3D(
                                 onClick = { controller.resetFreeFinish(view) },
+                                enabled = isActive,
                                 modifier = Modifier.align(Alignment.CenterVertically),
                                 cornerRadius = 13.dp,
                                 depth = 3.dp,
@@ -184,8 +201,16 @@ fun TutorialScreen(
         aboveBoard = { sideHeight ->
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val hasButton = controller.phase == TutorialPhase.EXPLAIN || controller.phase == TutorialPhase.COMPLETED
+                // Grow the 320 dp board target with the text until it fills the width.
+                // Budget five lines for the badge, title and instructions, plus padding and gaps.
+                val density = LocalDensity.current
+                val boardSize = minOf(maxWidth, 320.dp * density.fontScale)
+                val lineHeight = MaterialTheme.typography.bodyMedium.lineHeight
+                val collapsible = sideHeight == null && controller.phase == TutorialPhase.FREE_FINISH &&
+                    maxHeight - boardSize < 68.dp + with(density) { lineHeight.toDp() * 5 }
                 // In the side panel, the question scrolls with the keys. Keep the rule button in view.
                 val cardHeight = when {
+                    collapsible -> maxHeight * 0.85f
                     sideHeight == null -> maxHeight * (if (hasButton) 0.65f else 0.55f)
                     hasButton -> sideHeight
                     else -> null
@@ -197,6 +222,7 @@ fun TutorialScreen(
                     onAcknowledgeExplain = { controller.acknowledgeExplain(view) },
                     onStartPlaying = onStartPlaying,
                     maxHeight = cardHeight,
+                    collapsible = collapsible,
                 )
             }
         },
@@ -205,11 +231,11 @@ fun TutorialScreen(
                 PuzzleBoardCanvas(
                     snapshot = controller.boardSnapshot,
                     backingBitmap = controller.backingBitmap,
-                    frameVersion = controller.frameVersion,
+                    frameVersion = { controller.frameVersion },
                     boardGeometry = controller.boardGeometry,
                     palette = palette,
                     inputMode = showcase.inputMode,
-                    isTerminalState = controller.phase == TutorialPhase.COMPLETED,
+                    isTerminalState = !isActive || controller.phase == TutorialPhase.COMPLETED,
                     spokenBoard = controller.spokenBoard,
                     unitEffects = controller.unitEffects,
                     spotlightUnits = controller.spotlightUnits,
@@ -305,11 +331,12 @@ private fun TutorialHeader(title: String, counter: String, onBack: () -> Unit, o
 @Composable
 private fun SocraticDialogueCard(
     phase: TutorialPhase,
-    step: com.logicfolio.showcase.TutorialStep,
+    step: TutorialStep,
     nudgeKey: com.logicfolio.showcase.TextKey?,
     onAcknowledgeExplain: () -> Unit,
     onStartPlaying: () -> Unit,
     maxHeight: Dp?,
+    collapsible: Boolean,
 ) {
     val cardColor = when (phase) {
         TutorialPhase.COMPLETED -> MaterialTheme.colorScheme.tertiaryContainer
@@ -328,6 +355,10 @@ private fun SocraticDialogueCard(
             transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
             label = "socraticCard",
         ) { (curPhase, _, curNudge) ->
+            if (collapsible && curPhase == TutorialPhase.FREE_FINISH) {
+                FreeFinishInstructions(step)
+                return@AnimatedContent
+            }
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -419,5 +450,51 @@ private fun SocraticDialogueCard(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FreeFinishInstructions(step: TutorialStep) {
+    var reading by remember(step) { mutableStateOf(false) }
+    val title = stringResource(TextKeyResolver.resolve(step.titleKey))
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clickable(role = Role.Button) { reading = true }
+            .semantics {
+                expand {
+                    reading = true
+                    true
+                }
+            }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(R.string.tut_free_finish_badge),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        }
+        ExposedDropdownMenuDefaults.TrailingIcon(expanded = reading)
+    }
+    if (reading) {
+        AlertDialog(
+            onDismissRequest = { reading = false },
+            title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Text(
+                    stringResource(TextKeyResolver.resolve(step.bodyKey)),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { reading = false }) { Text(stringResource(R.string.btn_close)) }
+            },
+        )
     }
 }

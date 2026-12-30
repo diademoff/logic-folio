@@ -169,6 +169,21 @@ class BoardAccessibilityTest {
     }
 
     @Test
+    fun aDoubleTapAndTheNumberSwitchApplyToTheSameTower() {
+        exploreByTouch(true)
+        openLesson("towers")
+        rule.onNodeWithText("Pencil").performClick()
+        rule.onNodeWithContentDescription("Row 1, column 1, empty").performClick()
+        val selected = rule.onNodeWithContentDescription("Row 1, column 1, empty, cursor")
+        val actions = selected.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertTrue(actions.any { it.label == "Ink" })
+        rule.onNodeWithText("Number").performClick()
+        rule.onNodeWithText("4").performClick()
+        rule.onNodeWithText("Complete the skyline").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Row 1, column 1, 4").assertIsDisplayed()
+    }
+
+    @Test
     fun namedActionsKeepTheirMeaningInFlagMode() {
         exploreByTouch(true)
         openLesson("mines")

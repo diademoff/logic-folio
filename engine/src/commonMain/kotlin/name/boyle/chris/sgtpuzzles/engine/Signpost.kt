@@ -1328,7 +1328,7 @@ object Signpost : Game {
 
     /** `game_request_keys`: one `Clear` key and the left/right arrow mode. */
     override fun requestKeys(params: Game.Params): KeyRequest = KeyRequest(
-        listOf(KeyLabel('\b'.code, "Clear")),
+        listOf(KeyLabel('\b'.code, "Clear", needsArrows = true)),
         ArrowMode.ARROWS_LEFT_RIGHT,
     )
 

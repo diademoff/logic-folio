@@ -20,6 +20,40 @@ class SessionHistoryTest {
     private fun SessionFixture.position() =
         SgtpSave.parse(checkNotNull(controller.exportSgtp())).value("STATEPOS")!!.toInt()
 
+    @Test
+    fun tappingANetCrossAfterUndoDoesNotRemoveRedo() = SessionFixture("net").use {
+        with(it) {
+            assertNull(controller.loadFromGameIdOrSave("3x3:2d21f4174"))
+            val ts = controller.boardGeometry.tileSize.toFloat()
+            controller.onTap(ts / 2, ts / 2, false, view)
+            assertEquals(2, position())
+            controller.undo(view)
+            controller.onTap(1.5f * ts, 1.5f * ts, false, view)
+            assertEquals(1, position())
+            assertTrue(controller.hud.canRedo)
+            controller.redo(view)
+            assertEquals(2, position())
+        }
+    }
+
+    @Test
+    fun rotatingANetPieceBackInOneGesturePreservesTheRedoBranch() = SessionFixture("net").use {
+        with(it) {
+            assertNull(controller.loadFromGameIdOrSave("3x3:493b78161"))
+            val ts = controller.boardGeometry.tileSize.toFloat()
+            controller.onTap(ts * 1.5f, ts * 1.5f, true, view)
+            val locked = controller.exportSgtp()
+            controller.undo(view)
+            controller.onBeginStroke(ts * .3f, ts * .55f, ts * .55f, ts * .8f, view)
+            controller.onDragStep(ts * .55f, ts * .8f, ts * .3f, ts * .55f, view)
+            controller.onCommitStroke(ts * .3f, ts * .55f, view)
+            assertEquals(1, position())
+            assertTrue(controller.hud.canRedo)
+            controller.redo(view)
+            assertEquals(locked, controller.exportSgtp())
+        }
+    }
+
     private fun SessionFixture.paintFirstRow() {
         val ts = controller.boardGeometry.tileSize.toFloat()
         controller.onBeginStroke(1.5f * ts, 1.5f * ts, 3.5f * ts, 1.5f * ts, view)
@@ -77,6 +111,23 @@ class SessionHistoryTest {
             controller.undo(view)
             controller.redo(view)
             assertEquals(2, position())
+        }
+    }
+
+    @Test
+    fun restartingAnAlreadyRestartedBoardLeavesRedoIntact() = SessionFixture("slant").use {
+        with(it) {
+            loadLesson()
+            paintFirstRow()
+            controller.restart(view)
+            paintFirstRow()
+            val painted = controller.exportSgtp()
+            controller.undo(view)
+            assertTrue(controller.hud.canRedo)
+            controller.restart(view)
+            assertTrue(controller.hud.canRedo)
+            controller.redo(view)
+            assertEquals(painted, controller.exportSgtp())
         }
     }
 

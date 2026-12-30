@@ -38,6 +38,12 @@ class Midend private constructor(
     data class Entry(val state: Game.State, val move: String?, val type: MoveType)
 
     val state: Game.State get() = entries[statePos - 1].state
+    val isSolution: Boolean get() = entries[statePos - 1].type == MoveType.SOLVE
+    val isAtStart: Boolean
+        get() {
+            val current = entries[statePos - 1]
+            return statePos == 1 || current.type == MoveType.RESTART && current.move == desc
+        }
 
     /**
      * The current public description, the `DESC` save record and the
@@ -587,6 +593,9 @@ class Midend private constructor(
                     val previous = state
                     val next = game.executeMove(state, result.text)
                         ?: return KeyOutcome.NoEffect
+                    // Mark all and pencil hints can return an unchanged copy.
+                    // Keep the redo branch until the board actually changes.
+                    if (ui is PencilUi && next == previous) return KeyOutcome.NoEffect
                     purgeRedo()
                     entries += Entry(next, result.text, MoveType.MOVE)
                     statePos++

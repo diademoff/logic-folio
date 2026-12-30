@@ -24,18 +24,17 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import name.boyle.chris.sgtpuzzles.engine.BOARD_UNIT_CAP
 import name.boyle.chris.sgtpuzzles.engine.BoardGeometry
 import name.boyle.chris.sgtpuzzles.engine.BoardSnapshotFactory
 import name.boyle.chris.sgtpuzzles.engine.Buttons
 import name.boyle.chris.sgtpuzzles.engine.ConfigItem
 import name.boyle.chris.sgtpuzzles.engine.GameBoardSnapshot
+import name.boyle.chris.sgtpuzzles.engine.Guess
 import name.boyle.chris.sgtpuzzles.engine.Midend
 import name.boyle.chris.sgtpuzzles.engine.Mines
+import name.boyle.chris.sgtpuzzles.engine.PencilUi
 import name.boyle.chris.sgtpuzzles.engine.Preset
-import name.boyle.chris.sgtpuzzles.engine.SPOKEN_WRONG
 import name.boyle.chris.sgtpuzzles.engine.SpokenBoard
-import name.boyle.chris.sgtpuzzles.engine.SpokenUnit
 
 /** Owns the live Midend on Main. Background work only touches new games or private copies. */
 class PuzzleSessionController(
@@ -47,15 +46,17 @@ class PuzzleSessionController(
     scope: CoroutineScope,
     private val worker: CoroutineDispatcher = Dispatchers.Default,
     private val sizeError: String = "Board too large",
+    routeError: String = "No solution found within the remaining moves.",
+    private val isCurrent: () -> Boolean = { true },
 ) {
     private val game = showcase.game
     private var midend: Midend? = null
     private val sink = RetainedDrawSink(initialPalette)
-    private val loader = SessionLoader(game, scope, worker, sizeError)
+    private val loader = SessionLoader(game, scope, worker, sizeError, routeError)
     private val history = StrokeHistory()
     private var stroke: ActiveStroke? = null
     private val clock = SessionClock(scope, ::tick)
-    private val hintLoader = SessionLoader(game, scope, worker, sizeError)
+    private val hintLoader = SessionLoader(game, scope, worker, sizeError, routeError)
     private var drawingStopped = false
     private var sessionStartedMoving = false
     // A recorded win or a revealed solution closes scoring for this game, even after undo.
@@ -82,13 +83,27 @@ class PuzzleSessionController(
         private set
     var unitEffects by mutableStateOf<List<UnitVisualEffect>>(emptyList())
         private set
-    var hintHighlight by mutableStateOf<SpokenUnit?>(null)
-        private set
-    var secondaryMode by mutableStateOf(false)
+    private var hint by mutableStateOf<BoardHint?>(null)
+    val hintHighlight get() = hint?.target
+    val hintSource get() = hint?.source
+    private var selectedTool by mutableStateOf(false)
+    var secondaryMode: Boolean
+        get() = selectedTool
+        set(value) {
+            if (value != selectedTool) {
+                frameVersion++
+                if (game === Guess) dismissHint()
+            }
+            selectedTool = value
+            val m = midend ?: return
+            if ((m.ui as? PencilUi)?.selectPencil(value) == true) {
+                renderNow(m, diffJuice = false, view = null)
+            }
+        }
 
     val presets: List<Preset> = game.presets()
     private val defaultParams get() = presets.firstOrNull()?.params ?: game.encodeParams(game.defaultParams(), true)
-    private val acceptsInput get() = !hud.isGenerating && stroke == null
+    private val acceptsInput get() = isCurrent() && !hud.isGenerating && stroke == null
 
     fun updatePalette(newPalette: ResolvedBoardPalette) {
         if (palette.isDark == newPalette.isDark && palette.surfaceArgb == newPalette.surfaceArgb) return
@@ -105,13 +120,16 @@ class PuzzleSessionController(
         viewportMinPx = minPx
         val m = midend ?: return
         val ts = computeCrispTileSize(game, m.params, m.ui, viewportMinPx)
-        if (ts == boardGeometry.tileSize) return
-        dismissHint()
+        val previousTile = boardGeometry.tileSize
+        if (ts == previousTile) return
+        hintLoader.cancel()
         onCancelStroke()
+        val before = spokenBoard
         midend?.let { current ->
             current.freeDrawState()
             resize(current, ts)
             renderNow(current, diffJuice = false, view = null)
+            hint = hint?.resized(checkNotNull(before), checkNotNull(spokenBoard), previousTile, ts)
         }
     }
 
@@ -229,7 +247,7 @@ class PuzzleSessionController(
             return
         }
         val previous = m.statePos
-        m.processKey(0, 0, button, boardGeometry.tileSize)
+        m.pressKey(button, boardGeometry.tileSize, secondaryMode)
         finishMove(m, previous, view)
     }
 
@@ -250,7 +268,7 @@ class PuzzleSessionController(
     fun onBeginStroke(downX: Float, downY: Float, moveX: Float, moveY: Float, view: View) {
         val m = midend ?: return
         if (!acceptsInput || m.playStatus() != 0) return
-        dismissHint()
+        hintLoader.cancel()
         val ts = boardGeometry.tileSize
         val btn = if (secondaryMode) Buttons.RIGHT_BUTTON else Buttons.LEFT_BUTTON
         val paint = if (showcase.supportsDragPaint) PaintStroke(game, m, btn, ts, spokenBoard) else null
@@ -264,6 +282,7 @@ class PuzzleSessionController(
         val m = midend ?: return
         val active = stroke ?: return
         if (m.playStatus() != 0) return
+        if (!isCurrent()) return onCancelStroke()
         if (!active.move(m, fromX, fromY, toX, toY)) return
         renderNow(m, diffJuice = true, view = view, isDragTick = true)
     }
@@ -271,11 +290,12 @@ class PuzzleSessionController(
     fun onCommitStroke(x: Float, y: Float, view: View) {
         val m = midend ?: return
         val active = stroke ?: return
+        if (!isCurrent()) return onCancelStroke()
         if (active.button == Buttons.LEFT_BUTTON && m.needsMineLayout()) {
             uncover(x, y, view)
             return
         }
-        active.finish(m, x, y)
+        if (!active.finish(m, x, y)) return onCancelStroke()
         stroke = null
         finishMove(m, active.start, view, active.button == Buttons.RIGHT_BUTTON)
     }
@@ -309,7 +329,7 @@ class PuzzleSessionController(
 
     fun restart(view: View) {
         val m = midend ?: return
-        if (!acceptsInput || !m.canUndo) return
+        if (!acceptsInput || m.isAtStart) return
         if (!m.canAllocateRestart()) return showError(sizeError)
         val previous = m.statePos
         if (m.restart()) {
@@ -322,7 +342,7 @@ class PuzzleSessionController(
 
     fun dismissHint() {
         hintLoader.cancel()
-        hintHighlight = null
+        hint = null
         hud = hud.copy(hintMessage = null, errorBanner = null)
     }
 
@@ -330,29 +350,25 @@ class PuzzleSessionController(
         val m = midend ?: return
         if (!acceptsInput || !hud.canHint || m.playStatus() != 0) return
         dismissHint()
-        val current = spokenBoard
-        val conflict = current?.units?.firstOrNull { SPOKEN_WRONG in it.text }
-        val ts = boardGeometry.tileSize
-        val snapshot = if (conflict == null) m.serialise() else null
-        hintLoader.submit({ cancel ->
-            conflict ?: computeNextHintUnit(game, checkNotNull(snapshot), current, ts, cancel)
-        }, ::showError) { target ->
-            if (target == null) return@submit
-            hintHighlight = target
-            hud = hud.copy(hintMessage = target.text)
+        if (game === Guess) secondaryMode = false
+        val current = spokenBoard ?: return
+        hintLoader.submit(m.hintRequest(current, boardGeometry.tileSize), ::showError) { result ->
+            if (result == null) return@submit
+            hint = result
+            hud = hud.copy(hintMessage = result.target.text)
             haptics.playSecondaryMark(view, storage.settings.hapticsEnabled)
         }
     }
 
     fun solveFull(view: View) {
         val m = midend ?: return
-        if (!acceptsInput || m.playStatus() != 0) return
+        if (!acceptsInput || !hud.canSolve || m.playStatus() != 0) return
         val save = m.serialise()
         val previous = m.statePos
         beginWork()
         loader.submit({ cancel ->
             val copy = Midend.fromSave(game, save)
-            copy.solveAttempt(cancel)?.let { throw IllegalArgumentException(it) }
+            copy.prepareSolution(cancel)
             copy
         }, ::showError) { next ->
             replace(next)
@@ -365,6 +381,7 @@ class PuzzleSessionController(
     }
 
     fun saveBeforeNavigation() {
+        frameVersion++
         cancelGeneration()
         dismissHint()
         onCancelStroke()
@@ -372,6 +389,7 @@ class PuzzleSessionController(
     }
 
     fun onPauseOrStop() {
+        frameVersion++
         clock.pause()
         hintLoader.cancel()
         onCancelStroke()
@@ -433,6 +451,7 @@ class PuzzleSessionController(
         won: Boolean = false,
     ) {
         val ts = boardGeometry.tileSize
+        (m.ui as? PencilUi)?.selectedPencil?.let { selectedTool = it }
         val snap = BoardSnapshotFactory.capture(game, m.state, m.ui, ts)
         boardSnapshot = snap
         if (snap == null && !drawingStopped) {
@@ -469,25 +488,7 @@ class PuzzleSessionController(
             if (fx != null) unitEffects = fx
             combo = if (streak >= 0) streak + 1 else hud.comboStreak
         }
-        val currentEncoded = game.encodeParams(m.currentParams, true)
-        val presetLabel = presets.firstOrNull { it.params == currentEncoded }?.title
-            ?: game.encodeParams(m.currentParams, false)
-        hud = hud.copy(
-            canUndo = m.canUndo && stroke == null,
-            canRedo = m.canRedo && stroke == null,
-            canHint = (game.canSolve && nextSpoken.units.size in 2..BOARD_UNIT_CAP) ||
-                nextSpoken.units.any { SPOKEN_WRONG in it.text },
-            status = if (stroke == null) m.playStatus() else 0,
-            mineTriggered = (m.state as? Mines.State)?.dead == true,
-            statusText = m.statusText(),
-            progress = m.boardProgress(snap),
-            comboStreak = combo,
-            winTrigger = if (celebrate) hud.winTrigger + 1 else hud.winTrigger,
-            gameId = m.id(),
-            presetTitle = presetLabel,
-            isDaily = activeDailyDate != null,
-            keyRequest = game.requestKeys(m.currentParams, false),
-        )
+        hud = positionHud(m, nextSpoken, stroke != null, combo, celebrate)
     }
 
     private fun tick(seconds: Int) {

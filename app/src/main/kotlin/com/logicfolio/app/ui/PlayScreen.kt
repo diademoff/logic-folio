@@ -35,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +47,7 @@ import com.logicfolio.app.R
 import com.logicfolio.app.audio.PuzzleSoundEngine
 import com.logicfolio.app.board.BoardCameraState
 import com.logicfolio.app.board.PuzzleBoardCanvas
+import com.logicfolio.app.board.hintLabel
 import com.logicfolio.app.haptics.PuzzleHapticsEngine
 import com.logicfolio.app.session.PuzzleSessionController
 import com.logicfolio.app.storage.FolioStorage
@@ -63,8 +65,9 @@ fun PlayScreen(
     sound: PuzzleSoundEngine,
     onBack: () -> Unit,
     onOpenTutorial: (String?) -> Unit,
-    isActive: Boolean = true,
+    isCurrent: () -> Boolean = { true },
 ) {
+    val isActive = isCurrent()
     val scope = rememberCoroutineScope()
     val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -74,8 +77,12 @@ fun PlayScreen(
     }
     var resumeDate by rememberSaveable(showcase.backendName, startDailyDate) { mutableStateOf(startDailyDate) }
     val sizeError = stringResource(R.string.board_too_large)
+    val routeError = stringResource(R.string.route_too_long)
     val controller = remember(showcase.backendName, startDailyDate) {
-        PuzzleSessionController(showcase, palette, storage, haptics, sound, scope, sizeError = sizeError)
+        PuzzleSessionController(
+            showcase, palette, storage, haptics, sound, scope, sizeError = sizeError, routeError = routeError,
+            isCurrent = isCurrent,
+        )
     }
     val camera = remember(showcase.backendName) { BoardCameraState() }
 
@@ -152,7 +159,8 @@ fun PlayScreen(
                 elapsedSeconds = hud.elapsedSeconds,
                 menuExpanded = menuExpanded,
                 canConfigure = !hud.isGenerating && hasCustomSettings,
-                canSolve = !hud.isGenerating && hud.status == 0 && showcase.game.canSolve,
+                canSolve = isActive && !hud.isGenerating && hud.canSolve,
+                canRestart = isActive && !hud.isGenerating && hud.canRestart,
                 onBack = ::leave,
                 onPresetClick = { showPresets = true },
                 onOpenTutorial = {
@@ -182,8 +190,8 @@ fun PlayScreen(
                 }
                 PlayBottomBar(
                     hasSecondaryAction = showcase.hasSecondaryAction,
-                    canUndo = hud.canUndo && !hud.isGenerating,
-                    canRedo = hud.canRedo && !hud.isGenerating,
+                    canUndo = isActive && hud.canUndo && !hud.isGenerating,
+                    canRedo = isActive && hud.canRedo && !hud.isGenerating,
                     secondaryMode = controller.secondaryMode,
                     primaryLabel = stringResource(TextKeyResolver.resolve(showcase.primaryActionLabelKey)),
                     secondaryLabel = stringResource(TextKeyResolver.resolve(showcase.secondaryActionLabelKey)),
@@ -191,8 +199,8 @@ fun PlayScreen(
                     onRedo = { controller.redo(view) },
                     onToggleMode = { controller.secondaryMode = it },
                     onHint = { controller.requestHint(view) },
-                    canHint = hud.canHint,
-                    isTerminalState = hud.status != 0 || hud.isGenerating,
+                    canHint = isActive && hud.canHint,
+                    isTerminalState = !isActive || hud.status != 0 || hud.isGenerating,
                 )
             }
         },
@@ -211,7 +219,9 @@ fun PlayScreen(
             )
             if (hud.statusText.isNotBlank() || hud.hintMessage != null || hud.errorBanner != null) {
                 Text(
-                    text = hud.errorBanner ?: hud.hintMessage ?: hud.statusText,
+                    text = hud.errorBanner ?: hud.hintMessage?.let {
+                        LocalResources.current.hintLabel(it, showcase.backendName)
+                    } ?: hud.statusText,
                     style = MaterialTheme.typography.labelLarge,
                     color = when {
                         hud.errorBanner != null -> MaterialTheme.colorScheme.error
@@ -234,6 +244,7 @@ fun PlayScreen(
                 TerminalBanner(
                     won = hud.status == 1,
                     mineTriggered = hud.mineTriggered,
+                    solutionShown = hud.solutionShown,
                     canUndo = hud.canUndo,
                     elapsedSeconds = hud.elapsedSeconds,
                     onNewGame = controller::newWithCurrentRules,
@@ -247,11 +258,11 @@ fun PlayScreen(
             PuzzleBoardCanvas(
                 snapshot = controller.boardSnapshot,
                 backingBitmap = controller.backingBitmap,
-                frameVersion = controller.frameVersion,
+                frameVersion = { controller.frameVersion },
                 boardGeometry = controller.boardGeometry,
                 palette = controller.palette,
                 inputMode = showcase.inputMode,
-                isTerminalState = hud.status != 0 || hud.isGenerating,
+                isTerminalState = !isActive || hud.status != 0 || hud.isGenerating,
                 backendName = showcase.backendName,
                 keyRequest = hud.keyRequest,
                 onKeyInput = { controller.onKeyInput(it, view) },
@@ -260,6 +271,7 @@ fun PlayScreen(
                 unitEffects = controller.unitEffects,
                 spotlightUnits = emptyList(),
                 hintHighlight = controller.hintHighlight,
+                hintSource = controller.hintSource,
                 camera = camera,
                 onTap = { gx, gy, sec -> controller.onTap(gx, gy, sec, view) },
                 onBeginStroke = { dx, dy, mx, my -> controller.onBeginStroke(dx, dy, mx, my, view) },
@@ -337,6 +349,7 @@ fun PlayScreen(
     if (showSolveConfirm) {
         SolveConfirmDialog(
             onConfirm = { controller.solveFull(view) },
+            guided = hud.guidedSolution,
             onDismiss = { showSolveConfirm = false },
         )
     }

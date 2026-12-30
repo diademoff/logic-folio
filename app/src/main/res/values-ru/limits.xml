@@ -1,4 +1,5 @@
 <resources>
     <string name="board_too_large">Поле слишком большое. Выберите меньший размер.</string>
     <string name="dialog_copy_failed">Не удалось скопировать головоломку. Попробуйте поле поменьше.</string>
+    <string name="route_too_long">Не удалось найти решение за оставшиеся ходы.</string>
 </resources>

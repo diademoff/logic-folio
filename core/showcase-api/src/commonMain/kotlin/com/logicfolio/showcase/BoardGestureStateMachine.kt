@@ -51,6 +51,35 @@ class BoardGestureStateMachine(
         private set
 
     private var tokenCounter: Long = 0L
+    private var boardRevision = 0
+
+    /** Returns true when the caller must cancel the pending press and its timer. */
+    fun updateBoard(revision: Int, terminal: Boolean): Boolean {
+        if (revision == boardRevision && terminal == isTerminalState) return false
+        boardRevision = revision
+        isTerminalState = terminal
+        // A stroke updates its own board. Only a pending finger still targets the old position.
+        val pending = state as? GestureState.SingleFingerPending ?: return false
+        state = GestureState.LockedUntilAllUp(setOf(pending.id))
+        return true
+    }
+
+    /** Resizing changes the hit areas but leaves the fingers on the screen. */
+    fun onResize(): GestureEffect? = when (val current = state) {
+        is GestureState.SingleFingerPending -> {
+            state = GestureState.LockedUntilAllUp(setOf(current.id))
+            GestureEffect.CancelLongPressTimer
+        }
+        is GestureState.DragPainting -> {
+            state = GestureState.LockedUntilAllUp(setOf(current.id))
+            GestureEffect.CancelStroke
+        }
+        is GestureState.LockedUntilAllUp -> {
+            state = current.copy(panAnchor = null)
+            null
+        }
+        else -> null
+    }
 
     fun onEvent(event: GestureEvent): List<GestureEffect> {
         if (event is GestureEvent.Cancel) {

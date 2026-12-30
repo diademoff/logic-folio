@@ -1,4 +1,5 @@
 <resources>
     <string name="board_too_large">棋盘过大，请选择较小的尺寸。</string>
     <string name="dialog_copy_failed">无法复制此谜题。请尝试较小的棋盘。</string>
+    <string name="route_too_long">未找到能在剩余步数内完成的解法。</string>
 </resources>

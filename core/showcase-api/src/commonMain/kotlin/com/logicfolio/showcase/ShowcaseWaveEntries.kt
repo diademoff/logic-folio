@@ -77,12 +77,12 @@ internal object ShowcaseWaveEntries {
         entry(Rect, "rect", PuzzleCategory.REGIONS, BoardInputMode.NATIVE_ENGINE_DRAG, ShowcaseTutorialsWave3.rect, "action_wall", "action_clear"),
         entry(Dominosa, "dominosa", PuzzleCategory.REGIONS, BoardInputMode.NATIVE_ENGINE_DRAG, ShowcaseTutorialsWave3.dominosa, "action_pair", "action_wall"),
         entry(Palisade, "palisade", PuzzleCategory.REGIONS, BoardInputMode.MULTI_CELL_PAINT, ShowcaseTutorialsWave3.palisade, "action_wall", "action_cross"),
-        entry(MapGame, "map", PuzzleCategory.REGIONS, BoardInputMode.NATIVE_ENGINE_DRAG, ShowcaseTutorialsWave3.map, "action_colour", "action_clear"),
+        entry(MapGame, "map", PuzzleCategory.REGIONS, BoardInputMode.NATIVE_ENGINE_DRAG, ShowcaseTutorialsWave3.map, "action_colour", "action_pencil"),
 
         // Wave 4 — Loops, Links & Deduction
         entry(Pearl, "pearl", PuzzleCategory.LOOPS_AND_LINKS, BoardInputMode.NATIVE_ENGINE_DRAG, ShowcaseTutorialsWave4.pearl, "action_line", "action_cross"),
         entry(Tracks, "tracks", PuzzleCategory.LOOPS_AND_LINKS, BoardInputMode.NATIVE_ENGINE_DRAG, ShowcaseTutorialsWave4.tracks, "action_track", "action_cross"),
-        entry(Signpost, "signpost", PuzzleCategory.LOOPS_AND_LINKS, BoardInputMode.NATIVE_ENGINE_DRAG, ShowcaseTutorialsWave4.signpost, "action_link", "action_clear"),
+        entry(Signpost, "signpost", PuzzleCategory.LOOPS_AND_LINKS, BoardInputMode.NATIVE_ENGINE_DRAG, ShowcaseTutorialsWave4.signpost, "action_link", "action_slide_back"),
         entry(BlackBox, "blackbox", PuzzleCategory.DEDUCTION, BoardInputMode.NATIVE_ENGINE_DRAG, ShowcaseTutorialsWave4.blackbox, "action_ball", "action_lock"),
         entry(Untangle, "untangle", PuzzleCategory.LOOPS_AND_LINKS, BoardInputMode.NATIVE_ENGINE_DRAG, ShowcaseTutorialsWave4.untangle, "action_drag"),
         entry(Netslide, "netslide", PuzzleCategory.LOOPS_AND_LINKS, BoardInputMode.NATIVE_ENGINE_DRAG, ShowcaseTutorialsWave4.netslide, "action_slide", "action_slide_back"),

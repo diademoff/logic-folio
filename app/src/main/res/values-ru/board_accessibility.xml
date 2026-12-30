@@ -53,4 +53,21 @@
     <string name="board_slide_right">Сдвинуть вправо</string>
     <string name="board_slide_up">Сдвинуть вверх</string>
     <string name="board_slide_down">Сдвинуть вниз</string>
+    <string name="solution_shown">Решение показано</string>
+    <string name="hint_enter_digit">Впишите %1$s в выделенную клетку</string>
+    <string name="hint_conflict">Проверьте выделенную область</string>
+    <string-array name="board_colors">
+        <item>Красный</item>
+        <item>Жёлтый</item>
+        <item>Зелёный</item>
+        <item>Синий</item>
+        <item>Оранжевый</item>
+        <item>Фиолетовый</item>
+        <item>Коричневый</item>
+        <item>Голубой</item>
+        <item>Светло-зелёный</item>
+        <item>Розовый</item>
+        <item>Бирюзовый</item>
+        <item>Пурпурный</item>
+    </string-array>
 </resources>

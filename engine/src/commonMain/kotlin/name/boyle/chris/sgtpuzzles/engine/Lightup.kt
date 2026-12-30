@@ -1697,25 +1697,25 @@ object Lightup : Game {
         if (!u.curVisible) return ""
         if (u.curX < 0 || u.curY < 0 || u.curX >= s.width || u.curY >= s.height) return ""
         val flags = s.flags[u.curY * s.width + u.curX]
-        if (button == Buttons.CURSOR_SELECT) {
-            if (flags and (F_BLACK or F_IMPOSSIBLE) != 0) return ""
-            if (flags and F_LIGHT != 0) return "Clear"
-            return "Light"
+        return when (button) {
+            Buttons.CURSOR_SELECT -> actionLabel(flags, false, "Mark")
+            Buttons.CURSOR_SELECT2 -> actionLabel(flags, true, "Mark")
+            else -> ""
         }
-        if (button == Buttons.CURSOR_SELECT2) {
-            if (flags and (F_BLACK or F_LIGHT) != 0) return ""
-            if (flags and F_IMPOSSIBLE != 0) return "Clear"
-            return "Mark"
-        }
-        return ""
+    }
+
+    private fun actionLabel(flags: Int, alternate: Boolean, mark: String): String = when {
+        flags and F_BLACK != 0 -> ""
+        flags and F_LIGHT != 0 -> if (alternate) "Clear" else mark
+        flags and F_IMPOSSIBLE != 0 -> if (alternate) "Light" else "Clear"
+        else -> if (alternate) mark else "Light"
     }
 
     /**
      * The board as a screen reader reads it (D-01).
      *
      * One unit per cell: `clue 2` on a numbered wall, `wall`, `light`,
-     * `no light`, or `empty`. Both pointer buttons are real moves, so
-     * each open cell offers `Light` and `No light`; a wall ignores both.
+     * `no light`, or `empty`. Each open cell offers its two other states.
      */
     override fun spokenBoard(
         state: Game.State,
@@ -1753,12 +1753,13 @@ object Lightup : Game {
                 content + cursor
             },
             actions = { x, y ->
-                if (s.flags[y * w + x] and F_BLACK != 0) {
+                val flags = s.flags[y * w + x]
+                if (flags and F_BLACK != 0) {
                     emptyList()
                 } else {
                     listOf(
-                        SpokenAction("Light", Buttons.LEFT_BUTTON),
-                        SpokenAction("No light", Buttons.RIGHT_BUTTON),
+                        SpokenAction(actionLabel(flags, false, "No light"), Buttons.LEFT_BUTTON),
+                        SpokenAction(actionLabel(flags, true, "No light"), Buttons.RIGHT_BUTTON),
                     )
                 }
             },

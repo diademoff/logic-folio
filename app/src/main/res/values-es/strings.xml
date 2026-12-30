@@ -83,6 +83,7 @@
     <string name="dialog_share_label">ID del puzle o texto .sgtp</string>
     <string name="dialog_copied">Copiado al portapapeles</string>
     <string name="dialog_solve_title">¿Revelar la solución?</string>
+    <string name="dialog_solve_guide">El tablero indicará los siguientes movimientos. Puedes seguir jugando, pero el resultado no contará para las estadísticas.</string>
     <string name="dialog_solve_body">El tablero completo se rellenará con la solución.</string>
 
     <string name="tut_step_counter">Paso %1$d de %2$d</string>
