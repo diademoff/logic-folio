@@ -77,24 +77,39 @@ internal val UnitVisualEffect.endTimeMs: Long
         return createdAtMs + if (kind == UnitEffectKind.WIN_WAVE) maxOf(duration, WIN_SPARK_MS) else duration
     }
 
+internal class OverlayDrawCache(
+    val strokeWidth: Float,
+    val cornerRadius: Float,
+) {
+    val corner = CornerRadius(cornerRadius, cornerRadius)
+    val ringStroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+    val arcStroke = Stroke(width = strokeWidth * 1.6f, cap = StrokeCap.Round)
+    val coachRingStroke = Stroke(width = strokeWidth * 1.4f, cap = StrokeCap.Round)
+    val coachArcStroke = Stroke(width = strokeWidth * 2f, cap = StrokeCap.Round)
+    val coachDash = PathEffect.dashPathEffect(floatArrayOf(strokeWidth * 3f, strokeWidth * 2.5f), 0f)
+}
+
 /**
  * Draws true tile-level spring animations by lifting the updated tile sub-rect out of
  * [bmp] with damped spring scale overshoot (POP / WIN_WAVE) or damped shake (CONFLICT),
  * accompanied by crisp accent rings and subtle ink glow. Zero allocations per frame.
  */
 internal fun DrawScope.drawUnitEffects(
-    bmp: ImageBitmap,
+    bmp: ImageBitmap?,
+    boardW: Int,
+    boardH: Int,
     effects: List<UnitVisualEffect>,
     nowMs: Long,
     accent: Color,
     error: Color,
-    strokeWidth: Float,
-    cornerRadius: Float,
+    cache: OverlayDrawCache,
 ) {
-    val corner = CornerRadius(cornerRadius, cornerRadius)
-    val ringStroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-    val bmpW = bmp.width
-    val bmpH = bmp.height
+    if (effects.isEmpty() || boardW <= 0 || boardH <= 0) return
+    val corner = cache.corner
+    val ringStroke = cache.ringStroke
+    val strokeWidth = cache.strokeWidth
+    val bmpW = bmp?.width ?: boardW
+    val bmpH = bmp?.height ?: boardH
     var hasWinWave = false
     var winOriginMs = Long.MAX_VALUE
 
@@ -128,15 +143,17 @@ internal fun DrawScope.drawUnitEffects(
         val dstX = (sx + (sw - dstW) * 0.5f + shakeX).roundToInt()
         val dstY = (sy + (sh - dstH) * 0.5f).roundToInt()
 
-        // Lift and spring-scale the real rendered tile pixels
-        drawImage(
-            image = bmp,
-            srcOffset = IntOffset(sx, sy),
-            srcSize = IntSize(sw, sh),
-            dstOffset = IntOffset(dstX, dstY),
-            dstSize = IntSize(dstW, dstH),
-            filterQuality = FilterQuality.High,
-        )
+        // Lift and spring-scale the real rendered tile pixels when a raster bitmap is active
+        if (bmp != null) {
+            drawImage(
+                image = bmp,
+                srcOffset = IntOffset(sx, sy),
+                srcSize = IntSize(sw, sh),
+                dstOffset = IntOffset(dstX, dstY),
+                dstSize = IntSize(dstW, dstH),
+                filterQuality = FilterQuality.High,
+            )
+        }
 
         val fade = (1f - t) * (1f - t)
         val color = if (eff.kind == UnitEffectKind.CONFLICT) error else accent
@@ -195,9 +212,10 @@ internal fun DrawScope.drawTouchFeedback(
     longPressProgress: Float,
     nowMs: Long,
     accent: Color,
-    strokeWidth: Float,
+    cache: OverlayDrawCache,
 ) {
-    val ring = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+    val ring = cache.ringStroke
+    val strokeWidth = cache.strokeWidth
     for (r in ripples) {
         val elapsed = (nowMs - r.createdAtMs).toFloat()
         if (elapsed < 0f || elapsed > 340f) continue
@@ -217,22 +235,22 @@ internal fun DrawScope.drawTouchFeedback(
         )
     }
 
-    if (longPressPos != null && longPressProgress > 0.08f) {
+    if (longPressPos != null && longPressProgress > 0.35f) {
+        val visibleFraction = ((longPressProgress - 0.35f) / 0.15f).coerceIn(0f, 1f)
         val radius = strokeWidth * 11f
-        val arcStroke = Stroke(width = strokeWidth * 1.6f, cap = StrokeCap.Round)
         drawCircle(
-            color = accent.copy(alpha = 0.16f),
+            color = accent.copy(alpha = 0.16f * visibleFraction),
             radius = radius,
             center = longPressPos,
         )
         drawArc(
-            color = accent.copy(alpha = 0.92f),
+            color = accent.copy(alpha = 0.92f * visibleFraction),
             startAngle = -90f,
-            sweepAngle = 360f * longPressProgress.coerceIn(0f, 1f),
+            sweepAngle = 360f * ((longPressProgress - 0.35f) / 0.65f).coerceIn(0f, 1f),
             useCenter = false,
             topLeft = Offset(longPressPos.x - radius, longPressPos.y - radius),
             size = Size(radius * 2f, radius * 2f),
-            style = arcStroke,
+            style = cache.arcStroke,
         )
     }
 }
@@ -242,11 +260,12 @@ internal fun DrawScope.drawGestureCoach(
     spokenBoard: SpokenBoard,
     nowMs: Long,
     accent: Color,
-    strokeWidth: Float,
+    cache: OverlayDrawCache,
 ) {
     val cycle = ((nowMs % 1500L) / 1500f).coerceIn(0f, 1f)
     val pulse = 0.5f + 0.5f * sin(cycle * 2f * PI.toFloat())
-    val ring = Stroke(width = strokeWidth * 1.4f, cap = StrokeCap.Round)
+    val strokeWidth = cache.strokeWidth
+    val ring = cache.coachRingStroke
 
     when (coach) {
         is GestureCoach.Tap -> {
@@ -292,7 +311,7 @@ internal fun DrawScope.drawGestureCoach(
                 useCenter = false,
                 topLeft = Offset(cx - r, cy - r),
                 size = Size(r * 2f, r * 2f),
-                style = Stroke(width = strokeWidth * 2f, cap = StrokeCap.Round),
+                style = cache.coachArcStroke,
             )
             drawCircle(accent.copy(alpha = 0.85f), r * 0.26f, Offset(cx, cy))
         }
@@ -301,14 +320,75 @@ internal fun DrawScope.drawGestureCoach(
             val b = coach.to.resolve(spokenBoard) ?: return
             val start = Offset(a.left + a.width * 0.5f, a.top + a.height * 0.5f)
             val end = Offset(b.left + b.width * 0.5f, b.top + b.height * 0.5f)
-            val dash = PathEffect.dashPathEffect(floatArrayOf(strokeWidth * 3f, strokeWidth * 2.5f), 0f)
-            drawLine(accent.copy(alpha = 0.65f), start, end, strokeWidth * 1.6f, StrokeCap.Round, dash)
+            drawLine(accent.copy(alpha = 0.65f), start, end, strokeWidth * 1.6f, StrokeCap.Round, cache.coachDash)
             val eased = cycle * cycle * (3f - 2f * cycle)
             val pos = Offset(start.x + (end.x - start.x) * eased, start.y + (end.y - start.y) * eased)
             val r = max(min(a.width, a.height) * 0.26f, strokeWidth * 6f)
             drawCircle(accent.copy(alpha = 0.32f), r * 1.4f, pos)
             drawCircle(accent, r * 0.65f, pos)
         }
+    }
+}
+
+/** A static arrow also shows the direction of the drag with reduced motion enabled. */
+internal fun DrawScope.drawHintArrow(
+    source: SpokenUnit,
+    target: SpokenUnit,
+    accent: Color,
+    paper: Color,
+    ring: Stroke,
+    dashes: PathEffect,
+) {
+    val start = Offset(source.left + source.width * 0.5f, source.top + source.height * 0.5f)
+    val end = Offset(target.left + target.width * 0.5f, target.top + target.height * 0.5f)
+    val distance = (end - start).getDistance()
+    if (distance < 1f) return
+    val width = ring.width
+    val head = (end - start) * (minOf(width * 3.5f, distance * 0.35f) / distance)
+    val wing = Offset(-head.y, head.x) * 0.65f
+    fun arrow(color: Color, stroke: Float) {
+        drawLine(color, start, end, stroke, StrokeCap.Round, dashes)
+        drawLine(color, end, end - head + wing, stroke, StrokeCap.Round)
+        drawLine(color, end, end - head - wing, stroke, StrokeCap.Round)
+    }
+    arrow(paper, width * 1.9f)
+    arrow(accent, width)
+    drawCircle(accent, source.width * 0.36f, start, style = ring)
+}
+
+internal fun DrawScope.drawSpotlights(
+    spots: List<SpokenUnit>,
+    boardW: Float,
+    boardH: Float,
+    ts: Float,
+    floodTarget: Boolean,
+    guide: Color,
+    accent: Color,
+    scrim: Color,
+    ringStroke: Stroke,
+    reusablePath: androidx.compose.ui.graphics.Path,
+) {
+    val spotGap = (ts * if (floodTarget) 0.085f else 0.055f).coerceAtLeast(2f)
+    val outline = if (floodTarget) guide else accent.copy(alpha = 0.88f)
+    val spotR = CornerRadius(ts * 0.18f, ts * 0.18f)
+    val trayR = CornerRadius(ts * 0.24f, ts * 0.24f)
+    reusablePath.rewind()
+    reusablePath.fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+    reusablePath.addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, boardW, boardH, trayR))
+    for (u in spots) {
+        reusablePath.addRoundRect(
+            androidx.compose.ui.geometry.RoundRect(
+                u.left + spotGap, u.top + spotGap,
+                u.left + u.width - spotGap, u.top + u.height - spotGap, spotR,
+            ),
+        )
+    }
+    drawPath(path = reusablePath, color = scrim)
+    for (u in spots) {
+        drawRoundRect(
+            outline, Offset(u.left + spotGap, u.top + spotGap),
+            Size(u.width - spotGap * 2f, u.height - spotGap * 2f), spotR, ringStroke,
+        )
     }
 }
 
@@ -366,15 +446,18 @@ internal fun TalkBackSpokenOverlay(
             },
     ) {
         for (u in spokenBoard.units) {
-            val sx = (u.left * camera.scale + camera.offsetX).roundToInt()
-            val sy = (u.top * camera.scale + camera.offsetY).roundToInt()
             val sw = with(density) { (u.width * camera.scale).coerceAtLeast(1f).toDp() }
             val sh = with(density) { (u.height * camera.scale).coerceAtLeast(1f).toDp() }
             val cx = u.left + u.width * 0.5f
             val cy = u.top + u.height * 0.5f
             Box(
                 modifier = Modifier
-                    .absoluteOffset { IntOffset(sx, sy) }
+                    .absoluteOffset {
+                        IntOffset(
+                            (u.left * camera.scale + camera.offsetX).roundToInt(),
+                            (u.top * camera.scale + camera.offsetY).roundToInt(),
+                        )
+                    }
                     .size(sw, sh)
                     .semantics {
                         contentDescription = u.spokenLabel(resources)

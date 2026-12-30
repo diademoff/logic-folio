@@ -9,6 +9,7 @@ import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.sin
 import name.boyle.chris.sgtpuzzles.engine.BridgesSnapshot
+import name.boyle.chris.sgtpuzzles.engine.FloodSnapshot
 import name.boyle.chris.sgtpuzzles.engine.GalaxiesSnapshot
 import name.boyle.chris.sgtpuzzles.engine.GameBoardSnapshot
 import name.boyle.chris.sgtpuzzles.engine.LoopySnapshot
@@ -35,6 +36,8 @@ internal data class ElementAnim(
 class NativeBoardAnimator {
 
     private var prevSnapshot: GameBoardSnapshot? = null
+    private var prevMinesCells: IntArray? = null
+    private var prevFloodGrid: IntArray? = null
     private val cellAnims = HashMap<Int, ElementAnim>()
     private val edgeAnims = HashMap<Int, ElementAnim>()
     private var winStartMs: Long = 0L
@@ -47,6 +50,8 @@ class NativeBoardAnimator {
 
     fun reset() {
         prevSnapshot = null
+        prevMinesCells = null
+        prevFloodGrid = null
         cellAnims.clear()
         edgeAnims.clear()
         winStartMs = 0L
@@ -56,15 +61,27 @@ class NativeBoardAnimator {
         liveDragGamePos = null
     }
 
-    fun onSnapshotChanged(next: GameBoardSnapshot?, reducedMotion: Boolean, tapOrigin: Offset? = null) {
+    fun onSnapshotChanged(
+        next: GameBoardSnapshot?,
+        reducedMotion: Boolean,
+        tapOrigin: Offset? = null,
+        tileSize: Float = 64f,
+        nowMs: Long = SystemClock.uptimeMillis(),
+    ) {
         val prev = prevSnapshot
         prevSnapshot = next
         if (next == null || reducedMotion) {
+            cellAnims.clear()
+            edgeAnims.clear()
+            winStartMs = 0L
             netPulseEndMs = 0L
+            latestAnimEndMs = 0L
+            prevMinesCells = null
+            prevFloodGrid = null
             return
         }
         if (next === prev) return
-        val now = SystemClock.uptimeMillis()
+        val now = nowMs
         if (next is NetSnapshot) {
             netPulseEndMs = now + NET_PULSE_MS
         }
@@ -77,7 +94,7 @@ class NativeBoardAnimator {
 
         when {
             prev is MinesSnapshot && next is MinesSnapshot && prev.cells.size == next.cells.size ->
-                diffMines(prev, next, now, tapOrigin)
+                diffMines(prev, next, now, tapOrigin, tileSize.coerceAtLeast(16f))
             prev is NetSnapshot && next is NetSnapshot && prev.wires.size == next.wires.size ->
                 diffNet(prev, next, now)
             prev is LoopySnapshot && next is LoopySnapshot && prev.edges.size == next.edges.size ->
@@ -93,6 +110,38 @@ class NativeBoardAnimator {
             prev is GalaxiesSnapshot && next is GalaxiesSnapshot &&
                 prev.hWalls.size == next.hWalls.size && prev.vWalls.size == next.vWalls.size ->
                 diffGalaxies(prev, next, now)
+            prev is FloodSnapshot && next is FloodSnapshot && prev.grid.size == next.grid.size ->
+                diffFlood(prev, next, now)
+        }
+    }
+
+    /** Returns the previous Mines cell value while a cascade cell is still waiting for its wave delay. */
+    fun effectiveMinesCell(index: Int, currentCell: Int, nowMs: Long): Int {
+        val a = cellAnims[index] ?: return currentCell
+        if (a.delayMs <= 0L || nowMs >= a.startMs + a.delayMs) return currentCell
+        val prev = prevMinesCells ?: return currentCell
+        return if (index in prev.indices) prev[index] else currentCell
+    }
+
+    /** Returns the previous Flood color while an absorbed cell waits for the liquid BFS wave to reach it. */
+    fun effectiveFloodColor(index: Int, currentColor: Int, nowMs: Long): Int {
+        val a = cellAnims[index] ?: return currentColor
+        if (a.delayMs <= 0L || nowMs >= a.startMs + a.delayMs) return currentColor
+        val prev = prevFloodGrid ?: return currentColor
+        return if (index in prev.indices) prev[index] else currentColor
+    }
+
+    private fun diffFlood(prev: FloodSnapshot, next: FloodSnapshot, now: Long) {
+        prevFloodGrid = prev.grid
+        for (y in 0 until next.height) {
+            for (x in 0 until next.width) {
+                val i = y * next.width + x
+                if (prev.grid[i] != next.grid[i]) {
+                    val delay = ((x + y) * 14L).coerceAtMost(260L)
+                    cellAnims[i] = ElementAnim(now, delay, 320L)
+                    extendEnd(now + delay + 320L)
+                }
+            }
         }
     }
 
@@ -108,10 +157,10 @@ class NativeBoardAnimator {
     fun cellPopScale(index: Int, nowMs: Long): Float {
         val a = cellAnims[index] ?: return 1f
         val elapsed = nowMs - a.startMs - a.delayMs
-        if (elapsed < 0L) return 0.86f
+        if (elapsed < 0L) return 1f
         val t = (elapsed.toFloat() / a.durationMs).coerceIn(0f, 1f)
         if (t >= 1f) return 1f
-        return (1f - 0.20f * exp(-6.8f * t) * cos(t * 2.6f * PI.toFloat())).coerceIn(0.75f, 1.18f)
+        return (1f - 0.18f * exp(-6.8f * t) * cos(t * 2.6f * PI.toFloat())).coerceIn(0.80f, 1.15f)
     }
 
     /** Normalized 0..1 progress for stroke draw-in (Slant diagonals, Loopy edges, Galaxies walls). */
@@ -158,20 +207,21 @@ class NativeBoardAnimator {
         return if (elapsed in 0f..1050f) elapsed / 1050f else -1f
     }
 
-    private fun diffMines(prev: MinesSnapshot, next: MinesSnapshot, now: Long, tapOrigin: Offset?) {
+    private fun diffMines(prev: MinesSnapshot, next: MinesSnapshot, now: Long, tapOrigin: Offset?, tileSize: Float) {
         val w = next.width
-        val ox = if (tapOrigin != null) (tapOrigin.x / 64f) else w * 0.5f
-        val oy = if (tapOrigin != null) (tapOrigin.y / 64f) else next.height * 0.5f
+        val ox = if (tapOrigin != null) ((tapOrigin.x - 8f) / tileSize) else w * 0.5f
+        val oy = if (tapOrigin != null) ((tapOrigin.y - 8f) / tileSize) else next.height * 0.5f
         var changedCount = 0
         for (i in next.cells.indices) {
             if (prev.cells[i] != next.cells[i]) changedCount++
         }
         val cascade = changedCount > 2
+        prevMinesCells = if (cascade) prev.cells else null
         for (i in next.cells.indices) {
             if (prev.cells[i] != next.cells[i]) {
                 val gx = i % w
                 val gy = i / w
-                val delay = if (cascade) (hypot(gx - ox, gy - oy) * 28f).toLong().coerceAtMost(260L) else 0L
+                val delay = if (cascade) (hypot(gx - ox, gy - oy) * 26f).toLong().coerceAtMost(240L) else 0L
                 cellAnims[i] = ElementAnim(now, delay, 300L)
                 extendEnd(now + delay + 320L)
             }
@@ -190,7 +240,9 @@ class NativeBoardAnimator {
                     cw == newW -> -90f
                     else -> +180f
                 }
-                cellAnims[i] = ElementAnim(now, 0L, 280L, initialAngleDeg = offsetDeg)
+                // Accumulate residual angle on rapid interruptive taps so rotation stays continuous.
+                val residual = netAngleOffsetDeg(i, now)
+                cellAnims[i] = ElementAnim(now, 0L, 280L, initialAngleDeg = (residual + offsetDeg).coerceIn(-360f, 360f))
                 extendEnd(now + 310L)
             } else if (prev.locked[i] != next.locked[i] || prev.powered[i] != next.powered[i]) {
                 cellAnims[i] = ElementAnim(now, 0L, 240L)

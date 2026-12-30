@@ -1,30 +1,46 @@
 package com.logicfolio.app
 
+import android.app.UiModeManager
+import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.os.LocaleList
 import android.view.View
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -32,20 +48,30 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.logicfolio.app.audio.PuzzleSoundEngine
 import com.logicfolio.app.haptics.PuzzleHapticsEngine
 import com.logicfolio.app.storage.FolioStorage
 import com.logicfolio.app.theme.FolioFeedback
+import com.logicfolio.app.theme.FolioMotion
+import com.logicfolio.app.theme.LocalDarkFraction
+import com.logicfolio.app.theme.LocalReducedMotion
 import com.logicfolio.app.theme.LogicFolioTheme
 import com.logicfolio.app.theme.ThemeMode
+import com.logicfolio.app.ui.FolioSheetHost
 import com.logicfolio.app.ui.GalleryScreen
+import com.logicfolio.app.ui.GlassTierOverride
+import com.logicfolio.app.ui.LocalAnimatedVisibilityScope
+import com.logicfolio.app.ui.LocalGlassTierOverride
+import com.logicfolio.app.ui.LocalSharedTransitionScope
 import com.logicfolio.app.ui.PlayScreen
 import com.logicfolio.app.ui.TutorialScreen
 import com.logicfolio.showcase.ShowcaseGame
 import com.logicfolio.showcase.ShowcaseRegistry
 import java.time.LocalDate
 import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -90,7 +116,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var sound: PuzzleSoundEngine
     private val initScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    @OptIn(ExperimentalSharedTransitionApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+        applyStartingWindowTheme(FolioStorage.peekThemeMode(applicationContext))
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
@@ -101,6 +129,8 @@ class MainActivity : ComponentActivity() {
             haptics.warmUpOffMainThread()
             sound.warmUpOffMainThread()
         }
+
+        val tierOverride = resolveLaunchGlassOverride()
 
         setContent {
             val settings = storage.settings
@@ -115,6 +145,7 @@ class MainActivity : ComponentActivity() {
             }
 
             LocalizedContextProvider(localeTag = settings.localeTag) {
+                CompositionLocalProvider(LocalGlassTierOverride provides tierOverride) {
                 LogicFolioTheme(
                     themeMode = settings.themeMode,
                     dynamicColor = settings.dynamicColor,
@@ -122,66 +153,136 @@ class MainActivity : ComponentActivity() {
                     feedback = feedback,
                 ) {
                     val view = LocalView.current
+                    val effectiveReducedMotion = LocalReducedMotion.current
                     val bgArgb = MaterialTheme.colorScheme.background.toArgb()
+                    val darkFraction = LocalDarkFraction.current.value
                     SideEffect {
                         window.decorView.setBackgroundColor(bgArgb)
                         val insets = WindowCompat.getInsetsController(window, view)
-                        insets.isAppearanceLightStatusBars = !isDark
-                        insets.isAppearanceLightNavigationBars = !isDark
+                        val lightBars = darkFraction < 0.5f
+                        insets.isAppearanceLightStatusBars = lightBars
+                        insets.isAppearanceLightNavigationBars = lightBars
+                    }
+                    androidx.compose.runtime.LaunchedEffect(settings.themeMode) {
+                        syncApplicationNightMode(settings.themeMode)
                     }
 
-                    BackHandler(enabled = route !is Route.Gallery) {
-                        route = route.back()
+                    val backProgress = remember { Animatable(0f) }
+                    var backEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+                    var committedBackProgress by remember { mutableFloatStateOf(0f) }
+                    var committedBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+                    PredictiveBackHandler(enabled = route !is Route.Gallery) { progressFlow ->
+                        try {
+                            progressFlow.collect { event ->
+                                backEdge = event.swipeEdge
+                                if (!effectiveReducedMotion) {
+                                    backProgress.snapTo(event.progress.coerceIn(0f, 1f))
+                                }
+                            }
+                            committedBackProgress = if (effectiveReducedMotion) 0f else backProgress.value
+                            committedBackEdge = backEdge
+                            route = route.back()
+                            backProgress.snapTo(0f)
+                        } catch (_: CancellationException) {
+                            if (effectiveReducedMotion) backProgress.snapTo(0f)
+                            else backProgress.animateTo(0f, FolioMotion.settle)
+                        }
                     }
 
+                    val galleryGridState = rememberLazyGridState()
+                    FolioSheetHost {
+                    SharedTransitionLayout {
                     AnimatedContent(
                         targetState = route,
                         transitionSpec = {
-                            if (settings.reducedMotion) {
+                            if (effectiveReducedMotion) {
                                 fadeIn(tween(1)) togetherWith fadeOut(tween(1))
                             } else {
-                                (fadeIn(tween(220)) + scaleIn(initialScale = 0.96f, animationSpec = tween(240)))
-                                    .togetherWith(fadeOut(tween(160)))
+                                val alphaSpring = spring<Float>(dampingRatio = 1.0f, stiffness = 750f)
+                                val spatialSpring = spring<Float>(dampingRatio = 0.92f, stiffness = 580f)
+                                val entering = targetState !is Route.Gallery
+                                val enter = fadeIn(alphaSpring) + scaleIn(
+                                    initialScale = if (entering) 0.96f else 1.02f,
+                                    animationSpec = spatialSpring,
+                                )
+                                val exit = fadeOut(alphaSpring) + scaleOut(
+                                    targetScale = if (entering) 0.985f else 0.94f,
+                                    animationSpec = spatialSpring,
+                                )
+                                enter togetherWith exit
                             }
                         },
                         label = "routeTransition",
                     ) { r ->
                         // An outgoing screen can still receive a release before the next frame.
                         fun navigate(next: Route) {
-                            if (route == r) route = next
+                            if (route == r) {
+                                committedBackProgress = 0f
+                                route = next
+                            }
                         }
 
-                        when (r) {
-                            Route.Gallery -> GalleryScreen(
-                                storage = storage,
-                                onOpenGame = { game, daily ->
-                                    navigate(Route.Play(game, if (daily) LocalDate.now().toString() else null))
+                        CompositionLocalProvider(
+                            LocalSharedTransitionScope provides this@SharedTransitionLayout,
+                            LocalAnimatedVisibilityScope provides this@AnimatedContent,
+                        ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val isCurrentRoute = r == route
+                                    val p = when {
+                                        r is Route.Gallery || effectiveReducedMotion -> 0f
+                                        isCurrentRoute -> backProgress.value
+                                        else -> committedBackProgress
+                                    }
+                                    if (p > 0f) {
+                                        val s = 1f - 0.10f * p
+                                        scaleX = s
+                                        scaleY = s
+                                        val edge = if (isCurrentRoute) backEdge else committedBackEdge
+                                        val dir = if (edge == BackEventCompat.EDGE_RIGHT) -1f else 1f
+                                        translationX = dir * 8.dp.toPx() * p
+                                    }
                                 },
-                                onOpenTutorial = { game -> navigate(Route.Tutorial(game)) },
-                            )
-                            is Route.Play -> PlayScreen(
-                                showcase = r.game,
-                                startDailyDate = r.dailyDate,
-                                isDark = isDark,
-                                storage = storage,
-                                haptics = haptics,
-                                sound = sound,
-                                onBack = { navigate(Route.Gallery) },
-                                onOpenTutorial = { date -> navigate(Route.Tutorial(r.game, r.copy(dailyDate = date))) },
-                                isCurrent = { route == r },
-                            )
-                            is Route.Tutorial -> TutorialScreen(
-                                showcase = r.game,
-                                isDark = isDark,
-                                storage = storage,
-                                haptics = haptics,
-                                sound = sound,
-                                onBack = { navigate(r.back()) },
-                                onStartPlaying = { navigate(r.origin ?: Route.Play(r.game)) },
-                                isCurrent = { route == r },
-                            )
+                        ) {
+                            when (r) {
+                                Route.Gallery -> GalleryScreen(
+                                    storage = storage,
+                                    onOpenGame = { game, daily ->
+                                        navigate(Route.Play(game, if (daily) LocalDate.now().toString() else null))
+                                    },
+                                    onOpenTutorial = { game -> navigate(Route.Tutorial(game)) },
+                                    gridState = galleryGridState,
+                                )
+                                is Route.Play -> PlayScreen(
+                                    showcase = r.game,
+                                    startDailyDate = r.dailyDate,
+                                    isDark = isDark,
+                                    storage = storage,
+                                    haptics = haptics,
+                                    sound = sound,
+                                    onBack = { navigate(Route.Gallery) },
+                                    onOpenTutorial = { date -> navigate(Route.Tutorial(r.game, r.copy(dailyDate = date))) },
+                                    isCurrent = { route == r },
+                                )
+                                is Route.Tutorial -> TutorialScreen(
+                                    showcase = r.game,
+                                    isDark = isDark,
+                                    storage = storage,
+                                    haptics = haptics,
+                                    sound = sound,
+                                    onBack = { navigate(r.back()) },
+                                    onStartPlaying = { navigate(r.origin ?: Route.Play(r.game)) },
+                                    isCurrent = { route == r },
+                                )
+                            }
+                        }
                         }
                     }
+                    }
+                    }
+                }
                 }
             }
         }
@@ -193,21 +294,32 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        val currentDisplay = window.decorView.display ?: return
+    private fun resolveLaunchGlassOverride(): GlassTierOverride {
+        val allowOverride = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && applicationInfo.isProfileableByShell)
+        if (!allowOverride) return GlassTierOverride.AUTO
+        val raw = intent?.getStringExtra("glassTierOverride") ?: return GlassTierOverride.AUTO
+        return runCatching { GlassTierOverride.valueOf(raw.uppercase(Locale.US)) }
+            .getOrDefault(GlassTierOverride.AUTO)
+    }
 
-        val cur = currentDisplay.mode
-        val best = currentDisplay.supportedModes
-            .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
-            .maxByOrNull { it.refreshRate }
-            ?: return
-
-        if (best.modeId != cur.modeId) {
-            val attrs = window.attributes
-            attrs.preferredDisplayModeId = best.modeId
-            window.attributes = attrs
+    private fun applyStartingWindowTheme(mode: ThemeMode) {
+        when (mode) {
+            ThemeMode.LIGHT -> setTheme(R.style.Theme_LogicFolio_Light)
+            ThemeMode.DARK -> setTheme(R.style.Theme_LogicFolio_Dark)
+            ThemeMode.SYSTEM -> Unit
         }
+    }
+
+    private fun syncApplicationNightMode(mode: ThemeMode) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val manager = getSystemService(UiModeManager::class.java) ?: return
+        val target = when (mode) {
+            ThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO
+            ThemeMode.DARK -> UiModeManager.MODE_NIGHT_YES
+            ThemeMode.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+        }
+        runCatching { manager.setApplicationNightMode(target) }
     }
 }
 

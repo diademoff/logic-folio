@@ -38,6 +38,7 @@ class Midend private constructor(
     data class Entry(val state: Game.State, val move: String?, val type: MoveType)
 
     val state: Game.State get() = entries[statePos - 1].state
+    val historyCount: Int get() = entries.size
     val isSolution: Boolean get() = entries[statePos - 1].type == MoveType.SOLVE
     val isAtStart: Boolean
         get() {
@@ -328,6 +329,25 @@ class Midend private constructor(
         val seconds = elapsed.toInt()
         val minutes = seconds / 60
         return "[$minutes:${(seconds % 60).toString().padStart(2, '0')}] $text"
+    }
+
+    /** Game status line without the midend `[m:ss] ` clock prefix (UI renders elapsed separately). */
+    fun gameStatusText(): String = game.statusText(state, ui)
+
+    /** Seeks smoothly to 1-based [targetPos] in [entries] via canonical [undo]/[redo] steps. */
+    fun seekToStatePos(targetPos: Int): Boolean {
+        val clamped = targetPos.coerceIn(1, entries.size)
+        if (clamped == statePos) return false
+        var changed = false
+        while (statePos > clamped && canUndo) {
+            if (!undo()) break
+            changed = true
+        }
+        while (statePos < clamped && canRedo) {
+            if (!redo()) break
+            changed = true
+        }
+        return changed
     }
 
     /**

@@ -39,12 +39,11 @@ class SessionRecoveryTest {
         with(fixture) {
             loadLesson()
             val before = assertNotNull(controller.exportSgtp())
-            val image = assertNotNull(controller.backingBitmap)
+            assertTrue(controller.vectorSink.batchCount > 0)
             controller.onStop()
-            assertNull(controller.backingBitmap)
+            assertEquals(0, controller.vectorSink.batchCount)
             controller.onResume()
-            val next = assertNotNull(controller.backingBitmap)
-            assertTrue(image !== next)
+            assertTrue(controller.vectorSink.batchCount > 0)
             assertEquals(before, controller.exportSgtp())
         }
     }

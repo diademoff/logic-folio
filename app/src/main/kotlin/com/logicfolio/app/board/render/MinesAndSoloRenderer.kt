@@ -50,12 +50,14 @@ internal fun DrawScope.drawMinesBoard(
     val maxDiag = snap.width + snap.height
     val gap = (tileSize * 0.055f).coerceAtLeast(1.5f)
     val cellRadius = CornerRadius(tileSize * 0.18f, tileSize * 0.18f)
-    val flagPath = Path()
+    val openStroke = BoardStrokeCache.stroke((tileSize * 0.028f).coerceAtLeast(1f))
+    val errorStroke = BoardStrokeCache.stroke((tileSize * 0.06f).coerceAtLeast(2f))
+    val flagPath = textPainter.scratchPath
 
     for (y in 0 until snap.height) {
         for (x in 0 until snap.width) {
             val idx = y * snap.width + x
-            val v = snap.cells[idx]
+            val v = anim.effectiveMinesCell(idx, snap.cells[idx], nowMs)
             val bx = border + x * tileSize
             val by = border + y * tileSize
             val cx = bx + tileSize * 0.5f
@@ -117,31 +119,44 @@ internal fun DrawScope.drawMinesBoard(
                     }
                 }
             } else {
-                // Opened recessed tile
-                val fill = when {
-                    v == 65 -> theme.errorSoft
-                    snap.wrongNumber[idx] -> theme.errorSoft
-                    else -> theme.boardCard
+                // Opened recessed ground: empty cells (v == 0) dissolve cleanly into the tray
+                // with zero border noise; only numbered clues and errors carry subtle framing.
+                val isErrorCell = snap.wrongNumber[idx] || v == 65
+                if (isErrorCell) {
+                    drawRoundRect(
+                        color = theme.errorSoft,
+                        topLeft = tl,
+                        size = Size(size, size),
+                        cornerRadius = cellRadius,
+                    )
+                    drawRoundRect(
+                        color = theme.error,
+                        topLeft = tl,
+                        size = Size(size, size),
+                        cornerRadius = cellRadius,
+                        style = errorStroke,
+                    )
+                } else if (v != 0) {
+                    drawRoundRect(
+                        color = theme.boardCard,
+                        topLeft = tl,
+                        size = Size(size, size),
+                        cornerRadius = cellRadius,
+                    )
+                    drawRoundRect(
+                        color = theme.gridLine.copy(alpha = 0.28f),
+                        topLeft = tl,
+                        size = Size(size, size),
+                        cornerRadius = cellRadius,
+                        style = openStroke,
+                    )
                 }
-                drawRoundRect(
-                    color = fill,
-                    topLeft = tl,
-                    size = Size(size, size),
-                    cornerRadius = cellRadius,
-                )
-                drawRoundRect(
-                    color = theme.gridLine.copy(alpha = 0.72f),
-                    topLeft = tl,
-                    size = Size(size, size),
-                    cornerRadius = cellRadius,
-                    style = Stroke(width = (tileSize * 0.028f).coerceAtLeast(1f)),
-                )
 
                 when {
                     v in 1..8 -> {
                         val baseColor = if (snap.wrongNumber[idx]) theme.error else theme.mineNumbers[v - 1]
                         val alpha = if (snap.satisfied[idx]) 0.64f else 1f
-                        textPainter.drawCentered(this, v.toString(), cx, cy, size * 0.58f, baseColor.copy(alpha = alpha))
+                        textPainter.drawCentered(this, BoardTextPainter.smallInt(v), cx, cy, size * 0.58f, baseColor.copy(alpha = alpha))
                     }
                     v == 64 || v == 65 -> { // Crisp geometric naval mine
                         val mineColor = if (v == 65) theme.error else theme.ink
@@ -253,7 +268,7 @@ internal fun DrawScope.drawSoloBoard(
         topLeft = Offset(border, border),
         size = Size(boardSide, boardSide),
         cornerRadius = cardRadius,
-        style = Stroke(width = thickW),
+        style = BoardStrokeCache.stroke(thickW),
     )
 
     if (selIdx >= 0) {
@@ -317,7 +332,7 @@ private fun DrawScope.drawSoloSelection(center: Offset, tile: Float, width: Floa
             topLeft = Offset(center.x - edge, center.y - edge),
             size = Size(tile - width, tile - width),
             cornerRadius = CornerRadius(tile * 0.12f, tile * 0.12f),
-            style = Stroke(width = width),
+            style = BoardStrokeCache.stroke(width),
         )
         return
     }

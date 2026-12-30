@@ -155,7 +155,7 @@ class PlayChromeLayoutTest {
     fun largeFlipPresetLeavesRoomForTheTimer() {
         show(backend = "flip")
         assertFullLine("Переворот")
-        assertFullLine("3×3 Crosses ▾")
+        assertFullLine("3×3 Кресты ▾")
         assertFullLine("1:18")
     }
 

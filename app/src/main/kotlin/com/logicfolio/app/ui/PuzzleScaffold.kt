@@ -26,7 +26,7 @@ internal fun PuzzleScaffold(
     aboveBoard: @Composable ColumnScope.(sideHeight: Dp?) -> Unit,
     belowBoard: @Composable ColumnScope.() -> Unit = {},
     sideScrollKey: Int = 0,
-    board: @Composable ColumnScope.() -> Unit,
+    board: @Composable ColumnScope.(sideBySide: Boolean) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sideBySide = maxHeight < 480.dp && maxWidth > maxHeight
@@ -41,7 +41,7 @@ internal fun PuzzleScaffold(
                     .coerceAtLeast(0.dp)
                 val scroll = key(sideScrollKey) { rememberScrollState() }
                 Row(content) {
-                    Column(Modifier.weight(1f).fillMaxHeight(), content = board)
+                    Column(Modifier.weight(1f).fillMaxHeight()) { board(true) }
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll)) {
                         aboveBoard(sideHeight)
                         belowBoard()
@@ -51,7 +51,7 @@ internal fun PuzzleScaffold(
             } else {
                 Column(content) {
                     aboveBoard(null)
-                    board()
+                    board(false)
                     belowBoard()
                 }
             }

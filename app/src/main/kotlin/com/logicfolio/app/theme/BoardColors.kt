@@ -37,6 +37,7 @@ data class BoardVisualTheme(
     val errorSoft: Color,
     val trunk: Color,
     val mineNumbers: List<Color>,
+    val floodColors: List<Color>,
     val scrim: Color,
 )
 
@@ -55,8 +56,8 @@ object BoardVisualThemes {
         tileSelected = Color(0xFFF8DFD8),
         tilePeerHighlight = Color(0xFFF3ECE1),
         tileSameValue = Color(0xFFE0ECF6),
-        gridLine = Color(0xFFD2C7B5),
-        gridLineStrong = Color(0xFF5A5147),
+        gridLine = Color(0xFF918574),
+        gridLineStrong = Color(0xFF4F473E),
         ink = Color(0xFF1F1C18),
         inkMuted = Color(0xFF8C8274),
         accent = Color(0xFFC84B31),
@@ -71,58 +72,126 @@ object BoardVisualThemes {
         errorSoft = Color(0xFFFADADA),
         trunk = Color(0xFF7B563A),
         mineNumbers = listOf(
-            Color(0xFF2B5B84), // 1
-            Color(0xFF256E48), // 2
-            Color(0xFFC84B31), // 3
-            Color(0xFF5D3F84), // 4
-            Color(0xFF9C3226), // 5
-            Color(0xFF1D7474), // 6
-            Color(0xFF3A3530), // 7
-            Color(0xFF6B655D), // 8
+            Color(0xFF3E5A78), // 1 - warm slate-indigo
+            Color(0xFF2D6B4F), // 2 - warm botanical sage
+            Color(0xFFC4452B), // 3 - editorial terracotta
+            Color(0xFF6B4278), // 4 - deep plum
+            Color(0xFF9C3226), // 5 - crimson umber
+            Color(0xFF246B6E), // 6 - deep petrol
+            Color(0xFF2E2A25), // 7 - warm charcoal ink
+            Color(0xFF6B655D), // 8 - warm stone
+        ),
+        floodColors = listOf(
+            Color(0xFFD14B38), // 0 terracotta red
+            Color(0xFFE3B23C), // 1 saffron gold
+            Color(0xFF3D8C63), // 2 botanical emerald
+            Color(0xFF426E99), // 3 slate cobalt
+            Color(0xFFE07A3D), // 4 burnt tangerine
+            Color(0xFF845596), // 5 dusty plum
+            Color(0xFF8C6244), // 6 warm umber
+            Color(0xFF5FA6BD), // 7 mist cyan
+            Color(0xFF7FA858), // 8 olive moss
+            Color(0xFFC96A8B), // 9 antique rose
         ),
         scrim = Color(0x261F1C18),
     )
 
     val Dark = BoardVisualTheme(
         isDark = true,
-        canvasBg = Color(0xFF17140F),
-        boardCard = Color(0xFF211D17),
-        boardShadow = Color(0x52000000),
-        tileRaised = Color(0xFF312B22),
-        tileRaisedTop = Color(0xFF3D362B),
-        tileShadow = Color(0x5A0A0805),
-        tileWell = Color(0xFF1A1611),
-        tileLocked = Color(0xFF2A251D),
-        tileSelected = Color(0xFF47251D),
-        tilePeerHighlight = Color(0xFF29241C),
-        tileSameValue = Color(0xFF1E374D),
-        gridLine = Color(0xFF3C352B),
-        gridLineStrong = Color(0xFF9A8F80),
+        canvasBg = Color(0xFF12100E),
+        boardCard = Color(0xFF1C1916),
+        boardShadow = Color(0x66000000),
+        tileRaised = Color(0xFF322D27),
+        tileRaisedTop = Color(0xFF3E3831),
+        tileShadow = Color(0x6E070605),
+        tileWell = Color(0xFF151210),
+        tileLocked = Color(0xFF26221D),
+        tileSelected = Color(0xFF4D261D),
+        tilePeerHighlight = Color(0xFF25211C),
+        tileSameValue = Color(0xFF1F364B),
+        gridLine = Color(0xFF5E564C),
+        gridLineStrong = Color(0xFFA89E91),
         ink = Color(0xFFF3ECE1),
-        inkMuted = Color(0xFF8C8173),
+        inkMuted = Color(0xFF8E8477),
         accent = Color(0xFFEA7E63),
         accentSoft = Color(0xFF4E241A),
-        indigo = Color(0xFF72B0E8),
-        indigoSoft = Color(0xFF1D3952),
-        sage = Color(0xFF70CC9A),
-        sageSoft = Color(0xFF1A3D2A),
-        amber = Color(0xFFE8B454),
-        amberSoft = Color(0xFF423418),
+        indigo = Color(0xFF84B0DC),
+        indigoSoft = Color(0xFF1D364D),
+        sage = Color(0xFF76C498),
+        sageSoft = Color(0xFF193B28),
+        amber = Color(0xFFE6B357),
+        amberSoft = Color(0xFF423318),
         error = Color(0xFFEF6B6B),
         errorSoft = Color(0xFF4F1B1B),
         trunk = Color(0xFFA87D58),
         mineNumbers = listOf(
-            Color(0xFF78B7F0), // 1
-            Color(0xFF70CC9A), // 2
-            Color(0xFFEA7E63), // 3
-            Color(0xFFB993E0), // 4
-            Color(0xFFEF6B6B), // 5
-            Color(0xFF5FC2C2), // 6
-            Color(0xFFF3ECE1), // 7
-            Color(0xFFA8A095), // 8
+            Color(0xFF8FB4D9), // 1 - warm mist-slate
+            Color(0xFF82C49E), // 2 - warm sage
+            Color(0xFFEA8467), // 3 - warm terracotta
+            Color(0xFFC19AD9), // 4 - muted plum
+            Color(0xFFEB7575), // 5 - coral crimson
+            Color(0xFF6FBAC0), // 6 - soft petrol
+            Color(0xFFF3ECE1), // 7 - warm ivory ink
+            Color(0xFFA69E93), // 8 - warm stone
+        ),
+        floodColors = listOf(
+            Color(0xFFE36B58), // 0 terracotta red
+            Color(0xFFECC15B), // 1 saffron gold
+            Color(0xFF5FB084), // 2 botanical emerald
+            Color(0xFF6B97C4), // 3 slate cobalt
+            Color(0xFFEB9359), // 4 burnt tangerine
+            Color(0xFFA97EBD), // 5 dusty plum
+            Color(0xFFB08565), // 6 warm umber
+            Color(0xFF7CC0D6), // 7 mist cyan
+            Color(0xFF9AC274), // 8 olive moss
+            Color(0xFFDC87A5), // 9 antique rose
         ),
         scrim = Color(0x420A0805),
     )
 
     fun of(isDark: Boolean): BoardVisualTheme = if (isDark) Dark else Light
+
+    fun lerp(darkFraction: Float): BoardVisualTheme {
+        val t = darkFraction.coerceIn(0f, 1f)
+        if (t <= 0.001f) return Light
+        if (t >= 0.999f) return Dark
+        val a = Light
+        val b = Dark
+        return BoardVisualTheme(
+            isDark = t >= 0.5f,
+            canvasBg = androidx.compose.ui.graphics.lerp(a.canvasBg, b.canvasBg, t),
+            boardCard = androidx.compose.ui.graphics.lerp(a.boardCard, b.boardCard, t),
+            boardShadow = androidx.compose.ui.graphics.lerp(a.boardShadow, b.boardShadow, t),
+            tileRaised = androidx.compose.ui.graphics.lerp(a.tileRaised, b.tileRaised, t),
+            tileRaisedTop = androidx.compose.ui.graphics.lerp(a.tileRaisedTop, b.tileRaisedTop, t),
+            tileShadow = androidx.compose.ui.graphics.lerp(a.tileShadow, b.tileShadow, t),
+            tileWell = androidx.compose.ui.graphics.lerp(a.tileWell, b.tileWell, t),
+            tileLocked = androidx.compose.ui.graphics.lerp(a.tileLocked, b.tileLocked, t),
+            tileSelected = androidx.compose.ui.graphics.lerp(a.tileSelected, b.tileSelected, t),
+            tilePeerHighlight = androidx.compose.ui.graphics.lerp(a.tilePeerHighlight, b.tilePeerHighlight, t),
+            tileSameValue = androidx.compose.ui.graphics.lerp(a.tileSameValue, b.tileSameValue, t),
+            gridLine = androidx.compose.ui.graphics.lerp(a.gridLine, b.gridLine, t),
+            gridLineStrong = androidx.compose.ui.graphics.lerp(a.gridLineStrong, b.gridLineStrong, t),
+            ink = androidx.compose.ui.graphics.lerp(a.ink, b.ink, t),
+            inkMuted = androidx.compose.ui.graphics.lerp(a.inkMuted, b.inkMuted, t),
+            accent = androidx.compose.ui.graphics.lerp(a.accent, b.accent, t),
+            accentSoft = androidx.compose.ui.graphics.lerp(a.accentSoft, b.accentSoft, t),
+            indigo = androidx.compose.ui.graphics.lerp(a.indigo, b.indigo, t),
+            indigoSoft = androidx.compose.ui.graphics.lerp(a.indigoSoft, b.indigoSoft, t),
+            sage = androidx.compose.ui.graphics.lerp(a.sage, b.sage, t),
+            sageSoft = androidx.compose.ui.graphics.lerp(a.sageSoft, b.sageSoft, t),
+            amber = androidx.compose.ui.graphics.lerp(a.amber, b.amber, t),
+            amberSoft = androidx.compose.ui.graphics.lerp(a.amberSoft, b.amberSoft, t),
+            error = androidx.compose.ui.graphics.lerp(a.error, b.error, t),
+            errorSoft = androidx.compose.ui.graphics.lerp(a.errorSoft, b.errorSoft, t),
+            trunk = androidx.compose.ui.graphics.lerp(a.trunk, b.trunk, t),
+            mineNumbers = List(a.mineNumbers.size) { i ->
+                androidx.compose.ui.graphics.lerp(a.mineNumbers[i], b.mineNumbers[i], t)
+            },
+            floodColors = List(a.floodColors.size) { i ->
+                androidx.compose.ui.graphics.lerp(a.floodColors[i], b.floodColors[i], t)
+            },
+            scrim = androidx.compose.ui.graphics.lerp(a.scrim, b.scrim, t),
+        )
+    }
 }

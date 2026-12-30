@@ -189,6 +189,23 @@ data class GalaxiesSnapshot(
     override val progress: Float,
 ) : GameBoardSnapshot
 
+data class FloodSnapshot(
+    val width: Int,
+    val height: Int,
+    val colours: Int,
+    val grid: IntArray,
+    /** BFS-connected flooded region starting at (0, 0). */
+    val flooded: BooleanArray,
+    val moves: Int,
+    val movelimit: Int,
+    val solnNextColour: Int,
+    val cursorX: Int,
+    val cursorY: Int,
+    val cursorVisible: Boolean,
+    override val completed: Boolean,
+    override val progress: Float,
+) : GameBoardSnapshot
+
 object BoardSnapshotFactory {
 
     fun capture(game: Game, state: Game.State, ui: Game.Ui, tileSize: Int): GameBoardSnapshot? =
@@ -202,8 +219,56 @@ object BoardSnapshotFactory {
             is Tents.State -> captureTents(state)
             is Slant.State -> captureSlant(state)
             is Galaxies.State -> captureGalaxies(state, ui as Galaxies.Ui, tileSize)
+            is Flood.State -> captureFlood(state, ui as Flood.Ui)
             else -> null
         }
+
+    private fun captureFlood(s: Flood.State, ui: Flood.Ui): FloodSnapshot {
+        val w = s.width
+        val h = s.height
+        val grid = s.grid.copyOf()
+        // BFS from (0,0) to compute active flooded region coverage for accurate progress.
+        val rootCol = if (grid.isNotEmpty()) grid[0] else 0
+        val seen = BooleanArray(grid.size)
+        val queue = IntArray(grid.size)
+        var head = 0
+        var tail = 0
+        if (grid.isNotEmpty()) {
+            seen[0] = true
+            queue[tail++] = 0
+        }
+        while (head < tail) {
+            val cur = queue[head++]
+            val cx = cur % w
+            val cy = cur / w
+            fun visit(nx: Int, ny: Int) {
+                if (nx !in 0 until w || ny !in 0 until h) return
+                val ni = ny * w + nx
+                if (!seen[ni] && grid[ni] == rootCol) {
+                    seen[ni] = true
+                    queue[tail++] = ni
+                }
+            }
+            visit(cx - 1, cy); visit(cx + 1, cy); visit(cx, cy - 1); visit(cx, cy + 1)
+        }
+        val prog = if (s.complete) 1f else (tail.toFloat() / grid.size.coerceAtLeast(1)).coerceIn(0f, 0.99f)
+        val nextCol = s.soln?.moves?.getOrNull(s.solnpos) ?: -1
+        return FloodSnapshot(
+            width = w,
+            height = h,
+            colours = s.colours,
+            grid = grid,
+            flooded = seen,
+            moves = s.moves,
+            movelimit = s.movelimit,
+            solnNextColour = nextCol,
+            cursorX = ui.cx,
+            cursorY = ui.cy,
+            cursorVisible = ui.cursorVisible,
+            completed = s.complete,
+            progress = prog,
+        )
+    }
 
     private fun captureMines(s: Mines.State): MinesSnapshot {
         val w = s.width

@@ -1,5 +1,6 @@
 package com.logicfolio.app.tutorial
 
+import android.graphics.Typeface
 import android.os.SystemClock
 import android.view.View
 import androidx.compose.runtime.getValue
@@ -8,10 +9,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import com.logicfolio.app.audio.PuzzleSoundEngine
-import com.logicfolio.app.board.RetainedDrawSink
 import com.logicfolio.app.board.SpokenBoardDiff
 import com.logicfolio.app.board.UnitEffectKind
 import com.logicfolio.app.board.UnitVisualEffect
+import com.logicfolio.app.board.VectorDrawSink
 import com.logicfolio.app.board.computeCrispTileSize
 import com.logicfolio.app.haptics.PuzzleHapticsEngine
 import com.logicfolio.app.session.ActiveStroke
@@ -53,7 +54,9 @@ class TutorialSessionController(
 ) {
     private val game = showcase.game
     private val lesson = showcase.tutorial
-    private val sink = RetainedDrawSink(initialPalette)
+    val vectorSink = VectorDrawSink()
+    val lightPalette: ResolvedBoardPalette = showcase.paletteMapper.resolve(game, false)
+    val darkPalette: ResolvedBoardPalette = showcase.paletteMapper.resolve(game, true)
     private var midend: Midend = Midend.fromGameId(game, lesson.frozenGameId)
     private var checkpoint: SgtpSave = midend.serialise()
     private var freeFinishEntryPos: Int = 1
@@ -72,6 +75,7 @@ class TutorialSessionController(
         private set
     var backingBitmap by mutableStateOf<ImageBitmap?>(null)
         private set
+    val previousThemeBitmap: ImageBitmap? = null
     var boardSnapshot by mutableStateOf<GameBoardSnapshot?>(null)
         private set
     var frameVersion by mutableIntStateOf(0)
@@ -167,11 +171,9 @@ class TutorialSessionController(
         refreshSpotlights()
     }
 
-    fun updatePalette(newPalette: ResolvedBoardPalette) {
-        sink.updatePalette(newPalette)
-        midend.forceRedraw()
-        render(diffJuice = false, view = null)
-    }
+    fun updateBoardTypeface(sansBold: Typeface) = Unit
+
+    fun updatePalette(newPalette: ResolvedBoardPalette) = Unit
 
     fun updateViewportSize(minPx: Int) {
         if (minPx <= 0 || kotlin.math.abs(minPx - viewportMinPx) < 48) return
@@ -186,7 +188,7 @@ class TutorialSessionController(
         val size = game.computeSize(midend.params, midend.ui, ts)
         midend.freeDrawState()
         boardGeometry = BoardGeometry(ts, 0, 0, size.width, size.height)
-        sink.updateTileScale(ts)
+        vectorSink.updateTileScale(ts)
         midend.forceRedraw()
         render(diffJuice = false, view = null)
     }
@@ -312,13 +314,13 @@ class TutorialSessionController(
 
     fun onResume() {
         paused = false
-        if (backingBitmap == null && boardSnapshot == null) rebuildSurfaceForViewport(viewportMinPx)
+        if (vectorSink.batchCount == 0 && boardSnapshot == null) rebuildSurfaceForViewport(viewportMinPx)
     }
 
     fun dispose() {
         midend.freeDrawState()
         backingBitmap = null
-        sink.release()
+        vectorSink.clear()
     }
 
     private fun recordGentleMiss(view: View) {
@@ -415,15 +417,15 @@ class TutorialSessionController(
         val snap = BoardSnapshotFactory.capture(game, midend.state, midend.ui, ts)
         boardSnapshot = snap
         if (snap == null) {
-            if (sink.ensureSurface(size.width, size.height)) midend.forceRedraw()
-            val ds = midend.ensureDrawState(ts, sink)
+            if (vectorSink.ensureSurface(size.width, size.height)) midend.forceRedraw()
+            val ds = midend.ensureDrawState(ts, vectorSink)
             val first = midend.takeFirstDraw()
-            sink.startDraw()
-            if (first) sink.rect(0, 0, size.width, size.height, 0)
-            game.redraw(midend.state, midend.ui, ds, sink, ts)
-            if (first) sink.update(0, 0, size.width, size.height)
-            sink.endDraw()
-            backingBitmap = sink.imageBitmap
+            vectorSink.startDraw()
+            if (first) vectorSink.rect(0, 0, size.width, size.height, 0)
+            game.redraw(midend.state, midend.ui, ds, vectorSink, ts)
+            if (first) vectorSink.update(0, 0, size.width, size.height)
+            vectorSink.endDraw()
+            backingBitmap = null
         }
         frameVersion++
 

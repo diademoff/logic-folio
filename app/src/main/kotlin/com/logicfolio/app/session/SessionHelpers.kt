@@ -8,6 +8,7 @@ import com.logicfolio.app.board.RetainedDrawSink
 import com.logicfolio.app.board.SpokenBoardDiff
 import com.logicfolio.app.board.UnitEffectKind
 import com.logicfolio.app.board.UnitVisualEffect
+import com.logicfolio.app.board.VectorDrawSink
 import com.logicfolio.app.haptics.PuzzleHapticsEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -95,6 +96,23 @@ internal fun tryMinesAutoChord(
     return true
 }
 
+internal fun renderVectorBoard(
+    game: Game,
+    m: Midend,
+    sink: VectorDrawSink,
+    ts: Int,
+    size: Size,
+) {
+    val ds = m.ensureDrawState(ts, sink)
+    val first = m.takeFirstDraw()
+    sink.startDraw()
+    if (first) sink.rect(0, 0, size.width, size.height, 0)
+    game.redraw(m.state, m.ui, ds, sink, ts)
+    if (game.wantsStatusBar) sink.status(m.gameStatusText())
+    if (first) sink.update(0, 0, size.width, size.height)
+    sink.endDraw()
+}
+
 internal fun renderFallbackBitmap(
     game: Game,
     m: Midend,
@@ -125,7 +143,9 @@ internal fun emitMoveFeedback(
     view: View?,
     haptics: PuzzleHapticsEngine,
     sound: PuzzleSoundEngine,
+    isUndo: Boolean = false,
 ): Pair<List<UnitVisualEffect>?, Int> {
+    if (isUndo) sound.resetCombo()
     val diff = SpokenBoardDiff.diff(prevSpoken, nextSpoken)
     if (diff.newConflicts.isNotEmpty()) {
         if (view != null) haptics.playError(view, hapticsOn)
@@ -138,11 +158,16 @@ internal fun emitMoveFeedback(
         if (view != null) {
             when {
                 isDragTick -> haptics.playDragTick(view, hapticsOn)
-                isSecondary -> haptics.playSecondaryMark(view, hapticsOn)
+                isSecondary || isUndo -> haptics.playSecondaryMark(view, hapticsOn)
                 else -> haptics.playMoveCommit(view, hapticsOn)
             }
         }
         val streak = when {
+            isUndo -> {
+                sound.resetCombo()
+                sound.playKeyUp(soundOn)
+                0
+            }
             isSecondary -> {
                 sound.playSecondary(soundOn)
                 -1
@@ -163,6 +188,8 @@ data class HudSnapshot(
     val canUndo: Boolean = false,
     val canRestart: Boolean = false,
     val canRedo: Boolean = false,
+    val historyPos: Int = 1,
+    val historyCount: Int = 1,
     val canHint: Boolean = false,
     val canSolve: Boolean = false,
     val solutionShown: Boolean = false,
@@ -173,7 +200,7 @@ data class HudSnapshot(
     val progress: Float = 0f,
     val comboStreak: Int = 0,
     val winTrigger: Int = 0,
-    val elapsedSeconds: Int = 0,
+    private val storedElapsedSeconds: Int = 0,
     val gameId: String = "",
     val presetTitle: String = "",
     val isDaily: Boolean = false,
@@ -181,7 +208,10 @@ data class HudSnapshot(
     val keyRequest: KeyRequest? = null,
     val hintMessage: String? = null,
     val errorBanner: String? = null,
-)
+    internal val elapsedProvider: (() -> Int)? = null,
+) {
+    val elapsedSeconds: Int get() = elapsedProvider?.invoke() ?: storedElapsedSeconds
+}
 
 internal fun PuzzleSessionController.positionHud(
     m: Midend,
@@ -210,6 +240,8 @@ internal fun PuzzleSessionController.positionHud(
         canUndo = m.canUndo && !inStroke,
         canRestart = !m.isAtStart && !inStroke,
         canRedo = m.canRedo && !inStroke,
+        historyPos = m.statePos,
+        historyCount = m.historyCount,
         canSolve = solverAvailable && !hasGuide,
         guidedSolution = game === Flood || game === Inertia || game === Flip,
         solutionShown = status != 0 && m.isSolution || status == 1 && when (val state = m.state) {
@@ -224,7 +256,7 @@ internal fun PuzzleSessionController.positionHud(
         canHint = canSuggest || (canPlay && nextSpoken.units.any { SPOKEN_WRONG in it.text }),
         status = status,
         mineTriggered = (m.state as? Mines.State)?.dead == true,
-        statusText = m.statusText(),
+        statusText = m.gameStatusText(),
         progress = if (status == 1) 1f else m.boardProgress(boardSnapshot),
         comboStreak = combo,
         winTrigger = if (celebrate) hud.winTrigger + 1 else hud.winTrigger,

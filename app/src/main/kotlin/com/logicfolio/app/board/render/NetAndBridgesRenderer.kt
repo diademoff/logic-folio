@@ -44,6 +44,9 @@ internal fun DrawScope.drawNetBoard(
     val glowW = wireW * 2.0f
     val maxDiag = snap.width + snap.height
     val sourcePulse = anim.netSourcePulse(nowMs)
+    val normalTileStroke = BoardStrokeCache.stroke((tileSize * 0.025f).coerceAtLeast(1f))
+    val cursorTileStroke = BoardStrokeCache.stroke((tileSize * 0.045f).coerceAtLeast(1.5f))
+    val endpointStroke = BoardStrokeCache.stroke(wireW * 0.55f)
 
     for (gy in 0 until snap.height) {
         for (gx in 0 until snap.width) {
@@ -88,7 +91,7 @@ internal fun DrawScope.drawNetBoard(
                 topLeft = tl,
                 size = Size(size, size),
                 cornerRadius = tileRadius,
-                style = Stroke(width = (tileSize * if (cursor) 0.045f else 0.025f).coerceAtLeast(1f)),
+                style = if (cursor) cursorTileStroke else normalTileStroke,
             )
 
             // Subtle corner lock pins
@@ -117,6 +120,9 @@ internal fun DrawScope.drawNetBoard(
                     val wrong = errors and direction != 0
                     if (powered && !wrong) {
                         drawLine(theme.indigoSoft.copy(alpha = 0.8f), Offset(cx, cy), end, glowW, StrokeCap.Butt)
+                    } else if (wrong) {
+                        // Colorblind-safe contrasting halo marks looping/conflicting arms without obscuring core ink.
+                        drawLine(theme.boardCard, Offset(cx, cy), end, wireW * 1.48f, StrokeCap.Butt)
                     }
                     drawLine(if (wrong) theme.error else wireColor, Offset(cx, cy), end, wireW, StrokeCap.Butt)
                 }
@@ -141,7 +147,7 @@ internal fun DrawScope.drawNetBoard(
                         drawCircle(theme.indigoSoft, r * 1.45f, Offset(cx, cy))
                     }
                     drawCircle(if (powered) theme.indigo else theme.tileRaised, r, Offset(cx, cy))
-                    drawCircle(wireColor, r, Offset(cx, cy), style = Stroke(width = wireW * 0.55f))
+                    drawCircle(wireColor, r, Offset(cx, cy), style = endpointStroke)
                 } else if (mask != 0) {
                     drawCircle(wireColor, wireW * 0.55f, Offset(cx, cy))
                 }
@@ -254,6 +260,8 @@ internal fun DrawScope.drawBridgesBoard(
     val radius = tileSize * 0.39f
     val maxDiag = snap.width + snap.height
     val strokeW = (tileSize * 0.055f).coerceAtLeast(2f)
+    val islandStroke = BoardStrokeCache.stroke(strokeW)
+    val markedStroke = BoardStrokeCache.stroke(strokeW * 0.6f)
 
     snap.islands.forEachIndexed { idx, isl ->
         val c = centerOf(isl.x, isl.y)
@@ -277,9 +285,9 @@ internal fun DrawScope.drawBridgesBoard(
             else -> theme.ink
         }
         drawCircle(fill, r, c)
-        drawCircle(outline, r, c, style = Stroke(width = strokeW))
+        drawCircle(outline, r, c, style = islandStroke)
         if (isl.marked) {
-            drawCircle(outline, r + tileSize * 0.075f, c, style = Stroke(width = strokeW * 0.6f))
+            drawCircle(outline, r + tileSize * 0.075f, c, style = markedStroke)
         }
         if (isl.isError) {
             val warning = c + Offset(r * 0.72f, -r * 0.72f)
@@ -292,6 +300,6 @@ internal fun DrawScope.drawBridgesBoard(
             sat || isl.marked -> theme.sage
             else -> theme.ink
         }
-        textPainter.drawCentered(this, isl.target.toString(), c.x, c.y, tileSize * 0.48f * pop, textCol)
+        textPainter.drawCentered(this, BoardTextPainter.smallInt(isl.target), c.x, c.y, tileSize * 0.48f * pop, textCol)
     }
 }

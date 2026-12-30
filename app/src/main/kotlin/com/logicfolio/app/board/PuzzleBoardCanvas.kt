@@ -17,7 +17,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -37,12 +39,16 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.logicfolio.app.board.render.BoardTextPainter
 import com.logicfolio.app.board.render.drawNativeBoard
 import com.logicfolio.app.theme.BoardVisualThemes
+import com.logicfolio.app.theme.LocalBoardTypefaces
+import com.logicfolio.app.theme.LocalDarkFraction
 import com.logicfolio.app.theme.LocalReducedMotion
 import com.logicfolio.showcase.BoardGestureStateMachine
 import com.logicfolio.showcase.BoardInputMode
@@ -67,11 +73,7 @@ import name.boyle.chris.sgtpuzzles.engine.KeyRequest
 import name.boyle.chris.sgtpuzzles.engine.SpokenBoard
 import name.boyle.chris.sgtpuzzles.engine.SpokenUnit
 
-/**
- * 120 FPS pure-vector Compose Canvas board with per-element spring physics, touch-down press
- * depth, pinch-to-zoom, rubber-band pan, touch ripples, long-press arc, tutorial gesture
- * coach, and TalkBack semantic overlay.
- */
+/** 120 FPS Canvas board with spring physics, pinch/fling camera, and TalkBack overlay. */
 @Composable
 fun PuzzleBoardCanvas(
     snapshot: GameBoardSnapshot?,
@@ -94,19 +96,31 @@ fun PuzzleBoardCanvas(
     modifier: Modifier = Modifier,
     gestureCoach: GestureCoach? = null,
     onViewportChanged: (Int) -> Unit = {},
+    onViewportBoundsChanged: ((Int, Int) -> Unit)? = null,
+    onCameraSettled: ((Float) -> Unit)? = null,
+    boardRevision: Int = 0,
     backendName: String = "",
     keyRequest: KeyRequest? = null,
     onKeyInput: ((Int) -> Unit)? = null,
     spokenInputEnabled: Boolean = !isTerminalState,
     onSpokenAction: (Float, Float, Int) -> Unit = { x, y, button -> onTap(x, y, button == Buttons.RIGHT_BUTTON) },
     hintSource: SpokenUnit? = null,
+    previousThemeBitmap: ImageBitmap? = null,
+    vectorSink: VectorDrawSink? = null,
+    lightPalette: ResolvedBoardPalette = palette,
+    darkPalette: ResolvedBoardPalette = palette,
 ) {
     val scope = rememberCoroutineScope()
     val viewConfig = LocalViewConfiguration.current
+    val density = LocalDensity.current
     val reducedMotion = LocalReducedMotion.current
-
+    val darkFractionState = LocalDarkFraction.current
     val snapshotState = rememberUpdatedState(snapshot)
     val bitmapState = rememberUpdatedState(backingBitmap)
+    val vectorState = rememberUpdatedState(vectorSink)
+    val lightPalState = rememberUpdatedState(lightPalette)
+    val darkPalState = rememberUpdatedState(darkPalette)
+    val prevBitmapState = rememberUpdatedState(previousThemeBitmap)
     val versionState = rememberUpdatedState(frameVersion)
     val terminalState = rememberUpdatedState(isTerminalState)
     val paletteState = rememberUpdatedState(palette)
@@ -124,10 +138,19 @@ fun PuzzleBoardCanvas(
     val onCommitState = rememberUpdatedState(onCommitStroke)
     val onCancelState = rememberUpdatedState(onCancelStroke)
     val onViewportState = rememberUpdatedState(onViewportChanged)
+    val onViewportBoundsState = rememberUpdatedState(onViewportBoundsChanged)
+    val onCameraSettledState = rememberUpdatedState(onCameraSettled)
 
     val animator = remember { NativeBoardAnimator() }
     val textPainter = remember { BoardTextPainter() }
-    val visualTheme = BoardVisualThemes.of(palette.isDark)
+    val boardTypefaces = LocalBoardTypefaces.current
+    SideEffect {
+        if (boardTypefaces != null) textPainter.setTypefaces(boardTypefaces.first, boardTypefaces.second)
+    }
+
+    LaunchedEffect(boardRevision) {
+        if (boardRevision > 0) animator.reset()
+    }
 
     val hasSecondaryAction = remember(backendName) {
         ShowcaseRegistry.byBackend(backendName)?.hasSecondaryAction ?: true
@@ -165,19 +188,33 @@ fun PuzzleBoardCanvas(
 
     LaunchedEffect(snapshot, reducedMotion, unitEffects, ripples, longPressPos, pressActive, hintHighlight, gestureCoach) {
         // A keyboard move can start a native animation without a touch ripple.
-        animator.onSnapshotChanged(snapshot, reducedMotion, animator.lastTapGamePos)
+        animator.onSnapshotChanged(
+            next = snapshot,
+            reducedMotion = reducedMotion,
+            tapOrigin = animator.lastTapGamePos,
+            tileSize = geometryState.value.tileSize.toFloat(),
+        )
         animClockMs = SystemClock.uptimeMillis()
         if (reducedMotion) return@LaunchedEffect
 
         val effectsEnd = if (snapshot == null) unitEffects.maxOfOrNull { it.endTimeMs } ?: 0L else 0L
         val continuousPulse = hintHighlight != null || gestureCoach != null
+        var baseFrameNs = -1L
+        var baseUptimeMs = animClockMs
         while (isActive && (
             continuousPulse || pressActive || longPressPos != null || ripples.isNotEmpty() ||
                 animator.hasActiveAnimations(animClockMs) || animClockMs < effectsEnd
             )
         ) {
-            withFrameNanos {
-                val now = SystemClock.uptimeMillis()
+            withFrameNanos { frameNs ->
+                if (baseFrameNs < 0L) {
+                    baseFrameNs = frameNs
+                    baseUptimeMs = SystemClock.uptimeMillis()
+                }
+                val now = maxOf(
+                    baseUptimeMs + (frameNs - baseFrameNs) / 1_000_000L,
+                    SystemClock.uptimeMillis(),
+                )
                 animClockMs = now
                 if (ripples.isNotEmpty() && ripples.all { now - it.createdAtMs > 360L }) {
                     ripples = emptyList()
@@ -189,23 +226,16 @@ fun PuzzleBoardCanvas(
     val scaleAnim = remember { Animatable(1f) }
     val offsetXAnim = remember { Animatable(0f) }
     val offsetYAnim = remember { Animatable(0f) }
-    val tiltXAnim = remember { Animatable(0f) }
-    val tiltYAnim = remember { Animatable(0f) }
     val shakeXAnim = remember { Animatable(0f) }
-
     LaunchedEffect(unitEffects) {
         if (!reducedMotion && unitEffects.any { it.kind == UnitEffectKind.CONFLICT }) {
-            shakeXAnim.snapTo(10f)
-            shakeXAnim.animateTo(0f, spring(dampingRatio = 0.25f, stiffness = 950f))
+            shakeXAnim.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 920f), initialVelocity = with(density) { 260.dp.toPx() })
         }
     }
-
     LaunchedEffect(boardGeometry.width, boardGeometry.height) {
         if (camera.viewport.width > 0 && boardGeometry.width > 0) {
-            camera.resize(camera.viewport, boardGeometry.width, boardGeometry.height)
-            scaleAnim.snapTo(camera.scale)
-            offsetXAnim.snapTo(camera.offsetX)
-            offsetYAnim.snapTo(camera.offsetY)
+            camera.resize(camera.viewport, boardGeometry.width, boardGeometry.height, isBitmap = false)
+            scaleAnim.snapTo(camera.scale); offsetXAnim.snapTo(camera.offsetX); offsetYAnim.snapTo(camera.offsetY)
         }
     }
 
@@ -213,11 +243,9 @@ fun PuzzleBoardCanvas(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .preferredFrameRate(if (pressActive || ripples.isNotEmpty() || longPressPos != null) FrameRateCategory.High else FrameRateCategory.Normal)
             .graphicsLayer {
-                rotationX = tiltXAnim.value
-                rotationY = tiltYAnim.value
                 translationX = shakeXAnim.value
-                cameraDistance = 16f * density
             }
             .clipToBounds()
             .onSizeChanged { newSize ->
@@ -230,10 +258,14 @@ fun PuzzleBoardCanvas(
                     }
                 }
                 val minSide = minOf(newSize.width, newSize.height)
-                if (minSide > 0) onViewportState.value(minSide)
+                if (minSide > 0) {
+                    val boundsCb = onViewportBoundsState.value
+                    if (boundsCb != null) boundsCb(newSize.width, newSize.height)
+                    else onViewportState.value(minSide)
+                }
                 val geom = geometryState.value
                 if (!camera.initialized || camera.viewport != newSize) {
-                    camera.resize(newSize, geom.width, geom.height)
+                    camera.resize(newSize, geom.width, geom.height, isBitmap = snapshotState.value == null && vectorState.value == null)
                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
                         scaleAnim.snapTo(camera.scale)
                         offsetXAnim.snapTo(camera.offsetX)
@@ -246,22 +278,6 @@ fun PuzzleBoardCanvas(
                 var lastDownPos = Offset.Zero
                 var mouseClick = false
                 var secondaryClick = false
-
-                fun triggerBoardTilt(screenPos: Offset) {
-                    if (reducedMotion || camera.viewport.width <= 0 || camera.viewport.height <= 0) return
-                    val nx = ((screenPos.x / camera.viewport.width) - 0.5f) * 2f
-                    val ny = ((screenPos.y / camera.viewport.height) - 0.5f) * 2f
-                    scope.launch {
-                        launch {
-                            tiltYAnim.snapTo((nx * 2.4f).coerceIn(-2.8f, 2.8f))
-                            tiltYAnim.animateTo(0f, spring(dampingRatio = 0.54f, stiffness = 360f))
-                        }
-                        launch {
-                            tiltXAnim.snapTo((-ny * 2.4f).coerceIn(-2.8f, 2.8f))
-                            tiltXAnim.animateTo(0f, spring(dampingRatio = 0.54f, stiffness = 360f))
-                        }
-                    }
-                }
 
                 fun spawnRipple(gamePos: Offset) {
                     if (reducedMotion) return
@@ -356,55 +372,94 @@ fun PuzzleBoardCanvas(
                 handleBoardPointers(
                     machine = machine,
                     camera = camera,
+                    isBitmap = snapshotState.value == null && vectorState.value == null,
                     onDown = { position, mouse, secondary ->
                         lastDownPos = position
                         mouseClick = mouse
                         secondaryClick = secondary
-                        if (!secondary || hasSecondaryAction) triggerBoardTilt(position)
                     },
                     send = ::send,
-                    onPinchEnd = { camera.settle(scaleAnim, offsetXAnim, offsetYAnim, scope) },
+                    onPinchEnd = {
+                        camera.settle(scaleAnim, offsetXAnim, offsetYAnim, scope, isBitmap = snapshotState.value == null && vectorState.value == null) {
+                            onCameraSettledState.value?.invoke(camera.scale / camera.fitScale)
+                        }
+                    },
+                    onPanFling = { vx, vy ->
+                        camera.fling(vx, vy, scope, reducedMotion) {
+                            onCameraSettledState.value?.invoke(camera.scale / camera.fitScale)
+                        }
+                    },
+                    onScrollZoomEnd = {
+                        onCameraSettledState.value?.invoke(camera.scale / camera.fitScale)
+                    },
                 )
             }
             .drawWithCache {
                 val reusablePath = Path()
                 val dragSource = hintSourceState.value
+                val cachedTs = geometryState.value.tileSize.toFloat().coerceAtLeast(36f)
+                val cachedStrokeW = (cachedTs * 0.055f).coerceIn(2.5f, 8f)
+                val cachedCornerR = (cachedTs * 0.14f).coerceIn(6f, 18f)
+                val overlayCache = OverlayDrawCache(cachedStrokeW, cachedCornerR)
+                val ringStroke = Stroke(width = cachedStrokeW)
+                val corner = CornerRadius(cachedCornerR, cachedCornerR)
                 val hintDashes = if (dragSource == null) null else {
-                    val dash = geometryState.value.tileSize * 0.16f
+                    val dash = cachedTs * 0.16f
                     PathEffect.dashPathEffect(floatArrayOf(dash, dash * 0.65f), 0f)
                 }
                 onDrawBehind {
                     @Suppress("UNUSED_VARIABLE")
                     val ver = versionState.value()
                     val snap = snapshotState.value
+                    val vec = vectorState.value
                     val bmp = bitmapState.value
-                    if (snap == null && bmp == null) return@onDrawBehind
-                    val now = maxOf(animClockMs, SystemClock.uptimeMillis())
+                    if (snap == null && vec == null && bmp == null) return@onDrawBehind
+                    val now = animClockMs
+                    val visualTheme = BoardVisualThemes.lerp(darkFractionState.value)
                     val accent = visualTheme.accent
                     val error = visualTheme.error
                     val scrim = visualTheme.scrim
                     val geom = geometryState.value
-                    val ts = geom.tileSize.toFloat().coerceAtLeast(36f)
-                    val strokeW = (ts * 0.055f).coerceIn(2.5f, 8f)
-                    val cornerR = (ts * 0.14f).coerceIn(6f, 18f)
-                    val ringStroke = Stroke(width = strokeW)
-                    val corner = CornerRadius(cornerR, cornerR)
-
+                    val ts = cachedTs
+                    val snapToPixel = !camera.isInteracting && !camera.isSettling
+                    val contentScale = if (camera.contentWidth > 0 && geom.width > 0 && camera.contentWidth != geom.width) {
+                        camera.scale * (camera.contentWidth.toFloat() / geom.width.toFloat())
+                    } else camera.scale
                     withTransform({
-                        translate(left = camera.offsetX, top = camera.offsetY)
-                        scale(scaleX = camera.scale, scaleY = camera.scale, pivot = Offset.Zero)
+                        translate(
+                            left = if (snapToPixel) kotlin.math.round(camera.offsetX) else camera.offsetX,
+                            top = if (snapToPixel) kotlin.math.round(camera.offsetY) else camera.offsetY,
+                        )
+                        scale(scaleX = contentScale, scaleY = contentScale, pivot = Offset.Zero)
                     }) {
                         if (snap != null) {
                             drawNativeBoard(snap, geom, visualTheme, animator, textPainter, now)
+                        } else if (vec != null) {
+                            vec.drawTo(this, lightPalState.value, darkPalState.value, darkFractionState.value, textPainter)
+                            val pressed = animator.pressedGamePos
+                            val sb = spokenState.value
+                            if (pressed != null && sb != null) {
+                                sb.units.firstOrNull { pressed.x >= it.left && pressed.x < it.left + it.width && pressed.y >= it.top && pressed.y < it.top + it.height }?.let { hit ->
+                                    drawRoundRect(accent.copy(alpha = 0.16f), Offset(hit.left.toFloat(), hit.top.toFloat()), Size(hit.width.toFloat(), hit.height.toFloat()), corner)
+                                }
+                            }
+                            drawUnitEffects(null, geom.width, geom.height, effectsState.value, now, accent, error, overlayCache)
                         } else if (bmp != null) {
-                            drawImage(image = bmp, filterQuality = FilterQuality.High)
-                            drawUnitEffects(bmp, effectsState.value, now, accent, error, strokeW, cornerR)
+                            val prevBmp = prevBitmapState.value
+                            val blend = if (paletteState.value.isDark) darkFractionState.value else 1f - darkFractionState.value
+                            if (prevBmp != null && blend < 0.999f && prevBmp.width == bmp.width && prevBmp.height == bmp.height) {
+                                drawImage(image = prevBmp, filterQuality = FilterQuality.High, alpha = (1f - blend).coerceIn(0f, 1f))
+                                drawImage(image = bmp, filterQuality = FilterQuality.High, alpha = blend.coerceIn(0f, 1f))
+                            } else {
+                                drawImage(image = bmp, filterQuality = FilterQuality.High)
+                            }
+                            drawUnitEffects(bmp, bmp.width, bmp.height, effectsState.value, now, accent, error, overlayCache)
                         }
 
                         val lpProgress = if (longPressPos != null) {
                             ((now - longPressStartMs).toFloat() / viewConfig.longPressTimeoutMillis.toFloat()).coerceIn(0f, 1f)
                         } else 0f
-                        drawTouchFeedback(ripples, longPressPos, lpProgress, now, accent, strokeW)
+                        drawTouchFeedback(ripples, longPressPos, lpProgress, now, accent, overlayCache)
 
                         hintState.value?.let { h ->
                             if (dragSource != null && hintDashes != null) {
@@ -423,64 +478,18 @@ fun PuzzleBoardCanvas(
                         val floodTarget = spots.isNotEmpty() && backendName == Flood.backendName
                         val guide = if (floodTarget) Color(paletteState.value.colourAt(Flood.MARK_INK)) else accent
                         if (spots.isNotEmpty()) {
-                            // Leave a visible strip of yellow between the target and the region border.
-                            val spotGap = (ts * if (floodTarget) 0.085f else 0.055f).coerceAtLeast(2f)
-                            val outline = if (floodTarget) guide else accent.copy(alpha = 0.88f)
-                            val spotR = CornerRadius(ts * 0.18f, ts * 0.18f)
-                            val trayR = CornerRadius(ts * 0.24f, ts * 0.24f)
-                            reusablePath.rewind()
-                            reusablePath.fillType = PathFillType.EvenOdd
-                            reusablePath.addRoundRect(RoundRect(0f, 0f, geom.width.toFloat(), geom.height.toFloat(), trayR))
-                            for (u in spots) {
-                                reusablePath.addRoundRect(RoundRect(u.left + spotGap, u.top + spotGap, u.left + u.width - spotGap, u.top + u.height - spotGap, spotR))
-                            }
-                            drawPath(path = reusablePath, color = scrim)
-                            for (u in spots) {
-                                drawRoundRect(outline, Offset(u.left + spotGap, u.top + spotGap), Size(u.width - spotGap * 2f, u.height - spotGap * 2f), spotR, ringStroke)
-                            }
+                            drawSpotlights(spots, geom.width.toFloat(), geom.height.toFloat(), ts, floodTarget, guide, accent, scrim, ringStroke, reusablePath)
                         }
                         val coach = coachState.value
                         val spoken = spokenState.value
-                        if (coach != null && spoken != null) {
-                            drawGestureCoach(coach, spoken, now, guide, strokeW)
-                        }
+                        if (coach != null && spoken != null) drawGestureCoach(coach, spoken, now, guide, overlayCache)
                     }
                 }
             },
     ) {
         if (spokenBoard != null && touchExplorationEnabled()) {
-            TalkBackSpokenOverlay(
-                spokenBoard, camera, spokenInputEnabled && !isTerminalState, onSpokenAction,
-                backendName, keyRequest, onKeyInput, onTap, onBeginStroke, onCommitStroke,
-            )
+            TalkBackSpokenOverlay(spokenBoard, camera, spokenInputEnabled && !isTerminalState, onSpokenAction, backendName, keyRequest, onKeyInput, onTap, onBeginStroke, onCommitStroke)
         }
     }
     }
-}
-
-/** A static arrow also shows the direction of the drag with reduced motion enabled. */
-private fun DrawScope.drawHintArrow(
-    source: SpokenUnit,
-    target: SpokenUnit,
-    accent: Color,
-    paper: Color,
-    ring: Stroke,
-    dashes: PathEffect,
-) {
-    val start = Offset(source.left + source.width * 0.5f, source.top + source.height * 0.5f)
-    val end = Offset(target.left + target.width * 0.5f, target.top + target.height * 0.5f)
-    val distance = (end - start).getDistance()
-    if (distance < 1f) return
-    val width = ring.width
-    val head = (end - start) * (minOf(width * 3.5f, distance * 0.35f) / distance)
-    val wing = Offset(-head.y, head.x) * 0.65f
-    // Keep the shaft legible over every peg color and over existing graph edges.
-    fun arrow(color: Color, stroke: Float) {
-        drawLine(color, start, end, stroke, StrokeCap.Round, dashes)
-        drawLine(color, end, end - head + wing, stroke, StrokeCap.Round)
-        drawLine(color, end, end - head - wing, stroke, StrokeCap.Round)
-    }
-    arrow(paper, width * 1.9f)
-    arrow(accent, width)
-    drawCircle(accent, source.width * 0.36f, start, style = ring)
 }

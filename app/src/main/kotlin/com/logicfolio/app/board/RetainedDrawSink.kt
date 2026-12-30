@@ -27,6 +27,7 @@ class RetainedDrawSink(
     private var backing: Bitmap? = null
     private var canvas: Canvas? = null
     private var cachedImageBitmap: ImageBitmap? = null
+    private var previousBitmap: ImageBitmap? = null
     private var clipped = false
     private val clipBounds = Rect()
     private var firstLabel: String? = null
@@ -54,8 +55,8 @@ class RetainedDrawSink(
         typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         fontFeatureSettings = "tnum"
     }
-    private val monoTypeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-    private val sansTypeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+    private var monoTypeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+    private var sansTypeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
     private val scratchPath = Path()
     private val scratchSrcRect = Rect()
     private val scratchDstRect = Rect()
@@ -66,10 +67,20 @@ class RetainedDrawSink(
         private set
 
     val imageBitmap: ImageBitmap? get() = cachedImageBitmap
+    val previousThemeBitmap: ImageBitmap? get() = previousBitmap
     val width: Int get() = backing?.width ?: 0
     val height: Int get() = backing?.height ?: 0
 
+    fun updateTypeface(sansBold: Typeface) {
+        if (sansTypeface === sansBold) return
+        sansTypeface = sansBold
+        textPaint.typeface = sansBold
+    }
+
     fun updatePalette(newPalette: ResolvedBoardPalette) {
+        if (palette.isDark != newPalette.isDark) {
+            previousBitmap = backing?.copy(Bitmap.Config.ARGB_8888, false)?.asImageBitmap()
+        }
         palette = newPalette
     }
 
@@ -104,6 +115,7 @@ class RetainedDrawSink(
         backing = null
         canvas = null
         cachedImageBitmap = null
+        previousBitmap = null
     }
 
     override fun changedState(canUndo: Boolean, canRedo: Boolean) = Unit

@@ -2,7 +2,10 @@ package com.logicfolio.app.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import androidx.activity.compose.BackHandler
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -30,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -39,6 +43,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.logicfolio.app.R
+import com.logicfolio.app.theme.FolioMotion
+import com.logicfolio.app.theme.FolioShapes
+import com.logicfolio.app.theme.GlassRole
+import com.logicfolio.app.theme.LocalReducedMotion
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.ensureActive
@@ -102,7 +111,22 @@ internal fun ShareImportContent(
     }
 
     fun close() = importScope.cancelImportAndDismiss(onDismiss)
-    BackHandler(onBack = ::close)
+    val reducedMotion = LocalReducedMotion.current
+    val backProgress = remember { Animatable(0f) }
+    var backEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+    PredictiveBackHandler { progressFlow ->
+        try {
+            progressFlow.collect { event ->
+                backEdge = event.swipeEdge
+                if (!reducedMotion) backProgress.snapTo(event.progress.coerceIn(0f, 1f))
+            }
+            close()
+        } catch (_: CancellationException) {
+            if (reducedMotion) backProgress.snapTo(0f)
+            else backProgress.animateTo(0f, FolioMotion.settle)
+        }
+    }
+    ApplyModalWindowBlur(GlassRole.SHEET)
 
     fun submit() {
         if (importing || input.isBlank()) return
@@ -123,8 +147,17 @@ internal fun ShareImportContent(
     }
 
     Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = FolioShapes.xl,
+        color = modalGlassContainerColor(GlassRole.SHEET),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.graphicsLayer {
+            val p = if (reducedMotion) 0f else backProgress.value
+            val s = 1f - 0.10f * p
+            scaleX = s
+            scaleY = s
+            val dir = if (backEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
+            translationX = dir * 8.dp.toPx() * p
+        },
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(24.dp),

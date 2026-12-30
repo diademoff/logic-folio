@@ -160,8 +160,8 @@ class VisualQaAndInteractionTest {
         val lightBmp = saveScreenshot("gallery_light")
         assertTrue(sampleEdgeLuminance(lightBmp) > 0.78, "Light gallery background must be warm paper")
 
-        // 2. Non-nested click check: tapping "New" opens tutorial without opening game
-        rule.onAllNodesWithText("New").onFirst().performClick()
+        // 2. Non-nested click check: tapping tutorial icon opens tutorial without opening game
+        rule.onNodeWithContentDescription("Interactive tutorial · Bridges").performClick()
         rule.waitForIdle()
         assertEquals(1, openedTutorials.size)
         assertEquals(0, openedGames.size)
@@ -285,25 +285,49 @@ class VisualQaAndInteractionTest {
                             onCommitStroke = { _, _ -> },
                             onCancelStroke = {},
                         )
+                        if (!isSolved) {
+                            com.logicfolio.app.ui.StatusIsland(
+                                state = com.logicfolio.app.ui.IslandState.Counter(
+                                    com.logicfolio.app.ui.FolioGlyph.FLAG,
+                                    "2/6",
+                                ),
+                                modifier = Modifier
+                                    .align(androidx.compose.ui.Alignment.TopCenter)
+                                    .padding(top = 6.dp, start = 16.dp, end = 16.dp),
+                            )
+                        } else {
+                            com.logicfolio.app.ui.HankoSealStamp(
+                                category = mines.category,
+                                primaryText = "✓",
+                                secondaryText = "1:24",
+                                compact = false,
+                                animateEntry = false,
+                                modifier = Modifier
+                                    .align(androidx.compose.ui.Alignment.TopEnd)
+                                    .padding(18.dp),
+                            )
+                        }
                     }
                     if (isSolved) {
                         TerminalBanner(
                             won = true,
                             elapsedSeconds = 84,
+                            category = mines.category,
                             onNewGame = {},
                             onUndo = {},
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        )
+                    } else {
+                        PlayBottomBar(
+                            canUndo = true,
+                            canRedo = false,
+                            secondaryMode = false,
+                            primaryLabel = "Reveal",
+                            secondaryLabel = "Flag",
+                            onUndo = {}, onRedo = {}, onToggleMode = {}, onHint = {},
+                            isTerminalState = false,
                         )
                     }
-                    PlayBottomBar(
-                        canUndo = true,
-                        canRedo = false,
-                        secondaryMode = false,
-                        primaryLabel = "Reveal",
-                        secondaryLabel = "Flag",
-                        onUndo = {}, onRedo = {}, onToggleMode = {}, onHint = {},
-                        isTerminalState = isSolved,
-                    )
                 }
             }
         }

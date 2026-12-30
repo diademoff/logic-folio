@@ -6,6 +6,7 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import com.logicfolio.showcase.BoardGestureStateMachine
 import com.logicfolio.showcase.GestureEvent
 import com.logicfolio.showcase.GestureState
@@ -15,9 +16,12 @@ import kotlin.math.hypot
 internal suspend fun PointerInputScope.handleBoardPointers(
     machine: BoardGestureStateMachine,
     camera: BoardCameraState,
+    isBitmap: Boolean = false,
     onDown: (position: Offset, mouse: Boolean, secondary: Boolean) -> Unit,
     send: (GestureEvent) -> Unit,
     onPinchEnd: () -> Unit,
+    onPanFling: (vx: Float, vy: Float) -> Unit = { _, _ -> },
+    onScrollZoomEnd: () -> Unit = {},
 ) {
     var previousCentroid = Offset.Zero
     var previousSpan = 0f
@@ -26,6 +30,8 @@ internal suspend fun PointerInputScope.handleBoardPointers(
     var secondary = false
     var blocked = false
     var interruptedReturn = false
+    val panVelocity = VelocityTracker()
+    var trackingPan = false
 
     fun finishPinch(allReleased: Boolean = true) {
         if (previousSpan == 0f && !(interruptedReturn && allReleased)) return
@@ -50,13 +56,16 @@ internal suspend fun PointerInputScope.handleBoardPointers(
                 ) {
                     if (!blocked) send(GestureEvent.Cancel)
                     blocked = changes.any { it.pressed }
+                    trackingPan = false
+                    panVelocity.resetTracking()
                     finishPinch()
                     continue
                 }
                 if (event.type == PointerEventType.Scroll) {
                     val change = changes.firstOrNull() ?: continue
                     if (machine.state == GestureState.Idle && change.scrollDelta.y != 0f) {
-                        camera.zoomAt(change.position, if (change.scrollDelta.y < 0f) 1.15f else 1f / 1.15f)
+                        camera.zoomAt(change.position, if (change.scrollDelta.y < 0f) 1.15f else 1f / 1.15f, isBitmap)
+                        onScrollZoomEnd()
                         change.consume()
                     }
                     continue
@@ -71,6 +80,8 @@ internal suspend fun PointerInputScope.handleBoardPointers(
                         if (machine.state == GestureState.Idle) {
                             secondary = secondaryDown
                             onDown(ch.position, ch.type == PointerType.Mouse || secondary, secondary)
+                            panVelocity.resetTracking()
+                            trackingPan = false
                         }
                         send(GestureEvent.Down(ch.id.value, ch.position.x, ch.position.y))
                     }
@@ -87,22 +98,43 @@ internal suspend fun PointerInputScope.handleBoardPointers(
                             blocked = ch.pressed
                         } else {
                             send(GestureEvent.Move(ch.id.value, ch.position.x, ch.position.y))
+                            val locked = machine.state as? GestureState.LockedUntilAllUp
+                            if (locked?.panAnchor != null) {
+                                trackingPan = true
+                                camera.isInteracting = true
+                                panVelocity.addPosition(ch.uptimeMillis, ch.position)
+                            }
                         }
                     }
-                    if (!ch.pressed && ch.previousPressed) send(GestureEvent.Up(ch.id.value))
+                    if (!ch.pressed && ch.previousPressed) {
+                        val wasPanning = trackingPan &&
+                            (machine.state as? GestureState.LockedUntilAllUp)?.panAnchor != null
+                        send(GestureEvent.Up(ch.id.value))
+                        if (wasPanning) {
+                            trackingPan = false
+                            camera.isInteracting = false
+                            val v = panVelocity.calculateVelocity()
+                            panVelocity.resetTracking()
+                            onPanFling(v.x, v.y)
+                        }
+                    }
                     if (ch.pressed || ch.previousPressed) ch.consume()
                 }
 
                 val first = changes.firstOrNull { it.pressed }
                 val second = changes.firstOrNull { it.pressed && it !== first }
                 if (first == null || second == null) {
+                    if (first == null) camera.isInteracting = false
                     finishPinch(allReleased = first == null)
                     continue
                 }
+                camera.isInteracting = true
+                trackingPan = false
+                panVelocity.resetTracking()
                 val centroid = (first.position + second.position) * 0.5f
                 val span = (first.position - second.position).getDistance().coerceAtLeast(1f)
                 if (previousSpan > 0f && first.id.value == firstId && second.id.value == secondId) {
-                    camera.pinch(previousCentroid, centroid, span / previousSpan)
+                    camera.pinch(previousCentroid, centroid, span / previousSpan, isBitmap)
                 }
                 firstId = first.id.value
                 secondId = second.id.value
@@ -112,6 +144,7 @@ internal suspend fun PointerInputScope.handleBoardPointers(
         }
     } finally {
         // A modifier can disappear or restart without another pointer event.
+        camera.isInteracting = false
         send(GestureEvent.Cancel)
         finishPinch()
     }

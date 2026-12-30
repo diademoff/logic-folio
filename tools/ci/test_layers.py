@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_layers import check_files, load_config
 
 
@@ -126,6 +127,18 @@ kotlin_loc = ["engine/src/"]
                 '<uses-permission-sdk-23 android:name="android.permission.ACCESS_NETWORK_STATE"/>',
                 "ACCESS_NETWORK_STATE",
             ),
+            (
+                '<uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>',
+                "ACCESS_WIFI_STATE",
+            ),
+            (
+                '<uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>',
+                "CHANGE_NETWORK_STATE",
+            ),
+            (
+                '<uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>',
+                "CHANGE_WIFI_STATE",
+            ),
         ):
             with self.subTest(permission=permission):
                 path.write_text(manifest(declaration), encoding="utf-8")
@@ -212,6 +225,188 @@ kotlin_loc = ["engine/src/"]
             self.assertIn(f"{path}: fixture size is 51201", result.stderr)
         self.assertNotIn("limit.tsv", result.stderr)
         self.assertNotIn("commonMain", result.stderr)
+
+    def test_merged_manifest_enforces_exact_permission_allowlist(self) -> None:
+        path = self.root / self.write(
+            "app/build/merged/AndroidManifest.xml",
+            manifest(
+                '<uses-permission android:name="android.permission.VIBRATE"/>'
+                '<uses-permission android:name="com.logicfolio.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>'
+            ),
+        )
+        self.assertEqual(self.run_checker("--merged-manifest", path).returncode, 0)
+
+        path.write_text(
+            manifest('<uses-permission android:name="android.permission.CAMERA"/>'),
+            encoding="utf-8",
+        )
+        blocked = self.run_checker("--merged-manifest", path)
+        self.assertEqual(blocked.returncode, 1)
+        self.assertIn("unexpected permission", blocked.stderr)
+
+    def test_blocks_downloadable_fonts_in_kotlin_and_xml(self) -> None:
+        kt_rel = self.write(
+            "app/src/main/kotlin/Font.kt",
+            "import androidx.compose.ui.text.googlefonts.GoogleFont\n",
+        )
+        xml_rel = self.write(
+            "app/src/main/res/font/remote.xml",
+            '<font-family app:fontProviderAuthority="com.google.android.gms.fonts"/>\n',
+        )
+        errors, _ = check_files(self.root, [kt_rel, xml_rel], self.config)
+        self.assertEqual(len(errors), 2)
+        self.assertTrue(all("downloadable font" in e for e in errors))
+
+    def test_blocks_raw_rounded_corner_shape_in_ui(self) -> None:
+        rel = self.write(
+            "app/src/main/kotlin/com/logicfolio/app/ui/Card.kt",
+            "val s = RoundedCornerShape(12.dp)\n",
+        )
+        errors, _ = check_files(self.root, [rel], self.config)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("FolioShapes", errors[0])
+
+    def test_blocks_blur_api_outside_folio_glass(self) -> None:
+        bad = self.write(
+            "app/src/main/kotlin/com/logicfolio/app/ui/PlayChrome.kt",
+            "val m = Modifier.blur(16.dp)\n",
+        )
+        ok = self.write(
+            "app/src/main/kotlin/com/logicfolio/app/ui/FolioGlass.kt",
+            "val e = BlurEffect(20f, 20f)\n",
+        )
+        errors, _ = check_files(self.root, [bad, ok], self.config)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("FolioGlass.kt", errors[0])
+
+    def test_blocks_unapproved_snap_to_and_hot_draw_allocations(self) -> None:
+        bad_snap = self.write(
+            "app/src/main/kotlin/com/logicfolio/app/ui/Bounce.kt",
+            "fun trigger() { anim.snapTo(10f) }\n",
+        )
+        bad_draw = self.write(
+            "app/src/main/kotlin/com/logicfolio/app/board/render/Sample.kt",
+            "fun DrawScope.paint() {\n"
+            "    fun centerOf(x: Int) = x\n"
+            "    val p = Path()\n"
+            "    drawCircle(Color.Red, style = Stroke(2f))\n"
+            "}\n",
+        )
+        bad_blur = self.write(
+            "app/src/main/kotlin/com/logicfolio/app/ui/Header.kt",
+            "val m = Modifier.hazeEffect()\n",
+        )
+        bad_gallery = self.write(
+            "app/src/main/kotlin/com/logicfolio/app/ui/GalleryScreen.kt",
+            "fun RowDemo() {\n"
+            "    LazyVerticalGrid(columns = GridCells.Fixed(2)) { item(key = \"a\") {} }\n"
+            "    InkPillRow(labels = emptyList(), selectedIndex = 0, onSelect = {}, pillColor = { Color.Red })\n"
+            "    Modifier.drawWithCache {\n"
+            "        val okBrush = Brush.horizontalGradient(listOf(Color.Red, Color.Blue))\n"
+            "        onDrawWithContent { drawRect(okBrush) }\n"
+            "    }\n"
+            "    Modifier.drawWithContent {\n"
+            "        val badBrush = Brush.horizontalGradient(listOf(Color.Red, Color.Blue))\n"
+            "        drawRect(badBrush)\n"
+            "    }\n"
+            "}\n",
+        )
+        ok_expr_draw = self.write(
+            "app/src/main/kotlin/com/logicfolio/app/board/BoardOverlays.kt",
+            "fun DrawScope.helper() = drawCircle(Color.Red)\n"
+            "\n"
+            "fun setupCache(): DrawScope.() -> Unit {\n"
+            "    val cached = Stroke(2f)\n"
+            "    return { drawCircle(Color.Red, style = cached) }\n"
+            "}\n",
+        )
+        bad_canvas = self.write(
+            "app/src/main/kotlin/com/logicfolio/app/ui/FolioIcons.kt",
+            "fun BadIcon() {\n"
+            "    Canvas(modifier = Modifier) {\n"
+            "        val p = Paint()\n"
+            "        val b = Brush.sweepGradient(mutableListOf(Color.Red))\n"
+            "        drawCircle(b)\n"
+            "    }\n"
+            "}\n"
+            "fun drawHelper(scope: DrawScope) {\n"
+            "    val r = Rect(0f, 0f, 1f, 1f)\n"
+            "}\n",
+        )
+        errors, _ = check_files(
+            self.root, [bad_snap, bad_draw, bad_blur, bad_gallery, ok_expr_draw, bad_canvas], self.config
+        )
+        self.assertEqual(len(errors), 8, errors)
+        self.assertTrue(any("snapTo" in e for e in errors))
+        self.assertEqual(sum("draw allocation" in e for e in errors), 6)
+        self.assertTrue(any("GalleryScreen.kt" in e for e in errors))
+        self.assertTrue(any("FolioIcons.kt" in e for e in errors))
+        self.assertFalse(any("BoardOverlays.kt" in e for e in errors))
+        self.assertTrue(any("FolioGlass.kt" in e for e in errors))
+
+    def test_enforces_physical_object_motion_invariants_r10_through_r17(self) -> None:
+        bad_files = [
+            self.write("app/src/main/kotlin/com/logicfolio/app/ui/Menu.kt", "val x = DropdownMenu(true, {})\nval s = ModalBottomSheet({}) {}\n"),
+            self.write("app/src/main/kotlin/com/logicfolio/app/ui/Rip.kt", "val r = rememberRipple()\nval s = Surface(onClick = {}) {}\n"),
+            self.write("app/src/main/kotlin/com/logicfolio/app/theme/Theme.kt", "fun LogicFolioTheme() {}\n"),
+            self.write("app/src/main/kotlin/com/logicfolio/app/ui/PressScale.kt", "class Bad { fun rememberUpdatedInstance() {} }\n"),
+            self.write("app/src/main/kotlin/com/logicfolio/app/ui/Shimmer.kt", "val t = rememberInfiniteTransition()\n"),
+            self.write("app/src/main/kotlin/com/logicfolio/app/ui/InkPill.kt", "val a = Animatable(0f)\n"),
+            self.write(
+                "app/src/main/kotlin/com/logicfolio/app/ui/GalleryScreen.kt",
+                "fun G(s: LazyGridState) {\n"
+                "    val bad = s.firstVisibleItemScrollOffset\n"
+                "    LazyColumn { item { FilterChip(true, {}, {}) } }\n"
+                "}\n",
+            ),
+            self.write(
+                "app/src/main/kotlin/com/logicfolio/app/ui/PlayChrome.kt",
+                "fun Bar() { HorizontalDivider(); val h = 36.dp }\n",
+            ),
+            self.write(
+                "app/src/main/kotlin/com/logicfolio/app/ui/StatusIsland.kt",
+                "fun Island(s: Any) { Crossfade(s) {} }\n",
+            ),
+        ]
+        errors, _ = check_files(self.root, bad_files, self.config)
+        self.assertTrue(any("MorphPanel" in e for e in errors), errors)
+        self.assertTrue(any("FolioSheet" in e for e in errors), errors)
+        self.assertTrue(any("stock ripple" in e for e in errors), errors)
+        self.assertTrue(any("interactive Surface" in e for e in errors), errors)
+        self.assertTrue(any("LocalIndication provides PressScale" in e for e in errors), errors)
+        self.assertTrue(any("LocalRippleConfiguration provides null" in e for e in errors), errors)
+        self.assertTrue(any("IndicationNodeFactory" in e for e in errors), errors)
+        self.assertTrue(any("infinite animation" in e for e in errors), errors)
+        self.assertTrue(any("2 independent Animatable" in e for e in errors), errors)
+        self.assertTrue(any("clipPath/clipRect" in e for e in errors), errors)
+        self.assertTrue(any("LazyVerticalGrid" in e for e in errors), errors)
+        self.assertTrue(any("scroll state read outside" in e for e in errors), errors)
+        self.assertTrue(any("seamless Play chrome" in e for e in errors), errors)
+        self.assertTrue(any("contentKey = { it::class }" in e for e in errors), errors)
+
+        good_files = [
+            self.write(
+                "app/src/main/kotlin/com/logicfolio/app/theme/Theme.kt",
+                "CompositionLocalProvider(LocalIndication provides PressScale, LocalRippleConfiguration provides null) {}\n",
+            ),
+            self.write("app/src/main/kotlin/com/logicfolio/app/ui/PressScale.kt", "object PressScale : IndicationNodeFactory { override fun create(s: InteractionSource) = TODO() }\n"),
+            self.write("app/src/main/kotlin/com/logicfolio/app/ui/InkPill.kt", "val a = Animatable(0f); val b = Animatable(0f); fun d() { clipPath(p) {} }\n"),
+            self.write(
+                "app/src/main/kotlin/com/logicfolio/app/ui/GalleryScreen.kt",
+                "fun G(s: LazyGridState) {\n"
+                "    Modifier.graphicsLayer { val ok = s.firstVisibleItemScrollOffset }\n"
+                "    LazyVerticalGrid(columns = GridCells.Fixed(2)) { item(key = \"daily\") {}; itemsIndexed(list, key = { _, g -> g }) { _, _ -> } }\n"
+                "    InkPillRow(labels, 0, {}, { Color.Red })\n"
+                "}\n",
+            ),
+            self.write("app/src/main/kotlin/com/logicfolio/app/ui/PlayChrome.kt", "fun PlayTopBar() {}\n"),
+            self.write(
+                "app/src/main/kotlin/com/logicfolio/app/ui/StatusIsland.kt",
+                "fun StatusIsland(s: Any) { AnimatedContent(s, contentKey = { it::class }, transitionSpec = { fadeIn() togetherWith fadeOut() using SizeTransform() }) {} }\n",
+            ),
+        ]
+        good_errors, _ = check_files(self.root, good_files, self.config)
+        self.assertEqual(good_errors, [])
 
 
 if __name__ == "__main__":

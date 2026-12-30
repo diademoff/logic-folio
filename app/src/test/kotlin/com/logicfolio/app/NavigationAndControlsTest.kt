@@ -3,10 +3,14 @@ package com.logicfolio.app
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -21,11 +25,13 @@ import com.logicfolio.app.storage.FolioStorage
 import com.logicfolio.app.theme.LogicFolioTheme
 import com.logicfolio.app.theme.ThemeMode
 import com.logicfolio.app.ui.GalleryScreen
+import com.logicfolio.app.ui.MorphPanel
 import com.logicfolio.app.ui.PlayBottomBar
 import com.logicfolio.app.ui.PlayTopBar
 import com.logicfolio.app.ui.PresetPickerSheet
 import com.logicfolio.app.ui.TerminalBanner
 import com.logicfolio.app.ui.TutorialScreen
+import com.logicfolio.app.ui.buildPlayMenuSections
 import com.logicfolio.showcase.ShowcaseRegistry
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -95,8 +101,8 @@ class NavigationAndControlsTest {
         assertEquals(listOf("mines" to false), openedGames)
         assertEquals(0, openedTutorials.size)
 
-        // 3. New card: tapping "New" opens Tutorial ONLY; tapping title opens Play ONLY
-        rule.onAllNodesWithText("New").onFirst().performClick()
+        // 3. Unlearned card: tapping the tutorial icon opens Tutorial ONLY; tapping title opens Play ONLY
+        rule.onNodeWithContentDescription("Interactive tutorial · Loopy").performClick()
         rule.waitForIdle()
         assertEquals(1, openedTutorials.size)
         assertEquals(1, openedGames.size)
@@ -134,6 +140,7 @@ class NavigationAndControlsTest {
     @Test
     fun playTopBarMenuBottomBarAndTerminalBannerAllWireCorrectly() {
         var menuOpen by mutableStateOf(false)
+        var menuAnchor by mutableStateOf(Rect.Zero)
         var terminal by mutableStateOf(false)
         var won by mutableStateOf(true)
         var secondaryMode by mutableStateOf(false)
@@ -141,44 +148,64 @@ class NavigationAndControlsTest {
 
         rule.setContent {
             LogicFolioTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false, reducedMotion = true) {
-                Column {
-                    PlayTopBar(
-                        title = "Mines",
-                        presetLabel = "9x9 · 10 mines",
-                        elapsedSeconds = 65,
-                        menuExpanded = menuOpen,
-                        canConfigure = true,
-                        canRestart = true,
-                        canSolve = true,
-                        onBack = { events += "back" },
-                        onPresetClick = { events += "preset_chip" },
-                        onOpenTutorial = { events += "tutorial" },
-                        onToggleMenu = { menuOpen = !menuOpen },
-                        onDismissMenu = { menuOpen = false },
-                        onNewGame = { events += "menu_new" },
-                        onRestart = { events += "menu_restart" },
-                        onOpenPresets = { events += "menu_presets" },
-                        onOpenCustom = { events += "menu_custom" },
-                        onOpenShare = { events += "menu_share" },
-                        onOpenSolve = { events += "menu_solve" },
-                    )
-                    TerminalBanner(
-                        won = won,
-                        elapsedSeconds = 65,
-                        onNewGame = { events += "banner_new" },
-                        onUndo = { events += "banner_undo" },
-                    )
-                    PlayBottomBar(
-                        canUndo = true,
-                        canRedo = false,
-                        secondaryMode = secondaryMode,
-                        primaryLabel = "Reveal",
-                        secondaryLabel = "Flag",
-                        onUndo = { events += "undo" },
-                        onRedo = { events += "redo" },
-                        onToggleMode = { secondaryMode = it; events += "mode_$it" },
-                        onHint = { events += "hint" },
-                        isTerminalState = terminal,
+                Box(Modifier.fillMaxSize()) {
+                    Column {
+                        PlayTopBar(
+                            title = "Mines",
+                            presetLabel = "9x9 · 10 mines",
+                            elapsedSeconds = 65,
+                            menuExpanded = menuOpen,
+                            canConfigure = true,
+                            canRestart = true,
+                            canSolve = true,
+                            onBack = { events += "back" },
+                            onPresetClick = { events += "preset_chip" },
+                            onOpenTutorial = { events += "tutorial" },
+                            onToggleMenu = { menuOpen = !menuOpen },
+                            onDismissMenu = { menuOpen = false },
+                            onNewGame = { events += "menu_new" },
+                            onRestart = { events += "menu_restart" },
+                            onOpenPresets = { events += "menu_presets" },
+                            onOpenCustom = { events += "menu_custom" },
+                            onOpenShare = { events += "menu_share" },
+                            onOpenSolve = { events += "menu_solve" },
+                            onMenuAnchorChanged = { menuAnchor = it },
+                        )
+                        TerminalBanner(
+                            won = won,
+                            elapsedSeconds = 65,
+                            onNewGame = { events += "banner_new" },
+                            onUndo = { events += "banner_undo" },
+                        )
+                        PlayBottomBar(
+                            canUndo = true,
+                            canRedo = false,
+                            secondaryMode = secondaryMode,
+                            primaryLabel = "Reveal",
+                            secondaryLabel = "Flag",
+                            onUndo = { events += "undo" },
+                            onRedo = { events += "redo" },
+                            onToggleMode = { secondaryMode = it; events += "mode_$it" },
+                            onHint = { events += "hint" },
+                            isTerminalState = terminal,
+                        )
+                    }
+                    MorphPanel(
+                        visible = menuOpen,
+                        anchor = menuAnchor,
+                        sections = buildPlayMenuSections(
+                            canConfigure = true,
+                            canRestart = true,
+                            canSolve = true,
+                            onNewGame = { events += "menu_new" },
+                            onRestart = { events += "menu_restart" },
+                            onOpenPresets = { events += "menu_presets" },
+                            onOpenCustom = { events += "menu_custom" },
+                            onOpenShare = { events += "menu_share" },
+                            onOpenTutorial = { events += "tutorial" },
+                            onOpenSolve = { events += "menu_solve" },
+                        ),
+                        onDismiss = { menuOpen = false },
                     )
                 }
             }

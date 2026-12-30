@@ -45,7 +45,9 @@ internal fun DrawScope.drawTentsBoard(
     val maxDiag = snap.width + snap.height
     val gap = (tileSize * 0.055f).coerceAtLeast(1.5f)
     val cellRadius = CornerRadius(tileSize * 0.18f, tileSize * 0.18f)
-    val shapePath = Path()
+    val cellNormalStroke = BoardStrokeCache.stroke((tileSize * 0.024f).coerceAtLeast(1f))
+    val cellErrorStroke = BoardStrokeCache.stroke((tileSize * 0.055f).coerceAtLeast(1.8f))
+    val shapePath = textPainter.scratchPath
 
     for (y in 0 until snap.height) {
         for (x in 0 until snap.width) {
@@ -98,7 +100,7 @@ internal fun DrawScope.drawTentsBoard(
                     topLeft = tl,
                     size = Size(cellSize, cellSize),
                     cornerRadius = cellRadius,
-                    style = Stroke(width = (tileSize * if (snap.cellErrors[idx]) 0.055f else 0.024f).coerceAtLeast(1f)),
+                    style = if (snap.cellErrors[idx]) cellErrorStroke else cellNormalStroke,
                 )
             }
 
@@ -156,7 +158,7 @@ internal fun DrawScope.drawTentsBoard(
 
     // Row clues on the right with clear 3-state contrast (pending / done / error)
     val badgeR = tileSize * 0.31f
-    val errorRing = Stroke(width = (tileSize * 0.04f).coerceAtLeast(2f))
+    val errorRing = BoardStrokeCache.stroke((tileSize * 0.04f).coerceAtLeast(2f))
     for (y in 0 until snap.height) {
         val cx = leftEdge + boardW + tileSize * 0.62f
         val cy = topEdge + (y + 0.5f) * tileSize
@@ -172,7 +174,7 @@ internal fun DrawScope.drawTentsBoard(
         }
         drawCircle(bg, badgeR, Offset(cx, cy))
         if (snap.rowError[y]) drawCircle(col, badgeR, Offset(cx, cy), style = errorRing)
-        textPainter.drawCentered(this, snap.rowClues[y].toString(), cx, cy, tileSize * 0.42f, col)
+        textPainter.drawCentered(this, BoardTextPainter.smallInt(snap.rowClues[y]), cx, cy, tileSize * 0.42f, col)
     }
 
     // Column clues at the bottom
@@ -191,7 +193,7 @@ internal fun DrawScope.drawTentsBoard(
         }
         drawCircle(bg, badgeR, Offset(cx, cy))
         if (snap.colError[x]) drawCircle(col, badgeR, Offset(cx, cy), style = errorRing)
-        textPainter.drawCentered(this, snap.colClues[x].toString(), cx, cy, tileSize * 0.42f, col)
+        textPainter.drawCentered(this, BoardTextPainter.smallInt(snap.colClues[x]), cx, cy, tileSize * 0.42f, col)
     }
 }
 
@@ -277,7 +279,7 @@ internal fun DrawScope.drawGalaxiesBoard(
 
     // 4. Galaxy center dots (crisp circular medallions)
     val dotR = tileSize * 0.19f
-    val dotStroke = (tileSize * 0.05f).coerceAtLeast(2f)
+    val dotStroke = BoardStrokeCache.stroke((tileSize * 0.05f).coerceAtLeast(2f))
     for (dot in snap.dots) {
         val px = border + dot.sx * tileSize * 0.5f
         val py = border + dot.sy * tileSize * 0.5f
@@ -286,7 +288,7 @@ internal fun DrawScope.drawGalaxiesBoard(
             drawCircle(theme.boardCard, dotR * 0.35f, Offset(px, py))
         } else {
             drawCircle(theme.boardCard, dotR, Offset(px, py))
-            drawCircle(theme.ink, dotR, Offset(px, py), style = Stroke(width = dotStroke))
+            drawCircle(theme.ink, dotR, Offset(px, py), style = dotStroke)
             drawCircle(theme.accent, dotR * 0.34f, Offset(px, py))
         }
     }

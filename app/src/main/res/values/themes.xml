@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.LogicFolio" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F2ECE2</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.LogicFolio.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F2ECE2</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.LogicFolio.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#100E0C</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

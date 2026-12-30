@@ -127,11 +127,11 @@ class TutorialControllerTest {
     fun stoppingALessonDropsTheDrawingSurfaceWithoutLosingItsStep() = lesson("flip") {
         acknowledgeExplain(view)
         val before = phase
-        val image = checkNotNull(backingBitmap)
+        assertTrue(vectorSink.batchCount > 0)
         onStop()
-        assertEquals(null, backingBitmap)
+        assertEquals(0, vectorSink.batchCount)
         onResume()
-        assertTrue(checkNotNull(backingBitmap) !== image)
+        assertTrue(vectorSink.batchCount > 0)
         assertEquals(before, phase)
     }
 

@@ -17,13 +17,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlin.math.sqrt
 
-private const val MIN_LIGHT_SHIFT = 0.005f
+// Small deadzone on the unit sphere suppresses stationary jitter while keeping slow tilts smooth.
+private const val MIN_LIGHT_SHIFT = 0.004f
+private const val SENSOR_DEADZONE_RAD = 0.018f
 
 /**
  * Shared live 3D light direction driven by the device gyroscope (`TYPE_GAME_ROTATION_VECTOR`
- * with `TYPE_GRAVITY` fallback). Consumed by AGSL bevel shaders, GLES 3.0 ceramic shaders,
- * and 3D board pieces so specular highlights travel coherently across the entire screen as
- * the user tilts their phone.
+ * with `TYPE_GRAVITY` fallback). Consumed by AGSL bevel shaders so specular highlights travel
+ * coherently across the entire screen as the user tilts their phone.
  */
 @Stable
 class LightRigState {
@@ -90,15 +91,17 @@ fun rememberGyroLightRig(reducedMotion: State<Boolean>): LightRigState {
                         basePitch = pitch
                         baseRoll = roll
                     }
-                    val dp = (pitch - (basePitch ?: pitch)) * 1.8f
-                    val dr = (roll - (baseRoll ?: roll)) * 1.8f
+                    val rawDp = pitch - (basePitch ?: pitch)
+                    val rawDr = roll - (baseRoll ?: roll)
                     // Slowly drift baseline so holding phone at a new angle re-centers gently
-                    basePitch = (basePitch ?: pitch) + (pitch - (basePitch ?: pitch)) * 0.008f
-                    baseRoll = (baseRoll ?: roll) + (roll - (baseRoll ?: roll)) * 0.008f
-                    rig.updateTarget(dr, dp)
+                    basePitch = (basePitch ?: pitch) + rawDp * 0.008f
+                    baseRoll = (baseRoll ?: roll) + rawDr * 0.008f
+                    if (rawDp * rawDp + rawDr * rawDr < SENSOR_DEADZONE_RAD * SENSOR_DEADZONE_RAD) return
+                    rig.updateTarget(rawDr * 1.8f, rawDp * 1.8f)
                 } else {
                     val gx = (event.values[0] / 9.81f).coerceIn(-1f, 1f)
                     val gy = ((event.values[1] - 5.5f) / 9.81f).coerceIn(-1f, 1f)
+                    if (gx * gx + gy * gy < SENSOR_DEADZONE_RAD * SENSOR_DEADZONE_RAD) return
                     rig.updateTarget(-gx, gy)
                 }
             }

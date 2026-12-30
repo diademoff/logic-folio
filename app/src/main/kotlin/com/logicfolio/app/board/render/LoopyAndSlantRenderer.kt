@@ -38,7 +38,7 @@ internal fun DrawScope.drawLoopyBoard(
         cornerRadius = cardRadius,
     )
 
-    val faintDash = PathEffect.dashPathEffect(floatArrayOf(tileSize * 0.08f, tileSize * 0.09f), 0f)
+    val faintDash = BoardStrokeCache.dash(tileSize * 0.08f, tileSize * 0.09f)
     val faintW = (tileSize * 0.04f).coerceAtLeast(1.5f)
     val lineW = (tileSize * 0.115f).coerceAtLeast(4f)
     val crossSize = tileSize * 0.11f
@@ -87,6 +87,10 @@ internal fun DrawScope.drawLoopyBoard(
             drawLine(theme.sageSoft, Offset(ax, ay), Offset(bx, by), lineW * 2.0f, StrokeCap.Round)
         }
         drawLine(col, Offset(ax, ay), Offset(bx, by), lineW, StrokeCap.Round)
+        if (edge.isError) {
+            // Colorblind-safe inner dashed core distinguishes conflicting loop edges without color alone.
+            drawLine(theme.boardCard, Offset(ax, ay), Offset(bx, by), lineW * 0.34f, StrokeCap.Round, faintDash)
+        }
     }
 
     // 3. Crisp vertex dots
@@ -98,6 +102,7 @@ internal fun DrawScope.drawLoopyBoard(
     }
 
     // 4. Face clues (dimmed softly when satisfied!)
+    val faceErrStroke = BoardStrokeCache.stroke((tileSize * 0.045f).coerceAtLeast(1.8f))
     for (face in snap.faces) {
         if (face.clue < 0) continue
         val col = when {
@@ -105,7 +110,10 @@ internal fun DrawScope.drawLoopyBoard(
             face.satisfied -> theme.sage.copy(alpha = 0.55f)
             else -> theme.ink
         }
-        textPainter.drawCentered(this, face.clue.toString(), face.cx, face.cy, tileSize * 0.50f, col)
+        if (face.isError) {
+            drawCircle(theme.error, tileSize * 0.31f, Offset(face.cx, face.cy), style = faceErrStroke)
+        }
+        textPainter.drawCentered(this, BoardTextPainter.smallInt(face.clue), face.cx, face.cy, tileSize * 0.50f, col)
     }
 }
 
@@ -189,6 +197,10 @@ internal fun DrawScope.drawSlantBoard(
             val end = if (v > 0) Offset(left + tileSize - pad, top + tileSize - pad) else Offset(left + pad, top + tileSize - pad)
             val curEnd = Offset(start.x + (end.x - start.x) * p, start.y + (end.y - start.y) * p)
             drawLine(col, start, curEnd, diagW * winScale, StrokeCap.Round)
+            if (snap.cellLoopError[idx]) {
+                // Colorblind-safe inner highlight distinguishes loop-error diagonals from normal ones.
+                drawLine(theme.boardCard, start, curEnd, diagW * 0.32f * winScale, StrokeCap.Round)
+            }
         }
     }
 
@@ -196,7 +208,8 @@ internal fun DrawScope.drawSlantBoard(
     val W = snap.width + 1
     val H = snap.height + 1
     val medR = tileSize * 0.25f
-    val medStroke = (tileSize * 0.045f).coerceAtLeast(1.8f)
+    val medStroke = BoardStrokeCache.stroke((tileSize * 0.045f).coerceAtLeast(1.8f))
+    val medErrStroke = BoardStrokeCache.stroke((tileSize * 0.075f).coerceAtLeast(2.6f))
     for (cy in 0 until H) {
         for (cx in 0 until W) {
             val idx = cy * W + cx
@@ -215,8 +228,8 @@ internal fun DrawScope.drawSlantBoard(
                 else -> theme.ink
             }
             drawCircle(fill, medR, Offset(px, py))
-            drawCircle(stroke, medR, Offset(px, py), style = Stroke(width = medStroke))
-            textPainter.drawCentered(this, clue.toString(), px, py, tileSize * 0.34f, stroke)
+            drawCircle(stroke, medR, Offset(px, py), style = if (snap.clueError[idx]) medErrStroke else medStroke)
+            textPainter.drawCentered(this, BoardTextPainter.smallInt(clue), px, py, tileSize * 0.34f, stroke)
         }
     }
 }

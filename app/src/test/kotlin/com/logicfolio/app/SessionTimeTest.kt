@@ -3,6 +3,7 @@ package com.logicfolio.app
 import android.os.Looper
 import java.time.Duration
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import name.boyle.chris.sgtpuzzles.engine.SgtpSave
@@ -21,7 +22,7 @@ class SessionTimeTest {
         val save = SgtpSave.parse(checkNotNull(controller.exportSgtp()))
         assertEquals(seconds, checkNotNull(save.value("TIME")).toFloat().toInt())
         assertEquals(seconds, controller.hud.elapsedSeconds)
-        assertTrue(controller.hud.statusText.startsWith("[0:0$seconds]"))
+        assertFalse(controller.hud.statusText.startsWith("["))
     }
 
     @Test

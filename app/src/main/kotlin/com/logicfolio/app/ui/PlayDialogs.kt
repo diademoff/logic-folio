@@ -1,5 +1,6 @@
 package com.logicfolio.app.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,30 +14,29 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,19 +45,27 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import java.util.Locale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.logicfolio.app.R
 import com.logicfolio.app.theme.FolioMotion
+import com.logicfolio.app.theme.FolioShapes
+import com.logicfolio.app.theme.GlassRole
 import com.logicfolio.app.theme.LocalFolioFeedback
+import com.logicfolio.app.theme.LocalReducedMotion
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import name.boyle.chris.sgtpuzzles.engine.ConfigItem
 import name.boyle.chris.sgtpuzzles.engine.Preset
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PresetPickerSheet(
     presets: List<Preset>,
@@ -65,16 +73,16 @@ fun PresetPickerSheet(
     onSelect: (Preset) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val initialIdx = remember(presets, activeTitle) {
         presets.indexOfFirst { it.title == activeTitle }.coerceAtLeast(0)
     }
     var focusedIdx by remember(initialIdx) { mutableIntStateOf(initialIdx) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    FolioSheet(onDismiss = onDismiss) { requestDismiss ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -90,33 +98,39 @@ fun PresetPickerSheet(
                     onFocusIndex = { focusedIdx = it },
                     onApply = { preset ->
                         onSelect(preset)
-                        onDismiss()
+                        requestDismiss()
                     },
                 )
             }
             for ((idx, preset) in presets.withIndex()) {
                 val selected = idx == focusedIdx
                 Surface(
-                    selected = selected,
-                    onClick = {
-                        onSelect(preset)
-                        onDismiss()
-                    },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = FolioShapes.md,
                     color = if (selected) MaterialTheme.colorScheme.primaryContainer
                     else MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(
                         if (selected) 1.5.dp else 1.dp,
                         if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(
+                            selected = selected,
+                            role = Role.RadioButton,
+                            onClick = {
+                                onSelect(preset)
+                                requestDismiss()
+                            },
+                        ),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = preset.title,
+                            text = remember(preset.title, locale) {
+                                EngineTextLocalizer.localizePreset(preset.title, locale)
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
                             else MaterialTheme.colorScheme.onSurface,
@@ -146,14 +160,29 @@ private fun PresetDetentWheel(
 ) {
     val view = LocalView.current
     val feedback = LocalFolioFeedback.current
-    var dialPos by remember(selectedIndex) { mutableFloatStateOf(selectedIndex.toFloat()) }
-    var lastDetent by remember(selectedIndex) { mutableIntStateOf(selectedIndex) }
+    val reducedMotion = LocalReducedMotion.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val onFocusState = rememberUpdatedState(onFocusIndex)
     val maxIdx = (presets.size - 1).coerceAtLeast(1)
+    val dialAnim = remember(presets.size) { Animatable(selectedIndex.toFloat()) }
+    var dragging by remember(presets.size) { mutableStateOf(false) }
+    var lastDetent by remember(presets.size) { mutableIntStateOf(selectedIndex) }
+
+    LaunchedEffect(selectedIndex) {
+        if (!dragging && lastDetent != selectedIndex) {
+            lastDetent = selectedIndex
+            if (reducedMotion) dialAnim.snapTo(selectedIndex.toFloat())
+            else dialAnim.animateTo(selectedIndex.toFloat(), FolioMotion.settle)
+        }
+    }
 
     val trackBg = MaterialTheme.colorScheme.surfaceContainerHigh
     val tickCol = MaterialTheme.colorScheme.outline
     val accentCol = MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(16.dp)
+    val shape = FolioShapes.md
+    val stepPx = with(density) { 28.dp.toPx() }
 
     Row(
         modifier = Modifier
@@ -168,42 +197,67 @@ private fun PresetDetentWheel(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(44.dp)
-                .pointerInput(presets.size) {
+                .height(48.dp)
+                .pointerInput(presets.size, isRtl, stepPx) {
                     detectHorizontalDragGestures(
+                        onDragStart = {
+                            dragging = true
+                            scope.launch { dialAnim.stop() }
+                        },
                         onDragEnd = {
-                            dialPos = dialPos.roundToInt().coerceIn(0, maxIdx).toFloat()
+                            dragging = false
+                            val snapped = dialAnim.value.roundToInt().coerceIn(0, maxIdx)
+                            lastDetent = snapped
+                            onFocusState.value(snapped)
+                            scope.launch {
+                                if (reducedMotion) dialAnim.snapTo(snapped.toFloat())
+                                else dialAnim.animateTo(snapped.toFloat(), FolioMotion.settle)
+                            }
+                        },
+                        onDragCancel = {
+                            dragging = false
+                            val snapped = dialAnim.value.roundToInt().coerceIn(0, maxIdx)
+                            lastDetent = snapped
+                            scope.launch {
+                                if (reducedMotion) dialAnim.snapTo(snapped.toFloat())
+                                else dialAnim.animateTo(snapped.toFloat(), FolioMotion.settle)
+                            }
                         },
                     ) { change, dragAmount ->
                         change.consume()
-                        val raw = dialPos - dragAmount / 52f
-                        dialPos = when {
+                        val signed = if (isRtl) dragAmount else -dragAmount
+                        val raw = dialAnim.value + signed / stepPx
+                        val next = when {
                             raw < 0f -> FolioMotion.rubberBand(raw, 0.25f)
                             raw > maxIdx -> maxIdx + FolioMotion.rubberBand(raw - maxIdx, 0.25f)
                             else -> raw
                         }
-                        val detent = dialPos.roundToInt().coerceIn(0, maxIdx)
+                        scope.launch { dialAnim.snapTo(next) }
+                        val detent = next.roundToInt().coerceIn(0, maxIdx)
                         if (detent != lastDetent) {
                             lastDetent = detent
                             feedback.fidget(view)
-                            onFocusIndex(detent)
+                            onFocusState.value(detent)
                         }
                     }
                 }
                 .drawBehind {
+                    val pos = dialAnim.value
                     val cx = size.width * 0.5f
-                    val stepPx = 28.dp.toPx()
+                    val tickCenterY = size.height * 0.34f
+                    val maxTickH = size.height * 0.44f
+                    val dir = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
                     for (i in 0 until presets.size) {
-                        val dx = (i - dialPos) * stepPx
+                        val dx = (i - pos) * stepPx * dir
                         val x = cx + dx
                         if (x < 4f || x > size.width - 4f) continue
-                        val dist = kotlin.math.abs(i - dialPos)
+                        val dist = kotlin.math.abs(i - pos)
                         val isCenter = dist < 0.35f
-                        val h = if (isCenter) size.height * 0.62f else size.height * 0.36f
+                        val h = if (isCenter) maxTickH else maxTickH * 0.58f
                         drawLine(
                             color = if (isCenter) accentCol else tickCol.copy(alpha = (1f - dist * 0.22f).coerceIn(0.25f, 0.85f)),
-                            start = Offset(x, (size.height - h) * 0.5f),
-                            end = Offset(x, (size.height + h) * 0.5f),
+                            start = Offset(x, tickCenterY - h * 0.5f),
+                            end = Offset(x, tickCenterY + h * 0.5f),
                             strokeWidth = if (isCenter) 3.5.dp.toPx() else 2.dp.toPx(),
                             cap = StrokeCap.Round,
                         )
@@ -211,8 +265,12 @@ private fun PresetDetentWheel(
                 },
             contentAlignment = Alignment.BottomCenter,
         ) {
+            val activeTitle = presets[selectedIndex.coerceIn(0, presets.lastIndex)].title
+            val wheelLocale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
             Text(
-                text = presets[selectedIndex.coerceIn(0, presets.lastIndex)].title,
+                text = remember(activeTitle, wheelLocale) {
+                    EngineTextLocalizer.localizePreset(activeTitle, wheelLocale)
+                },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
@@ -243,7 +301,14 @@ fun CustomConfigDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dialog_custom_title)) },
+        shape = FolioShapes.xl,
+        containerColor = modalGlassContainerColor(GlassRole.SHEET),
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        title = {
+            ApplyModalWindowBlur(GlassRole.SHEET)
+            Text(stringResource(R.string.dialog_custom_title))
+        },
         text = {
             Column(
                 modifier = Modifier
@@ -320,7 +385,14 @@ fun SolveConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dialog_solve_title)) },
+        shape = FolioShapes.xl,
+        containerColor = modalGlassContainerColor(GlassRole.SHEET),
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        title = {
+            ApplyModalWindowBlur(GlassRole.SHEET)
+            Text(stringResource(R.string.dialog_solve_title))
+        },
         text = {
             Text(stringResource(if (guided) R.string.dialog_solve_guide else R.string.dialog_solve_body))
         },

@@ -11,6 +11,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import name.boyle.chris.sgtpuzzles.engine.BoardGeometry
 import name.boyle.chris.sgtpuzzles.engine.BridgesSnapshot
+import name.boyle.chris.sgtpuzzles.engine.FloodSnapshot
 import name.boyle.chris.sgtpuzzles.engine.GalaxiesSnapshot
 import name.boyle.chris.sgtpuzzles.engine.GameBoardSnapshot
 import name.boyle.chris.sgtpuzzles.engine.LoopySnapshot
@@ -41,6 +42,7 @@ internal fun DrawScope.drawNativeBoard(
         is SlantSnapshot -> drawSlantBoard(snapshot, ts, theme, anim, textPainter, nowMs)
         is TentsSnapshot -> drawTentsBoard(snapshot, ts, theme, anim, textPainter, nowMs)
         is GalaxiesSnapshot -> drawGalaxiesBoard(snapshot, ts, theme, anim, nowMs)
+        is FloodSnapshot -> drawFloodBoard(snapshot, ts, theme, anim, nowMs)
     }
 
     // Celebratory radial win sparks (zero-allocation)

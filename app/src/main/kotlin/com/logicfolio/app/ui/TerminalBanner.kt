@@ -1,8 +1,6 @@
 package com.logicfolio.app.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -11,8 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.logicfolio.app.R
+import com.logicfolio.app.theme.FolioShapes
+import com.logicfolio.showcase.PuzzleCategory
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -34,6 +32,7 @@ internal fun TerminalBanner(
     mineTriggered: Boolean = false,
     solutionShown: Boolean = false,
     canUndo: Boolean = true,
+    category: PuzzleCategory = PuzzleCategory.DEDUCTION,
 ) {
     val colors = MaterialTheme.colorScheme
     val offerUndo = !won && !solutionShown && canUndo
@@ -44,7 +43,7 @@ internal fun TerminalBanner(
         else -> R.string.game_over
     }
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = FolioShapes.lg,
         color = when {
             solutionShown -> colors.secondaryContainer
             won -> colors.tertiaryContainer
@@ -55,7 +54,6 @@ internal fun TerminalBanner(
             won -> colors.onTertiaryContainer
             else -> colors.onErrorContainer
         },
-        border = BorderStroke(1.dp, colors.outlineVariant),
         modifier = modifier.fillMaxWidth(),
     ) {
         FlowRow(
@@ -69,15 +67,11 @@ internal fun TerminalBanner(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (won && !solutionShown) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.tertiary,
-                        modifier = Modifier.size(34.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            FolioIcon(glyph = FolioGlyph.CHECK, size = 18.dp, tint = colors.onTertiary)
-                        }
-                    }
+                    HankoSealStamp(
+                        category = category,
+                        primaryText = "✓",
+                        compact = true,
+                    )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(stringResource(title), style = MaterialTheme.typography.titleMedium)

@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ data class SavedSession(
 )
 
 /** Pending saves belong to the preference file so they survive activity recreation. */
+@Stable
 class FolioStorage(appContext: Context) {
 
     private val prefs: SharedPreferences =
@@ -213,16 +215,23 @@ class FolioStorage(appContext: Context) {
     fun isDailySolved(backendName: String, isoDate: String): Boolean =
         prefs.getBoolean("daily_${backendName}_$isoDate", false)
 
-    private companion object {
-        val storeLock = Any()
-        val handler = Handler(Looper.getMainLooper())
-        val pending = mutableMapOf<SaveSlot, SaveRequest>()
+    companion object {
+        private val storeLock = Any()
+        private val handler = Handler(Looper.getMainLooper())
+        private val pending = mutableMapOf<SaveSlot, SaveRequest>()
 
+        private const val PREFS_NAME = "logic_folio_store"
         const val KEY_THEME = "settings_theme_mode"
         const val KEY_LOCALE = "settings_locale_tag"
         const val KEY_DYNAMIC = "settings_dynamic_color"
         const val KEY_HAPTICS = "settings_haptics"
         const val KEY_SOUND = "settings_sound"
         const val KEY_REDUCED_MOTION = "settings_reduced_motion"
+
+        fun peekThemeMode(context: Context): ThemeMode {
+            val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_THEME, ThemeMode.SYSTEM.name)
+            return raw?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM
+        }
     }
 }

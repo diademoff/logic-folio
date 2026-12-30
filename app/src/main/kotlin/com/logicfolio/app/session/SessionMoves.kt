@@ -33,6 +33,11 @@ internal class StrokeHistory {
         while (m.statePos < target && m.canRedo) m.redo()
     }
 
+    /** Drops any stroke group split by an arbitrary timeline scrub so persistence stays valid. */
+    fun syncToSeek(statePos: Int) {
+        groups.removeAll { statePos in (it.first + 1) until it.last }
+    }
+
     // Keep pointer grouping in local metadata. Exported files contain only engine moves.
     fun encode(): String = groups.joinToString(",") { "${it.first}-${it.last}" }
 

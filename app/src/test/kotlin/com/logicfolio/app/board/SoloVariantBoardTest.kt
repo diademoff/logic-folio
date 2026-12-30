@@ -1,9 +1,15 @@
 package com.logicfolio.app.board
 
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.graphics.ColorUtils
 import com.logicfolio.app.SessionFixture
+import com.logicfolio.app.board.render.BoardTextPainter
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -46,9 +52,22 @@ class SoloVariantBoardTest {
                 val selected = palette.colourAt(6)
                 val theme = if (dark) "dark" else "light"
 
+                val drawScope = CanvasDrawScope()
+                val painter = BoardTextPainter()
                 fun frame(): Bitmap {
                     assertNull(controller.boardSnapshot)
-                    return assertNotNull(controller.backingBitmap).asAndroidBitmap()
+                    val w = controller.boardGeometry.width
+                    val h = controller.boardGeometry.height
+                    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                    drawScope.draw(
+                        density = Density(1f),
+                        layoutDirection = LayoutDirection.Ltr,
+                        canvas = ComposeCanvas(bmp.asImageBitmap()),
+                        size = Size(w.toFloat(), h.toFloat()),
+                    ) {
+                        controller.vectorSink.drawTo(this, controller.palette, controller.palette, 0f, painter)
+                    }
+                    return bmp
                 }
 
                 val initial = frame()

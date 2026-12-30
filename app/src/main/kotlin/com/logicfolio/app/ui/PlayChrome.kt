@@ -4,9 +4,9 @@ import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,15 +24,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,14 +37,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -57,7 +59,11 @@ import androidx.compose.ui.unit.dp
 import com.logicfolio.app.R
 import com.logicfolio.app.board.boardActionLabelResource
 import com.logicfolio.app.motion.LocalLightRig
+import com.logicfolio.app.theme.FolioGlassTokens
 import com.logicfolio.app.theme.FolioMotion
+import com.logicfolio.app.theme.FolioShapes
+import com.logicfolio.app.theme.GlassRole
+import com.logicfolio.app.theme.LocalDarkFraction
 import com.logicfolio.app.theme.LocalFolioFeedback
 import com.logicfolio.app.theme.LocalIsDark
 import com.logicfolio.app.theme.LocalReducedMotion
@@ -67,7 +73,7 @@ import name.boyle.chris.sgtpuzzles.engine.KeyLabel
 internal fun PlayTopBar(
     title: String,
     presetLabel: String,
-    elapsedSeconds: Int,
+    elapsedSeconds: Int = 0,
     menuExpanded: Boolean,
     canConfigure: Boolean,
     canSolve: Boolean,
@@ -83,10 +89,14 @@ internal fun PlayTopBar(
     onOpenCustom: () -> Unit,
     onOpenShare: () -> Unit,
     onOpenSolve: () -> Unit,
+    elapsedSecondsProvider: () -> Int = { elapsedSeconds },
+    onMenuAnchorChanged: (Rect) -> Unit = {},
 ) {
     Layout(
         modifier = Modifier
             .fillMaxWidth()
+            .testTag("playTopBar")
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .padding(horizontal = 14.dp, vertical = 8.dp),
         content = {
@@ -94,6 +104,7 @@ internal fun PlayTopBar(
                 glyph = FolioGlyph.BACK,
                 accessibilityLabel = stringResource(R.string.cd_back),
                 onClick = onBack,
+                transparentSurface = true,
             )
             Text(
                 text = title,
@@ -109,11 +120,11 @@ internal fun PlayTopBar(
                         presetLabel.replace(Regex("(\\d+)x(\\d+)"), "$1×$2")
                     }
                     Surface(
-                        onClick = onPresetClick,
-                        modifier = Modifier.weight(1f, fill = false),
-                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .clickable(role = Role.Button, onClick = onPresetClick),
+                        shape = FolioShapes.xs,
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
                     ) {
                         Text(
                             text = "$prettyPreset ▾",
@@ -123,45 +134,23 @@ internal fun PlayTopBar(
                         )
                     }
                 }
-                Text(
-                    text = TextKeyResolver.formatElapsed(elapsedSeconds),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+                IsolatedTimerText(elapsedSecondsProvider)
             }
             QuietGlyphButton(
                 glyph = FolioGlyph.TUTORIAL,
                 accessibilityLabel = stringResource(R.string.cd_tutorial),
                 onClick = onOpenTutorial,
+                transparentSurface = true,
             )
-            Box {
-                QuietGlyphButton(
-                    glyph = FolioGlyph.MORE,
-                    accessibilityLabel = stringResource(R.string.cd_menu),
-                    onClick = onToggleMenu,
-                )
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = onDismissMenu) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.menu_new_game)) }, onClick = { onDismissMenu(); onNewGame() })
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.menu_restart)) },
-                        enabled = canRestart,
-                        onClick = {
-                            onDismissMenu()
-                            onRestart()
-                        },
-                    )
-                    DropdownMenuItem(text = { Text(stringResource(R.string.menu_presets)) }, onClick = { onDismissMenu(); onOpenPresets() })
-                    if (canConfigure) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.menu_custom)) }, onClick = { onDismissMenu(); onOpenCustom() })
-                    }
-                    DropdownMenuItem(text = { Text(stringResource(R.string.menu_share_import)) }, onClick = { onDismissMenu(); onOpenShare() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.menu_tutorial)) }, onClick = { onDismissMenu(); onOpenTutorial() })
-                    if (canSolve) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.menu_solve)) }, onClick = { onDismissMenu(); onOpenSolve() })
-                    }
-                }
-            }
+            QuietGlyphButton(
+                glyph = FolioGlyph.MORE,
+                accessibilityLabel = stringResource(R.string.cd_menu),
+                onClick = onToggleMenu,
+                transparentSurface = true,
+                modifier = Modifier
+                    .testTag("overflow")
+                    .onGloballyPositioned { onMenuAnchorChanged(it.boundsInRoot()) },
+            )
         },
     ) { (backKey, name, details, helpKey, menuKey), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
@@ -231,7 +220,7 @@ internal fun keyLabelResource(label: String): Int? = when (label) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun KeyStripRow(keys: List<KeyLabel>, onPress: (Int) -> Unit) {
+internal fun KeyStripRow(keys: List<KeyLabel>, enabled: Boolean = true, onPress: (Int) -> Unit) {
     val context = LocalContext.current
     val config = LocalConfiguration.current
     val labels = remember(keys, context, config) {
@@ -261,6 +250,7 @@ internal fun KeyStripRow(keys: List<KeyLabel>, onPress: (Int) -> Unit) {
             for (key in labels) {
                 TactileKey3D(
                     onClick = { onPress(key.button) },
+                    enabled = enabled,
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                     cornerRadius = if (compact) 10.dp else 13.dp,
                     depth = 3.dp,
@@ -286,32 +276,29 @@ internal fun DualSpringModePill(
     val view = LocalView.current
     val feedback = LocalFolioFeedback.current
     val reducedMotion = LocalReducedMotion.current
-    val isDark = LocalIsDark.current
+    val darkFraction = LocalDarkFraction.current.value
+    val allowAgsl = resolveGlassTier(override = LocalGlassTierOverride.current) == GlassTier.T_A
     val lightRig = LocalLightRig.current
 
     val target = if (secondarySelected) 1f else 0f
-    val lead by animateFloatAsState(
+    val lead = animateFloatAsState(
         targetValue = target,
         animationSpec = if (reducedMotion) snap() else FolioMotion.pillLead,
         label = "pillLead",
     )
-    val trail by animateFloatAsState(
+    val trail = animateFloatAsState(
         targetValue = target,
         animationSpec = if (reducedMotion) snap() else FolioMotion.pillTrail,
         label = "pillTrail",
     )
     val pillColor = MaterialTheme.colorScheme.primary
-    val pillShadow = lerp(pillColor, Color.Black, if (isDark) 0.48f else 0.25f)
+    val pillShadow = lerp(pillColor, Color.Black, 0.25f + 0.23f * darkFraction)
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val borderCol = MaterialTheme.colorScheme.outlineVariant
-    val shader = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AgslCeramicKeyMaterial.createShader() else null
-    }
-    val shape = RoundedCornerShape(16.dp)
-
-    val coverage = ((lead + trail) * 0.5f).coerceIn(0f, 1f)
-    val primaryTextColor = lerp(MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.onPrimary, 1f - coverage)
-    val secondaryTextColor = lerp(MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.onPrimary, coverage)
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val onPrimary = MaterialTheme.colorScheme.onPrimary
+    val labelStyle = MaterialTheme.typography.labelLarge.copy(textAlign = TextAlign.Center)
+    val shape = FolioShapes.md
 
     Row(
         modifier = modifier
@@ -324,30 +311,33 @@ internal fun DualSpringModePill(
                 val pad = 3.5.dp.toPx()
                 val ledge = 2.5.dp.toPx()
                 val half = size.width * 0.5f
-                val vLead = if (layoutDirection == LayoutDirection.Rtl) 1f - lead else lead
-                val vTrail = if (layoutDirection == LayoutDirection.Rtl) 1f - trail else trail
+                val lVal = lead.value
+                val tVal = trail.value
+                val vLead = if (layoutDirection == LayoutDirection.Rtl) 1f - lVal else lVal
+                val vTrail = if (layoutDirection == LayoutDirection.Rtl) 1f - tVal else tVal
                 val left = minOf(vLead, vTrail) * half + pad
                 val right = maxOf(vLead, vTrail) * half + half - pad
                 val pillW = (right - left).coerceAtLeast(half * 0.5f)
                 val pillH = (size.height - pad * 2f - ledge).coerceAtLeast(4f)
                 val r = 12.dp.toPx()
-                drawRoundRect(
-                    color = pillShadow,
-                    topLeft = Offset(left, pad + ledge),
+                AgslCeramicKeyMaterial.drawSquircleLedge(
+                    scope = this,
                     size = Size(pillW, pillH),
-                    cornerRadius = CornerRadius(r, r),
+                    topLeft = Offset(left, pad + ledge),
+                    cornerRadiusPx = r,
+                    color = pillShadow,
                 )
                 AgslCeramicKeyMaterial.drawKeycapFace(
                     scope = this,
-                    shader = shader,
                     size = Size(pillW, pillH),
                     topLeft = Offset(left, pad),
                     cornerRadiusPx = r,
                     faceColor = pillColor,
-                    isDark = isDark,
+                    darkFraction = darkFraction,
                     pressFraction = 0f,
                     lightRig = lightRig,
                     borderColor = pillShadow,
+                    allowAgsl = allowAgsl,
                 )
             }
             .padding(3.dp),
@@ -357,7 +347,7 @@ internal fun DualSpringModePill(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(13.dp))
+                .clip(FolioShapes.sm)
                 .selectable(
                     selected = !secondarySelected,
                     enabled = enabled,
@@ -370,18 +360,20 @@ internal fun DualSpringModePill(
                 .heightIn(min = 48.dp)
                 .padding(horizontal = 8.dp, vertical = 10.dp),
         ) {
-            Text(
+            BasicText(
                 text = primaryLabel,
-                style = MaterialTheme.typography.labelLarge,
-                color = primaryTextColor,
-                textAlign = TextAlign.Center,
+                style = labelStyle,
+                color = ColorProducer {
+                    val cov = ((lead.value + trail.value) * 0.5f).coerceIn(0f, 1f)
+                    lerp(onSurface, onPrimary, 1f - cov)
+                },
             )
         }
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(13.dp))
+                .clip(FolioShapes.sm)
                 .selectable(
                     selected = secondarySelected,
                     enabled = enabled,
@@ -394,14 +386,26 @@ internal fun DualSpringModePill(
                 .heightIn(min = 48.dp)
                 .padding(horizontal = 8.dp, vertical = 10.dp),
         ) {
-            Text(
+            BasicText(
                 text = secondaryLabel,
-                style = MaterialTheme.typography.labelLarge,
-                color = secondaryTextColor,
-                textAlign = TextAlign.Center,
+                style = labelStyle,
+                color = ColorProducer {
+                    val cov = ((lead.value + trail.value) * 0.5f).coerceIn(0f, 1f)
+                    lerp(onSurface, onPrimary, cov)
+                },
             )
         }
     }
+}
+
+@Composable
+private fun IsolatedTimerText(elapsedSeconds: () -> Int) {
+    Text(
+        text = TextKeyResolver.formatElapsed(elapsedSeconds()),
+        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+    )
 }
 
 @Composable
@@ -418,12 +422,13 @@ internal fun PlayBottomBar(
     isTerminalState: Boolean = false,
     hasSecondaryAction: Boolean = true,
     canHint: Boolean = true,
+    onUndoLongPress: (() -> Unit)? = null,
 ) {
     Layout(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
         content = {
             val key = Modifier.size(48.dp)
-            TactileGlyphKey3D(FolioGlyph.UNDO, stringResource(R.string.cd_undo), onUndo, key, enabled = canUndo)
+            TactileGlyphKey3D(FolioGlyph.UNDO, stringResource(R.string.cd_undo), onUndo, key, enabled = canUndo, onLongClick = onUndoLongPress)
             TactileGlyphKey3D(FolioGlyph.REDO, stringResource(R.string.cd_redo), onRedo, key, enabled = canRedo)
             if (hasSecondaryAction) {
                 DualSpringModePill(

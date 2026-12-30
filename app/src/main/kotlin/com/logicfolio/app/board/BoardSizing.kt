@@ -92,25 +92,51 @@ internal fun computeCrispTileSize(
     game: Game,
     params: Game.Params,
     ui: Game.Ui,
-    viewportMinPx: Int,
+    viewportWidthPx: Int,
+    viewportHeightPx: Int = viewportWidthPx,
 ): Int {
-    val targetMaxPx = (viewportMinPx * BOARD_FIT_FRACTION).toInt().coerceIn(1, 1850)
+    val targetW = (viewportWidthPx * BOARD_FIT_FRACTION).toInt().coerceIn(1, 1850)
+    val targetH = (viewportHeightPx * BOARD_FIT_FRACTION).toInt().coerceIn(1, 1850)
     val probeTs = 32
     val probeSize = game.computeSize(params, ui, probeTs)
-    val probeMax = max(probeSize.width, probeSize.height).coerceAtLeast(1)
+    val scaleW = targetW.toFloat() / probeSize.width.coerceAtLeast(1)
+    val scaleH = targetH.toFloat() / probeSize.height.coerceAtLeast(1)
 
     // The largest Pattern and Mosaic presets need smaller cells on narrow screens.
     // Keep the 24 px estimate for validation and save history limits.
     val minTile = if (game === Pattern || game === Mosaic) 8 else MIN_TILE_PX
-    var ts = (probeTs * targetMaxPx / probeMax).coerceIn(minTile, 240)
+    var ts = (probeTs * minOf(scaleW, scaleH)).toInt().coerceIn(minTile, 360)
 
     while (true) {
         val actual = game.computeSize(params, ui, ts)
-        val longest = max(actual.width, actual.height)
-        if (longest <= targetMaxPx || ts == minTile) {
+        if ((actual.width <= targetW && actual.height <= targetH) || ts == minTile) {
             requireSurfaceFits(actual.width, actual.height)
             return ts
         }
-        ts = (ts * targetMaxPx / longest).coerceAtLeast(minTile)
+        val shrink = minOf(targetW.toFloat() / actual.width, targetH.toFloat() / actual.height)
+        ts = (ts * shrink).toInt().coerceAtMost(ts - 1).coerceAtLeast(minTile)
     }
+}
+
+/**
+ * Computes a crisp HiDPI tile size for a zoomed bitmap board, capped strictly at
+ * [RASTER_ZOOM_MAX_SIDE_PX] without ever throwing [BoardSizeException].
+ */
+internal fun computeZoomTileSize(
+    game: Game,
+    params: Game.Params,
+    ui: Game.Ui,
+    baseTileSize: Int,
+    zoomMultiplier: Float,
+    maxSidePx: Int = RASTER_ZOOM_MAX_SIDE_PX,
+): Int {
+    val safeBase = baseTileSize.coerceAtLeast(8)
+    var ts = (safeBase * zoomMultiplier.coerceAtLeast(1f)).toInt().coerceIn(safeBase, 320)
+    while (ts > safeBase) {
+        val actual = game.computeSize(params, ui, ts)
+        if (actual.width <= maxSidePx && actual.height <= maxSidePx) return ts
+        val shrink = minOf(maxSidePx.toFloat() / actual.width, maxSidePx.toFloat() / actual.height)
+        ts = (ts * shrink).toInt().coerceAtMost(ts - 1).coerceAtLeast(safeBase)
+    }
+    return safeBase
 }

@@ -124,7 +124,7 @@ class GalleryLayoutTest {
         show(locale = "de", scale = 2f, withScore = true)
         rule.onNodeWithText("Tagesrätsel", substring = true).assertIsDisplayed()
         rule.onNodeWithContentDescription("★ 1").assertIsDisplayed()
-        rule.onNodeWithText("Versteckte Minen ohne Raten bestimmen").assertIsDisplayed()
+        rule.onNodeWithText("Mines").assertIsDisplayed()
         assertVisibleTextFits()
         assertEquals(358f, card("Mines", "Spielen").width, 1f)
     }

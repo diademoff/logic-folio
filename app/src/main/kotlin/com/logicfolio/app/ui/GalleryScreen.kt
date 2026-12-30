@@ -1,74 +1,101 @@
 package com.logicfolio.app.ui
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.Animatable
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.logicfolio.app.R
 import com.logicfolio.app.storage.FolioStorage
 import com.logicfolio.app.storage.GameStats
+import com.logicfolio.app.theme.FolioCategoryAccents
+import com.logicfolio.app.theme.FolioMotion
+import com.logicfolio.app.theme.LocalDarkFraction
+import com.logicfolio.app.theme.LocalReducedMotion
 import com.logicfolio.showcase.PuzzleCategory
 import com.logicfolio.showcase.ShowcaseGame
 import com.logicfolio.showcase.ShowcaseRegistry
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun GalleryScreen(
     storage: FolioStorage,
     onOpenGame: (ShowcaseGame, Boolean) -> Unit,
     onOpenTutorial: (ShowcaseGame) -> Unit,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
+    val probe = LocalRecomposeProbe.current
+    SideEffect { probe?.invoke("gallery") }
+
+    val sharedTransitionScope = LocalSharedTransitionScope.current
+    val animatedVisibilityScope = LocalAnimatedVisibilityScope.current
+    val scope = rememberCoroutineScope()
+
     var selectedCategory by rememberSaveable { mutableStateOf<PuzzleCategory?>(null) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var appearingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var filterGeneration by remember { mutableIntStateOf(0) }
 
     val stats = remember(storage, storage.statsVersion) {
         ShowcaseRegistry.all.associate { it.backendName to storage.loadStats(it.backendName) }
+    }
+    val savedGames = remember(storage, storage.statsVersion) {
+        ShowcaseRegistry.all.associate { it.backendName to storage.loadGameSave(it.backendName) }
     }
     val totalSolved = remember(stats) { stats.values.sumOf { it.solvedCount } }
     val todayIso = currentChallengeDate()
@@ -77,6 +104,9 @@ fun GalleryScreen(
     }
     val dailyGame = ShowcaseRegistry.all[dailyIndex]
     val dailySolved = storage.isDailySolved(dailyGame.backendName, todayIso)
+    val dailySaved = remember(storage, storage.statsVersion, todayIso) {
+        storage.loadGameSession(dailyGame.backendName, todayIso)?.sgtpText
+    }
 
     val visibleGames = remember(selectedCategory) {
         if (selectedCategory == null) ShowcaseRegistry.all
@@ -84,386 +114,282 @@ fun GalleryScreen(
     }
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val density = LocalDensity.current
+    val view = LocalView.current
+    val reducedMotion = LocalReducedMotion.current
+    val darkFractionState = LocalDarkFraction.current
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val targetAura = selectedCategory?.let { FolioCategoryAccents.accent(it, darkFractionState.value) } ?: primaryColor
+    val categoryAura = remember { Animatable(targetAura) }
+    var previousCategory by remember { mutableStateOf<PuzzleCategory?>(null) }
+    val auraBlend = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(targetAura, reducedMotion) {
+        if (reducedMotion) {
+            categoryAura.animateTo(targetAura, snap())
+        } else {
+            categoryAura.animateTo(targetAura, tween(durationMillis = 420, easing = FastOutSlowInEasing))
+        }
+    }
+    LaunchedEffect(selectedCategory, reducedMotion) {
+        if (reducedMotion) {
+            auraBlend.animateTo(1f, snap())
+        } else {
+            auraBlend.animateTo(0f, snap())
+            auraBlend.animateTo(1f, tween(durationMillis = 420, easing = FastOutSlowInEasing))
+        }
+    }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        StaticPaperBackdrop()
-        Scaffold(
-            containerColor = Color.Transparent,
-            topBar = {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.gallery_subtitle),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            if (totalSolved > 0) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                                ) {
-                                    OdometerText(
-                                        text = "★ $totalSolved",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    QuietGlyphButton(
-                        glyph = FolioGlyph.SETTINGS,
-                        accessibilityLabel = stringResource(R.string.cd_settings),
-                        onClick = { showSettings = true },
+    fun selectCategory(next: PuzzleCategory?) {
+        if (next == selectedCategory) return
+        val oldIds = visibleGames.mapTo(HashSet()) { it.backendName }
+        val nextGames = if (next == null) ShowcaseRegistry.all else ShowcaseRegistry.all.filter { it.category == next }
+        previousCategory = selectedCategory
+        appearingIds = nextGames.mapNotNullTo(HashSet()) { g -> g.backendName.takeIf { it !in oldIds } }
+        filterGeneration++
+        scope.launch {
+            if (gridState.firstVisibleItemIndex > 6) gridState.scrollToItem(0)
+        }
+        selectedCategory = next
+    }
+
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
+    // SubcomposeLayout measures the header + sticky category dock first so frame 1 places the Daily
+    // card with exact >= 8 dp clearance at any status bar height or fontScale (zero layout jump).
+    SubcomposeLayout(modifier = Modifier.fillMaxSize()) { constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val headerPlaceables = subcompose("header") {
+            GalleryCollapsibleHeader(
+                totalSolved = totalSolved,
+                gridState = gridState,
+                isRtl = isRtl,
+                onOpenSettings = { showSettings = true },
+                categoryBar = {
+                    CategoryFilterRow(
+                        selected = selectedCategory,
+                        pillColor = { categoryAura.value },
+                        onSelect = ::selectCategory,
                     )
-                }
-            },
-        ) { innerPadding ->
-            BoxWithConstraints(Modifier.fillMaxSize().padding(innerPadding)) {
+                },
+            )
+        }.map { it.measure(loose.copy(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth)) }
+
+        val expandedHeaderPx = headerPlaceables.maxOfOrNull { it.height } ?: 0
+        val headerHeightDp = expandedHeaderPx.toDp()
+        val bodyPlaceables = subcompose("body") {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                StaticPaperBackdrop()
+                // Pre-cached ambient category brushes blended strictly in onDrawBehind (0 draw allocs).
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawWithCache {
+                            val center = Offset(size.width * 0.85f, 0f)
+                            val radius = size.width * 1.15f
+                            fun radial(col: Color) = Brush.radialGradient(
+                                colors = listOf(col.copy(alpha = 0.14f), Color.Transparent),
+                                center = center,
+                                radius = radius,
+                            )
+                            val lightBrushes = mapOf<PuzzleCategory?, Brush>(
+                                null to radial(com.logicfolio.app.theme.PaperLightScheme.primary),
+                                PuzzleCategory.DEDUCTION to radial(FolioCategoryAccents.of(PuzzleCategory.DEDUCTION).lightAura),
+                                PuzzleCategory.LOOPS_AND_LINKS to radial(FolioCategoryAccents.of(PuzzleCategory.LOOPS_AND_LINKS).lightAura),
+                                PuzzleCategory.NUMBERS to radial(FolioCategoryAccents.of(PuzzleCategory.NUMBERS).lightAura),
+                                PuzzleCategory.REGIONS to radial(FolioCategoryAccents.of(PuzzleCategory.REGIONS).lightAura),
+                                PuzzleCategory.SPATIAL to radial(FolioCategoryAccents.of(PuzzleCategory.SPATIAL).lightAura),
+                            )
+                            val darkBrushes = mapOf<PuzzleCategory?, Brush>(
+                                null to radial(com.logicfolio.app.theme.SlateDarkScheme.primary),
+                                PuzzleCategory.DEDUCTION to radial(FolioCategoryAccents.of(PuzzleCategory.DEDUCTION).darkAura),
+                                PuzzleCategory.LOOPS_AND_LINKS to radial(FolioCategoryAccents.of(PuzzleCategory.LOOPS_AND_LINKS).darkAura),
+                                PuzzleCategory.NUMBERS to radial(FolioCategoryAccents.of(PuzzleCategory.NUMBERS).darkAura),
+                                PuzzleCategory.REGIONS to radial(FolioCategoryAccents.of(PuzzleCategory.REGIONS).darkAura),
+                                PuzzleCategory.SPATIAL to radial(FolioCategoryAccents.of(PuzzleCategory.SPATIAL).darkAura),
+                            )
+                            onDrawBehind {
+                                val table = if (darkFractionState.value > 0.5f) darkBrushes else lightBrushes
+                                val t = auraBlend.value.coerceIn(0f, 1f)
+                                if (t < 0.99f) {
+                                    table[previousCategory]?.let { drawRect(brush = it, alpha = 1f - t) }
+                                }
+                                table[selectedCategory]?.let { drawRect(brush = it, alpha = t) }
+                            }
+                        },
+                )
                 val margin = 16.dp
                 val gap = 12.dp
-                // Scale the space for text while keeping the card's two 14 dp insets fixed.
-                val minCardWidth = 28.dp + 136.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val minCardWidth = 28.dp + 136.dp * density.fontScale.coerceAtLeast(1f)
                 val columns = ((maxWidth - margin * 2 + gap) / (minCardWidth + gap)).toInt().coerceAtLeast(1)
-                val rows = remember(visibleGames, columns) { visibleGames.chunked(columns) }
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = navBottom + 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(gap),
-                ) {
-                    item {
-                        DailyChallengeCard(
-                            game = dailyGame,
-                            solvedToday = dailySolved,
-                            onPlay = { onOpenGame(dailyGame, true) },
-                            stacked = columns == 1,
-                            modifier = Modifier.padding(horizontal = margin),
-                        )
-                    }
-                    item {
-                        CategoryFilterRow(
-                            selected = selectedCategory,
-                            onSelect = { selectedCategory = it },
-                        )
-                    }
-                    items(rows, key = { it.first().backendName }) { games ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .animateItem()
-                                .padding(horizontal = margin)
-                                .height(IntrinsicSize.Min),
-                            horizontalArrangement = Arrangement.spacedBy(gap),
-                        ) {
-                            for (game in games) {
-                                GameShelfCard(
-                                    game = game,
-                                    stats = stats.getValue(game.backendName),
-                                    onOpen = { onOpenGame(game, false) },
-                                    onLearn = { onOpenTutorial(game) },
-                                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                                )
-                            }
-                            repeat(columns - games.size) { Spacer(Modifier.weight(1f)) }
-                        }
-                    }
-                }
+
+                GalleryVerticalGrid(
+                    gridState = gridState,
+                    topPadding = headerHeightDp + 8.dp,
+                    bottomPadding = navBottom + 24.dp,
+                    margin = margin,
+                    gap = gap,
+                    columns = columns,
+                    games = visibleGames,
+                    appearingIds = appearingIds,
+                    filterGeneration = filterGeneration,
+                    stats = stats,
+                    savedGames = savedGames,
+                    dailyGame = dailyGame,
+                    dailySolved = dailySolved,
+                    dailySaved = dailySaved,
+                    reducedMotion = reducedMotion,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    onOpenGame = onOpenGame,
+                    onOpenTutorial = onOpenTutorial,
+                )
             }
+        }.map { it.measure(constraints) }
+
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            bodyPlaceables.forEach { it.placeRelative(0, 0) }
+            headerPlaceables.forEach { it.placeRelative(0, 0) }
         }
     }
 
     if (showSettings) {
         SettingsBottomSheet(
             settings = storage.settings,
+            previewGame = dailyGame,
             onUpdate = storage::updateSettings,
             onDismiss = { showSettings = false },
         )
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun DailyChallengeCard(
-    game: ShowcaseGame,
-    solvedToday: Boolean,
-    onPlay: () -> Unit,
-    stacked: Boolean,
-    modifier: Modifier = Modifier,
+private fun GalleryVerticalGrid(
+    gridState: LazyGridState,
+    topPadding: Dp,
+    bottomPadding: Dp,
+    margin: Dp,
+    gap: Dp,
+    columns: Int,
+    games: List<ShowcaseGame>,
+    appearingIds: Set<String>,
+    filterGeneration: Int,
+    stats: Map<String, GameStats>,
+    savedGames: Map<String, String?>,
+    dailyGame: ShowcaseGame,
+    dailySolved: Boolean,
+    dailySaved: String?,
+    reducedMotion: Boolean,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedVisibilityScope: AnimatedVisibilityScope?,
+    onOpenGame: (ShowcaseGame, Boolean) -> Unit,
+    onOpenTutorial: (ShowcaseGame) -> Unit,
 ) {
-    Surface(
-        onClick = onPlay,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.fillMaxWidth(),
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(columns),
+        state = gridState,
+        modifier = Modifier
+            .fillMaxSize()
+            .preferredFrameRate(
+                if (gridState.isScrollInProgress) FrameRateCategory.High else FrameRateCategory.Normal,
+            ),
+        contentPadding = PaddingValues(start = margin, end = margin, top = topPadding, bottom = bottomPadding),
+        horizontalArrangement = Arrangement.spacedBy(gap),
+        verticalArrangement = Arrangement.spacedBy(gap),
     ) {
-        val content = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)
-        if (stacked) {
-            Column(content, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DailySummary(game, solvedToday, Modifier.fillMaxWidth())
-                DailyPlayLabel(Modifier.align(Alignment.End))
+        item(key = "daily", span = { GridItemSpan(maxLineSpan) }, contentType = "daily") {
+            val dailyShared = if (sharedTransitionScope != null && animatedVisibilityScope != null && !reducedMotion) {
+                with(sharedTransitionScope) {
+                    Modifier.sharedBounds(
+                        sharedContentState = rememberSharedContentState(key = "board_daily_${dailyGame.backendName}"),
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        enter = androidx.compose.animation.fadeIn(spring(dampingRatio = 1.0f, stiffness = 750f)),
+                        exit = androidx.compose.animation.fadeOut(spring(dampingRatio = 1.0f, stiffness = 750f)),
+                        boundsTransform = { _, _ ->
+                            spring(dampingRatio = 0.95f, stiffness = 950f, visibilityThreshold = Rect(1.5f, 1.5f, 1.5f, 1.5f))
+                        },
+                    )
+                }
+            } else Modifier
+            val parallaxMod = if (reducedMotion) Modifier else Modifier.graphicsLayer {
+                if (gridState.firstVisibleItemIndex == 0) {
+                    translationY = (gridState.firstVisibleItemScrollOffset * 0.35f).coerceAtMost(44.dp.toPx())
+                }
             }
-        } else {
-            Row(content, verticalAlignment = Alignment.CenterVertically) {
-                DailySummary(game, solvedToday, Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
-                DailyPlayLabel()
-            }
-        }
-    }
-}
-
-@Composable
-private fun DailySummary(game: ShowcaseGame, solvedToday: Boolean, modifier: Modifier) {
-    Row(modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        PuzzleEmblem(game.backendName, size = 40.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.daily_title) + " · " +
-                    stringResource(TextKeyResolver.resolve(game.displayTitleKey)),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = stringResource(if (solvedToday) R.string.daily_solved else R.string.daily_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (solvedToday) MaterialTheme.colorScheme.tertiary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
+            DailyChallengeCard(
+                game = dailyGame,
+                solvedToday = dailySolved,
+                savedSgtp = dailySaved,
+                onPlay = { onOpenGame(dailyGame, true) },
+                stacked = columns == 1,
+                sharedCoverModifier = dailyShared,
+                coverParallaxModifier = parallaxMod,
             )
         }
-    }
-}
-
-@Composable
-private fun DailyPlayLabel(modifier: Modifier = Modifier) {
-    // The full card owns the click and focus action, including this label.
-    Box(
-        modifier = modifier
-            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(13.dp))
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = stringResource(R.string.daily_play),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onPrimary,
-        )
+        itemsIndexed(
+            items = games,
+            key = { _, g -> g.backendName },
+            contentType = { _, _ -> "game" },
+        ) { idx, game ->
+            val coverShared = if (sharedTransitionScope != null && animatedVisibilityScope != null && !reducedMotion) {
+                with(sharedTransitionScope) {
+                    Modifier.sharedBounds(
+                        sharedContentState = rememberSharedContentState(key = "board_${game.backendName}"),
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        enter = androidx.compose.animation.fadeIn(spring(dampingRatio = 1.0f, stiffness = 750f)),
+                        exit = androidx.compose.animation.fadeOut(spring(dampingRatio = 1.0f, stiffness = 750f)),
+                        boundsTransform = { _, _ ->
+                            spring(dampingRatio = 0.95f, stiffness = 950f, visibilityThreshold = Rect(1.5f, 1.5f, 1.5f, 1.5f))
+                        },
+                    )
+                }
+            } else Modifier
+            val appearing = game.backendName in appearingIds
+            GameShelfCard(
+                game = game,
+                stats = stats.getValue(game.backendName),
+                savedSgtp = savedGames[game.backendName],
+                onOpen = { onOpenGame(game, false) },
+                onLearn = { onOpenTutorial(game) },
+                modifier = Modifier
+                    .animateItem(
+                        fadeInSpec = null,
+                        placementSpec = if (reducedMotion) snap() else FolioMotion.placement,
+                        fadeOutSpec = if (reducedMotion) snap() else tween(110),
+                    )
+                    .cascadeIn(appearing = appearing, order = idx, generation = filterGeneration, reducedMotion = reducedMotion)
+                    .scrollDepth(state = gridState, key = game.backendName, reducedMotion = reducedMotion),
+                sharedCoverModifier = coverShared,
+            )
+        }
     }
 }
 
 @Composable
 private fun CategoryFilterRow(
     selected: PuzzleCategory?,
+    pillColor: () -> Color,
     onSelect: (PuzzleCategory?) -> Unit,
 ) {
-    val cats = listOf(
-        null to R.string.cat_all,
-        PuzzleCategory.DEDUCTION to R.string.cat_deduction,
-        PuzzleCategory.LOOPS_AND_LINKS to R.string.cat_loops,
-        PuzzleCategory.NUMBERS to R.string.cat_numbers,
-        PuzzleCategory.REGIONS to R.string.cat_regions,
-        PuzzleCategory.SPATIAL to R.string.cat_spatial,
-    )
-    val scroll = rememberScrollState()
-    val fadeBg = MaterialTheme.colorScheme.background
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .drawWithContent {
-                drawContent()
-                // Keep the fade inside a fully visible chip's 13 dp label inset.
-                val fadeW = 12.dp.toPx()
-                val isRtl = layoutDirection == LayoutDirection.Rtl
-                val fadeLeft = if (isRtl) scroll.value < scroll.maxValue - 4 else scroll.value > 4
-                val fadeRight = if (isRtl) scroll.value > 4 else scroll.value < scroll.maxValue - 4
-                if (fadeLeft) {
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(fadeBg, Color.Transparent),
-                            startX = 0f,
-                            endX = fadeW,
-                        ),
-                        topLeft = Offset.Zero,
-                        size = Size(fadeW, size.height),
-                    )
-                }
-                if (fadeRight) {
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(Color.Transparent, fadeBg),
-                            startX = size.width - fadeW,
-                            endX = size.width,
-                        ),
-                        topLeft = Offset(size.width - fadeW, 0f),
-                        size = Size(fadeW, size.height),
-                    )
-                }
-            }
-            .horizontalScroll(scroll)
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        for ((cat, labelRes) in cats) {
-            val isSel = selected == cat
-            Surface(
-                selected = isSel,
-                onClick = { onSelect(cat) },
-                shape = RoundedCornerShape(12.dp),
-                color = if (isSel) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.surfaceContainerLowest,
-                border = BorderStroke(
-                    1.dp,
-                    if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                ),
-            ) {
-                Text(
-                    text = stringResource(labelRes),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (isSel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                    // Bound text layout even inside the unbounded horizontal scrolling row.
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp).width(IntrinsicSize.Max),
-                )
-            }
-        }
-    }
-}
-
-/** The tutorial badge sits above a single full-size play target. */
-@Composable
-private fun GameShelfCard(
-    game: ShowcaseGame,
-    stats: GameStats,
-    onOpen: () -> Unit,
-    onLearn: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val isNew = !stats.tutorialCompleted && stats.solvedCount == 0
-    val title = stringResource(TextKeyResolver.resolve(game.displayTitleKey))
-    val playLabel = stringResource(R.string.daily_play) + " · " + title
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier,
-    ) {
-        Box {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .semantics { if (isNew) contentDescription = playLabel }
-                    .clickable(role = Role.Button, onClick = onOpen)
-                    .padding(14.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    PuzzleEmblem(game.backendName, size = 36.dp)
-                    if (!isNew) LiveStatusBadge(stats = stats, onClick = null)
-                }
-                Spacer(Modifier.height(12.dp))
-                GameCardText(game, title)
-            }
-            if (isNew) {
-                val tutorialLabel = stringResource(R.string.cd_tutorial) + " · " + title
-                LiveStatusBadge(
-                    stats = stats,
-                    onClick = onLearn,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 8.dp, end = 12.dp)
-                        .semantics { contentDescription = tutorialLabel },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun GameCardText(game: ShowcaseGame, title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-    )
-    Spacer(Modifier.height(3.dp))
-    Text(
-        text = stringResource(TextKeyResolver.resolve(game.taglineKey)),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-@Composable
-private fun LiveStatusBadge(stats: GameStats, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
-    val isNew = !stats.tutorialCompleted && stats.solvedCount == 0
-    val chipBg = when {
-        stats.solvedCount > 0 -> MaterialTheme.colorScheme.tertiaryContainer
-        isNew -> MaterialTheme.colorScheme.secondaryContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val chipFg = when {
-        stats.solvedCount > 0 -> MaterialTheme.colorScheme.onTertiaryContainer
-        isNew -> MaterialTheme.colorScheme.onSecondaryContainer
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val label = when {
-        stats.bestSeconds != null -> TextKeyResolver.formatElapsed(stats.bestSeconds)
-        stats.solvedCount > 0 -> "★ ${stats.solvedCount}"
-        isNew -> stringResource(R.string.badge_new)
-        else -> ""
-    }
-
-    val content: @Composable () -> Unit = {
-        Row(
-            modifier = Modifier.padding(horizontal = if (label.isEmpty()) 8.dp else 9.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (stats.tutorialCompleted && !isNew) {
-                FolioIcon(FolioGlyph.CHECK, size = 13.dp, tint = chipFg)
-                if (label.isNotEmpty()) Spacer(Modifier.width(4.dp))
-            }
-            if (label.isNotEmpty()) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = chipFg,
-                )
-            }
-        }
-    }
-
-    if (onClick != null) {
-        Surface(
-            onClick = onClick,
-            modifier = modifier,
-            shape = RoundedCornerShape(10.dp),
-            color = chipBg,
-            content = content,
+    val cats = remember {
+        listOf(
+            null to R.string.cat_all,
+            PuzzleCategory.DEDUCTION to R.string.cat_deduction,
+            PuzzleCategory.LOOPS_AND_LINKS to R.string.cat_loops,
+            PuzzleCategory.NUMBERS to R.string.cat_numbers,
+            PuzzleCategory.REGIONS to R.string.cat_regions,
+            PuzzleCategory.SPATIAL to R.string.cat_spatial,
         )
-    } else {
-        Surface(modifier = modifier, shape = RoundedCornerShape(10.dp), color = chipBg, content = content)
     }
+    val labels = cats.map { (_, res) -> stringResource(res) }
+    val selectedIdx = cats.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    InkPillRow(
+        labels = labels,
+        selectedIndex = selectedIdx,
+        onSelect = { idx -> onSelect(cats[idx].first) },
+        pillColor = pillColor,
+        scrollable = true,
+        pillTestTag = "inkPill",
+        chipTagPrefix = "catChip_",
+    )
 }

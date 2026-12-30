@@ -1,6 +1,7 @@
 package com.logicfolio.app.theme
 
 import android.database.ContentObserver
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -13,8 +14,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -23,6 +29,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,21 +37,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
+import com.logicfolio.app.R
 import com.logicfolio.app.audio.PuzzleSoundEngine
 import com.logicfolio.app.haptics.PuzzleHapticsEngine
 import com.logicfolio.app.motion.LocalLightRig
 import com.logicfolio.app.motion.rememberGyroLightRig
+import com.logicfolio.app.ui.PressScale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sign
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-private val PaperLightScheme = lightColorScheme(
+internal val PaperLightScheme = lightColorScheme(
     primary = Color(0xFFC4452B),
     onPrimary = Color(0xFFFFFBF5),
     primaryContainer = Color(0xFFF6DCD5),
@@ -76,95 +90,147 @@ private val PaperLightScheme = lightColorScheme(
     onErrorContainer = Color(0xFF4A0A0A),
 )
 
-// Warm graphite palette ("paper and ink at night"): raised ceramic keycaps sit strictly
-// lighter than the #17140F charcoal-paper background with warm ochre secondary accents.
-private val SlateDarkScheme = darkColorScheme(
+// Deep Warm Ink palette ("ink and paper at night"): rich tonal separation between
+// #100E0C background, #1A1714 panels, and #221E1A cards without muddy grey borders.
+internal val SlateDarkScheme = darkColorScheme(
     primary = Color(0xFFEA7E63),
     onPrimary = Color(0xFF2B0B05),
     primaryContainer = Color(0xFF5E2214),
     onPrimaryContainer = Color(0xFFFCE0D9),
     secondary = Color(0xFFD9AD74),
     onSecondary = Color(0xFF2E1E0C),
-    secondaryContainer = Color(0xFF3C2F20),
+    secondaryContainer = Color(0xFF3A2D1E),
     onSecondaryContainer = Color(0xFFF5E3C8),
     tertiary = Color(0xFF6EC896),
     onTertiary = Color(0xFF082918),
-    tertiaryContainer = Color(0xFF1B4B32),
+    tertiaryContainer = Color(0xFF1A462F),
     onTertiaryContainer = Color(0xFFD8F3E3),
-    background = Color(0xFF17140F),
-    onBackground = Color(0xFFF3ECE1),
-    surface = Color(0xFF17140F),
-    onSurface = Color(0xFFF3ECE1),
-    surfaceVariant = Color(0xFF28231C),
-    onSurfaceVariant = Color(0xFFB3A99A),
-    surfaceContainerLowest = Color(0xFF2B261E),
-    surfaceContainerLow = Color(0xFF211D17),
-    surfaceContainer = Color(0xFF27221B),
-    surfaceContainerHigh = Color(0xFF332D24),
-    surfaceContainerHighest = Color(0xFF3F382E),
-    outline = Color(0xFF93887A),
-    outlineVariant = Color(0xFF4A4237),
+    background = Color(0xFF100E0C),
+    onBackground = Color(0xFFF5EFE6),
+    surface = Color(0xFF100E0C),
+    onSurface = Color(0xFFF5EFE6),
+    surfaceVariant = Color(0xFF231F1B),
+    onSurfaceVariant = Color(0xFFB3AAA0),
+    surfaceContainerLowest = Color(0xFF221E1A),
+    surfaceContainerLow = Color(0xFF191613),
+    surfaceContainer = Color(0xFF28231E),
+    surfaceContainerHigh = Color(0xFF332D27),
+    surfaceContainerHighest = Color(0xFF403932),
+    outline = Color(0xFF8C8277),
+    outlineVariant = Color(0xFF3A342D),
     error = Color(0xFFEF6B6B),
     onError = Color(0xFF380909),
     errorContainer = Color(0xFF5C1919),
     onErrorContainer = Color(0xFFFCDADA),
 )
 
-private val FolioTypography = Typography(
+internal val FolioSerifFontFamily = FontFamily(
+    Font(R.font.folio_serif_regular, FontWeight.Normal),
+    Font(R.font.folio_serif_bold, FontWeight.SemiBold),
+    Font(R.font.folio_serif_bold, FontWeight.Bold),
+)
+
+internal val FolioSansFontFamily = FontFamily(
+    Font(R.font.folio_sans_regular, FontWeight.Normal),
+    Font(R.font.folio_sans_medium, FontWeight.Medium),
+    Font(R.font.folio_sans_bold, FontWeight.SemiBold),
+    Font(R.font.folio_sans_bold, FontWeight.Bold),
+)
+
+internal val FolioArabicFontFamily = FontFamily(
+    Font(R.font.folio_arabic_regular, FontWeight.Normal),
+    Font(R.font.folio_arabic_medium, FontWeight.Medium),
+    Font(R.font.folio_arabic_medium, FontWeight.SemiBold),
+    Font(R.font.folio_arabic_medium, FontWeight.Bold),
+)
+
+private fun buildFolioTypography(displayFamily: FontFamily, bodyFamily: FontFamily): Typography = Typography(
     displaySmall = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = displayFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 30.sp,
         lineHeight = 36.sp,
         letterSpacing = (-0.4).sp,
     ),
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = displayFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 26.sp,
         lineHeight = 32.sp,
         letterSpacing = (-0.3).sp,
     ),
+    headlineSmall = TextStyle(
+        fontFamily = displayFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.2).sp,
+    ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = displayFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = bodyFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
     ),
+    bodyLarge = TextStyle(
+        fontFamily = bodyFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
+    ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = bodyFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
     ),
     labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = bodyFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 18.sp,
         fontFeatureSettings = "tnum",
     ),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = bodyFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         fontFeatureSettings = "tnum",
     ),
+    labelSmall = TextStyle(
+        fontFamily = bodyFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        fontFeatureSettings = "tnum",
+    ),
 )
+
+private val FolioTypography = buildFolioTypography(FolioSerifFontFamily, FolioSansFontFamily)
+private val FolioArabicTypography = buildFolioTypography(FolioArabicFontFamily, FolioArabicFontFamily)
 
 /** Calibrated motion tokens (4 core specs). */
 object FolioMotion {
-    val press: SpringSpec<Float> = spring(dampingRatio = 0.85f, stiffness = 1200f)
+    val press: SpringSpec<Float> = spring(dampingRatio = 0.55f, stiffness = 1500f, visibilityThreshold = 0.001f)
     val snappyTile: SpringSpec<Float> = spring(dampingRatio = 0.80f, stiffness = 460f, visibilityThreshold = 0.001f)
-    val pillLead: SpringSpec<Float> = spring(dampingRatio = 0.82f, stiffness = 700f)
-    val pillTrail: SpringSpec<Float> = spring(dampingRatio = 0.82f, stiffness = 320f)
+    val pillLead: SpringSpec<Float> = spring(dampingRatio = 0.82f, stiffness = 900f, visibilityThreshold = 0.5f)
+    val pillTrail: SpringSpec<Float> = spring(dampingRatio = 0.78f, stiffness = 360f, visibilityThreshold = 0.5f)
+    val islandSize: SpringSpec<IntSize> = spring(dampingRatio = 0.72f, stiffness = 520f, visibilityThreshold = IntSize(1, 1))
+    val morphOpen: SpringSpec<Float> = spring(dampingRatio = 0.80f, stiffness = 480f, visibilityThreshold = 0.001f)
+    val morphClose: SpringSpec<Float> = spring(dampingRatio = 1.00f, stiffness = 900f, visibilityThreshold = 0.001f)
+    val placement: SpringSpec<IntOffset> = spring(dampingRatio = 0.82f, stiffness = 380f, visibilityThreshold = IntOffset(1, 1))
+    val headerSnap: SpringSpec<Float> = spring(dampingRatio = 0.90f, stiffness = 400f)
+    val headerDissolve: SpringSpec<Float> = spring(dampingRatio = 0.95f, stiffness = 273f, visibilityThreshold = 0.001f)
+    val sheetOpen: SpringSpec<Float> = spring(dampingRatio = 0.95f, stiffness = 224f, visibilityThreshold = 0.0005f)
+    val sheetClose: SpringSpec<Float> = spring(dampingRatio = 1.00f, stiffness = 224f, visibilityThreshold = 0.0005f)
+    val handleBend: SpringSpec<Float> = spring(dampingRatio = 0.82f, stiffness = 420f, visibilityThreshold = 0.001f)
     val settle: SpringSpec<Float> = spring(dampingRatio = 0.90f, stiffness = 340f)
     val closeEase: TweenSpec<Float> = tween(
         durationMillis = 420,
@@ -211,6 +277,8 @@ class FolioFeedback(
 val LocalFolioFeedback = staticCompositionLocalOf { FolioFeedback.Silent }
 val LocalReducedMotion = staticCompositionLocalOf { false }
 val LocalIsDark = staticCompositionLocalOf { false }
+val LocalDarkFraction = staticCompositionLocalOf<State<Float>> { mutableStateOf(0f) }
+val LocalBoardTypefaces = staticCompositionLocalOf<Pair<Typeface, Typeface>?> { null }
 
 enum class ThemeMode { LIGHT, SYSTEM, DARK }
 
@@ -235,6 +303,7 @@ private fun rememberReducedMotion(requested: Boolean): State<Boolean> {
     return disabled
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LogicFolioTheme(
     themeMode: ThemeMode,
@@ -253,70 +322,61 @@ fun LogicFolioTheme(
         ThemeMode.DARK -> true
     }
 
-    val lightScheme = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        dynamicLightColorScheme(context)
-    } else PaperLightScheme
-    val darkScheme = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        dynamicDarkColorScheme(context)
-    } else SlateDarkScheme
+    val lightScheme = remember(dynamicColor, context) {
+        if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            dynamicLightColorScheme(context)
+        } else PaperLightScheme
+    }
+    val darkScheme = remember(dynamicColor, context) {
+        if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            dynamicDarkColorScheme(context)
+        } else SlateDarkScheme
+    }
 
-    val darkFraction by animateFloatAsState(
+    val darkFractionState = animateFloatAsState(
         targetValue = if (isDark) 1f else 0f,
         animationSpec = if (effectiveReducedMotion) snap() else tween(durationMillis = 280),
         label = "themeFraction",
     )
+    val darkFraction = darkFractionState.value
     val scheme = remember(lightScheme, darkScheme, darkFraction) {
-        when {
-            darkFraction <= 0.001f -> lightScheme
-            darkFraction >= 0.999f -> darkScheme
-            else -> lerpScheme(lightScheme, darkScheme, darkFraction)
-        }
+        lerpFullColorScheme(lightScheme, darkScheme, darkFraction)
     }
 
     val lightRig = rememberGyroLightRig(motion)
+    val locale = LocalConfiguration.current.locales.get(0)
+    val typography = if (locale?.language == "ar") FolioArabicTypography else FolioTypography
+
+    val boardTypefacesState = remember { mutableStateOf<Pair<Typeface, Typeface>?>(null) }
+    LaunchedEffect(context) {
+        if (boardTypefacesState.value == null) {
+            val loaded = withContext(Dispatchers.IO) {
+                val bold = runCatching { ResourcesCompat.getFont(context, R.font.folio_sans_bold) }.getOrNull()
+                val medium = runCatching { ResourcesCompat.getFont(context, R.font.folio_sans_medium) }.getOrNull()
+                if (bold != null && medium != null) bold to medium else null
+            }
+            if (loaded != null) boardTypefacesState.value = loaded
+        }
+    }
 
     CompositionLocalProvider(
         LocalReducedMotion provides effectiveReducedMotion,
         LocalFolioFeedback provides feedback,
-        LocalIsDark provides isDark,
+        LocalIsDark provides (darkFraction >= 0.5f),
+        LocalDarkFraction provides darkFractionState,
         LocalLightRig provides lightRig,
+        LocalBoardTypefaces provides boardTypefacesState.value,
     ) {
         MaterialTheme(
             colorScheme = scheme,
-            typography = FolioTypography,
-            content = content,
-        )
+            typography = typography,
+            shapes = FolioShapes.materialShapes,
+        ) {
+            CompositionLocalProvider(
+                LocalIndication provides PressScale,
+                LocalRippleConfiguration provides null,
+                content = content,
+            )
+        }
     }
 }
-
-private fun lerpScheme(a: ColorScheme, b: ColorScheme, t: Float): ColorScheme = a.copy(
-    primary = lerp(a.primary, b.primary, t),
-    onPrimary = lerp(a.onPrimary, b.onPrimary, t),
-    primaryContainer = lerp(a.primaryContainer, b.primaryContainer, t),
-    onPrimaryContainer = lerp(a.onPrimaryContainer, b.onPrimaryContainer, t),
-    secondary = lerp(a.secondary, b.secondary, t),
-    onSecondary = lerp(a.onSecondary, b.onSecondary, t),
-    secondaryContainer = lerp(a.secondaryContainer, b.secondaryContainer, t),
-    onSecondaryContainer = lerp(a.onSecondaryContainer, b.onSecondaryContainer, t),
-    tertiary = lerp(a.tertiary, b.tertiary, t),
-    onTertiary = lerp(a.onTertiary, b.onTertiary, t),
-    tertiaryContainer = lerp(a.tertiaryContainer, b.tertiaryContainer, t),
-    onTertiaryContainer = lerp(a.onTertiaryContainer, b.onTertiaryContainer, t),
-    background = lerp(a.background, b.background, t),
-    onBackground = lerp(a.onBackground, b.onBackground, t),
-    surface = lerp(a.surface, b.surface, t),
-    onSurface = lerp(a.onSurface, b.onSurface, t),
-    surfaceVariant = lerp(a.surfaceVariant, b.surfaceVariant, t),
-    onSurfaceVariant = lerp(a.onSurfaceVariant, b.onSurfaceVariant, t),
-    surfaceContainerLowest = lerp(a.surfaceContainerLowest, b.surfaceContainerLowest, t),
-    surfaceContainerLow = lerp(a.surfaceContainerLow, b.surfaceContainerLow, t),
-    surfaceContainer = lerp(a.surfaceContainer, b.surfaceContainer, t),
-    surfaceContainerHigh = lerp(a.surfaceContainerHigh, b.surfaceContainerHigh, t),
-    surfaceContainerHighest = lerp(a.surfaceContainerHighest, b.surfaceContainerHighest, t),
-    outline = lerp(a.outline, b.outline, t),
-    outlineVariant = lerp(a.outlineVariant, b.outlineVariant, t),
-    error = lerp(a.error, b.error, t),
-    onError = lerp(a.onError, b.onError, t),
-    errorContainer = lerp(a.errorContainer, b.errorContainer, t),
-    onErrorContainer = lerp(a.onErrorContainer, b.onErrorContainer, t),
-)

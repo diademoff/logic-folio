@@ -11,9 +11,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -26,9 +28,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +55,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -68,21 +73,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.logicfolio.app.motion.LocalLightRig
 import com.logicfolio.app.theme.FolioMotion
+import com.logicfolio.app.theme.FolioShapes
+import com.logicfolio.app.theme.LocalDarkFraction
 import com.logicfolio.app.theme.LocalFolioFeedback
-import com.logicfolio.app.theme.LocalIsDark
 import com.logicfolio.app.theme.LocalReducedMotion
 import com.logicfolio.app.theme.ThemeMode
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-/**
- * Teenage Engineering / Not Boring ceramic 3D mechanical keycap built cleanly on Compose
- * [Modifier.clickable] + [MutableInteractionSource] (full TalkBack, keyboard focus, scroll
- * delay, and zero nested-tap bleed!).
- *
- * Uses AGSL Blinn-Phong bevel + micro-grain shader on API 33+ driven by the shared gyroscope
- * [LocalLightRig], with draw-phase-only press travel (zero recompositions while depressing).
- */
+/** 3D ceramic keycap on Compose clickable + AGSL gyro-lit bevel shader (zero recompositions on press). */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TactileKey3D(
     onClick: () -> Unit,
@@ -94,19 +94,18 @@ fun TactileKey3D(
     depth: Dp = 4.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
     accessibilityLabel: String? = null,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val view = LocalView.current
     val feedback by rememberUpdatedState(LocalFolioFeedback.current)
     val reducedMotion = LocalReducedMotion.current
-    val isDark = LocalIsDark.current
+    val darkFraction = LocalDarkFraction.current.value
+    val allowAgsl = resolveGlassTier(override = LocalGlassTierOverride.current) == GlassTier.T_A
     val lightRig = LocalLightRig.current
 
     val interaction = remember { MutableInteractionSource() }
     val pressAnim = remember { Animatable(0f) }
-    val shader = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AgslCeramicKeyMaterial.createShader() else null
-    }
 
     LaunchedEffect(interaction, reducedMotion) {
         interaction.interactions.collect { inter ->
@@ -129,56 +128,55 @@ fun TactileKey3D(
         }
     }
 
-    // Properly darkened ledge in BOTH Light and Dark themes (never inverted light!)
-    val ledgeColor = lerp(faceColor, Color.Black, if (isDark) 0.52f else 0.24f)
+    val ledgeColor = lerp(faceColor, Color.Black, 0.24f + 0.28f * darkFraction)
     val borderColor = MaterialTheme.colorScheme.outlineVariant
-    val shape = RoundedCornerShape(cornerRadius)
+    val canonicalCorner = FolioShapes.canonicalRadius(cornerRadius)
+    val shape = FolioShapes.byRadius(canonicalCorner)
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .semantics { if (accessibilityLabel != null) contentDescription = accessibilityLabel }
+            .graphicsLayer { alpha = if (enabled) 1f else 0.44f }
             .clip(shape)
-            .clickable(
+            .combinedClickable(
                 interactionSource = interaction,
                 indication = null,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
+                onLongClick = onLongClick,
             )
             .drawBehind {
                 val p = pressAnim.value.coerceIn(0f, 1.1f)
                 val depthPx = depth.toPx()
                 val travelPx = depthPx * 0.88f * p
-                val rPx = cornerRadius.toPx()
+                val rPx = canonicalCorner.toPx()
                 val faceH = (size.height - depthPx).coerceAtLeast(4f)
-                val alphaFactor = if (enabled) 1f else 0.42f
-
-                // Grounded contact shadow & physical beveled base ledge
-                drawRoundRect(
-                    color = ledgeColor.copy(alpha = alphaFactor),
-                    topLeft = Offset(0f, depthPx),
+                AgslCeramicKeyMaterial.drawSquircleLedge(
+                    scope = this,
                     size = Size(size.width, faceH),
-                    cornerRadius = CornerRadius(rPx, rPx),
+                    topLeft = Offset(0f, depthPx),
+                    cornerRadiusPx = rPx,
+                    color = ledgeColor,
                 )
-                // Moving ceramic keycap face with live AGSL gyroscope lighting
                 AgslCeramicKeyMaterial.drawKeycapFace(
                     scope = this,
-                    shader = shader,
                     size = Size(size.width, faceH),
                     topLeft = Offset(0f, travelPx),
                     cornerRadiusPx = rPx,
-                    faceColor = faceColor.copy(alpha = alphaFactor),
-                    isDark = isDark,
+                    faceColor = faceColor,
+                    darkFraction = darkFraction,
                     pressFraction = p,
                     lightRig = lightRig,
-                    borderColor = borderColor.copy(alpha = alphaFactor),
+                    borderColor = borderColor,
+                    allowAgsl = allowAgsl,
                 )
             }
             .padding(bottom = depth)
             .graphicsLayer {
                 translationY = depth.toPx() * 0.88f * pressAnim.value
-                alpha = if (enabled) 1f else 0.44f
             }
             .padding(contentPadding),
     ) {
@@ -198,6 +196,7 @@ fun TactileGlyphKey3D(
     enabled: Boolean = true,
     faceColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val reducedMotion = LocalReducedMotion.current
@@ -215,11 +214,17 @@ fun TactileGlyphKey3D(
                         else -> 0f
                     }
                     if (angle != 0f) {
-                        twist.snapTo(angle)
-                        twist.animateTo(0f, spring(dampingRatio = 0.48f, stiffness = 420f))
+                        twist.animateTo(
+                            targetValue = 0f,
+                            animationSpec = spring(dampingRatio = 0.48f, stiffness = 420f),
+                            initialVelocity = angle * 16f,
+                        )
                     } else {
-                        pop.snapTo(1.22f)
-                        pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 480f))
+                        pop.animateTo(
+                            targetValue = 1f,
+                            animationSpec = spring(dampingRatio = 0.45f, stiffness = 480f),
+                            initialVelocity = 3.8f,
+                        )
                     }
                 }
             }
@@ -232,6 +237,7 @@ fun TactileGlyphKey3D(
         depth = 3.5.dp,
         contentPadding = PaddingValues(11.dp),
         accessibilityLabel = accessibilityLabel,
+        onLongClick = onLongClick,
         modifier = modifier,
     ) {
         FolioIcon(
@@ -258,6 +264,7 @@ fun QuietGlyphButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onSurface,
+    transparentSurface: Boolean = false,
 ) {
     val view = LocalView.current
     val feedback by rememberUpdatedState(LocalFolioFeedback.current)
@@ -284,14 +291,21 @@ fun QuietGlyphButton(
             }
         }
     }
+    val surfaceModifier = if (transparentSurface) {
+        Modifier
+    } else {
+        Modifier
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), FolioShapes.sm)
+    }
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .semantics { contentDescription = accessibilityLabel }
             .graphicsLayer { scaleX = scaleAnim.value; scaleY = scaleAnim.value }
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+            .clip(FolioShapes.sm)
+            .then(surfaceModifier)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .padding(11.dp),
     ) {
@@ -314,7 +328,8 @@ fun ThemeDetentSlider(
     val view = LocalView.current
     val feedback by rememberUpdatedState(LocalFolioFeedback.current)
     val reducedMotion = LocalReducedMotion.current
-    val isDark = LocalIsDark.current
+    val darkFraction = LocalDarkFraction.current.value
+    val allowAgsl = resolveGlassTier(override = LocalGlassTierOverride.current) == GlassTier.T_A
     val lightRig = LocalLightRig.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val onSelectState = rememberUpdatedState(onSelect)
@@ -327,7 +342,7 @@ fun ThemeDetentSlider(
     var dragPos by remember { mutableFloatStateOf(selectedIdx.toFloat()) }
     var lastDetent by remember { mutableIntStateOf(selectedIdx) }
 
-    val animPos by animateFloatAsState(
+    val animPos = animateFloatAsState(
         targetValue = if (dragging) dragPos else selectedIdx.toFloat(),
         animationSpec = if (reducedMotion || dragging) snap() else spring(dampingRatio = 0.68f, stiffness = 560f),
         label = "themeSliderPos",
@@ -336,15 +351,15 @@ fun ThemeDetentSlider(
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val borderCol = MaterialTheme.colorScheme.outlineVariant
     val knobColor = MaterialTheme.colorScheme.primary
-    val knobLedge = lerp(knobColor, Color.Black, if (isDark) 0.48f else 0.25f)
-    val shader = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AgslCeramicKeyMaterial.createShader() else null
-    }
-    val shape = RoundedCornerShape(14.dp)
+    val knobLedge = lerp(knobColor, Color.Black, 0.25f + 0.23f * darkFraction)
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val onPrimary = MaterialTheme.colorScheme.onPrimary
+    val labelStyle = MaterialTheme.typography.labelMedium
+    val shape = FolioShapes.md
 
     Row(
         modifier = modifier
-            .height(42.dp)
+            .height(48.dp)
             .clip(shape)
             .background(trackColor)
             .border(1.dp, borderCol, shape)
@@ -360,6 +375,7 @@ fun ThemeDetentSlider(
                     onDragEnd = {
                         dragging = false
                         val snapped = dragPos.roundToInt().coerceIn(0, 2)
+                        lastDetent = snapped
                         onSelectState.value(modes[snapped])
                     },
                     onDragCancel = { dragging = false },
@@ -376,7 +392,6 @@ fun ThemeDetentSlider(
                     if (detent != lastDetent) {
                         lastDetent = detent
                         feedback.toggle(view, detent == 2)
-                        onSelectState.value(modes[detent])
                     }
                 }
             }
@@ -384,41 +399,41 @@ fun ThemeDetentSlider(
                 val pad = 3.dp.toPx()
                 val ledge = 2.5.dp.toPx()
                 val segW = (size.width - pad * 2f) / 3f
-                val visualPos = if (layoutDirection == LayoutDirection.Rtl) 2f - animPos else animPos
+                val posVal = animPos.value
+                val visualPos = if (layoutDirection == LayoutDirection.Rtl) 2f - posVal else posVal
                 val left = pad + visualPos * segW
                 val knobH = (size.height - pad * 2f - ledge).coerceAtLeast(4f)
-                val r = 10.dp.toPx()
-                drawRoundRect(
-                    color = knobLedge,
-                    topLeft = Offset(left, pad + ledge),
+                val r = 12.dp.toPx()
+                AgslCeramicKeyMaterial.drawSquircleLedge(
+                    scope = this,
                     size = Size(segW, knobH),
-                    cornerRadius = CornerRadius(r, r),
+                    topLeft = Offset(left, pad + ledge),
+                    cornerRadiusPx = r,
+                    color = knobLedge,
                 )
                 AgslCeramicKeyMaterial.drawKeycapFace(
                     scope = this,
-                    shader = shader,
                     size = Size(segW, knobH),
                     topLeft = Offset(left, pad),
                     cornerRadiusPx = r,
                     faceColor = knobColor,
-                    isDark = isDark,
+                    darkFraction = darkFraction,
                     pressFraction = if (dragging) 0.45f else 0f,
                     lightRig = lightRig,
                     borderColor = knobLedge,
+                    allowAgsl = allowAgsl,
                 )
             }
             .padding(horizontal = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         labels.take(3).forEachIndexed { idx, label ->
-            val coverage = (1f - kotlin.math.abs(animPos - idx)).coerceIn(0f, 1f)
-            val txtColor = lerp(MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.onPrimary, coverage)
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(FolioShapes.sm)
                     .selectable(
                         selected = selectedIdx == idx,
                         role = Role.Tab,
@@ -433,12 +448,15 @@ fun ThemeDetentSlider(
                         },
                     ),
             ) {
-                Text(
+                BasicText(
                     text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = txtColor,
+                    style = labelStyle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    color = ColorProducer {
+                        val cov = (1f - kotlin.math.abs(animPos.value - idx)).coerceIn(0f, 1f)
+                        lerp(onSurface, onPrimary, cov)
+                    },
                 )
             }
         }
@@ -447,33 +465,31 @@ fun ThemeDetentSlider(
 
 /** Mechanical drum odometer text with proper single-node TalkBack semantics and tail-indexed digits. */
 @Composable
-fun OdometerText(
-    text: String,
-    style: TextStyle,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
+fun OdometerText(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
     val reducedMotion = LocalReducedMotion.current
-    Row(
-        modifier = modifier.clearAndSetSemantics { contentDescription = text },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val len = text.length
-        text.forEachIndexed { idx, ch ->
-            if (reducedMotion || !ch.isDigit()) {
-                Text(text = ch.toString(), style = style, color = color)
-            } else {
-                val tailKey = len - idx
-                AnimatedContent(
-                    targetState = ch,
-                    transitionSpec = {
-                        val dir = if (targetState > initialState) -1 else 1
-                        (slideInVertically(spring(dampingRatio = 0.72f, stiffness = 540f)) { it * -dir } + fadeIn())
-                            .togetherWith(slideOutVertically(spring(dampingRatio = 0.8f, stiffness = 540f)) { it * dir } + fadeOut())
-                    },
-                    label = "odo_$tailKey",
-                ) { digit ->
-                    Text(text = digit.toString(), style = style, color = color)
+    // Keep multi-digit numbers strictly left-to-right even inside RTL Arabic layouts.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            modifier = modifier.clearAndSetSemantics { contentDescription = text },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val len = text.length
+            text.forEachIndexed { idx, ch ->
+                if (reducedMotion || !ch.isDigit()) {
+                    Text(text = ch.toString(), style = style, color = color)
+                } else {
+                    val tailKey = len - idx
+                    key(tailKey) {
+                        AnimatedContent(
+                            targetState = ch,
+                            transitionSpec = {
+                                val dir = if (targetState > initialState) -1 else 1
+                                (slideInVertically(spring(dampingRatio = 0.72f, stiffness = 540f)) { it * -dir } + fadeIn())
+                                    .togetherWith(slideOutVertically(spring(dampingRatio = 0.8f, stiffness = 540f)) { it * dir } + fadeOut())
+                            },
+                            label = "odo_$tailKey",
+                        ) { digit -> Text(text = digit.toString(), style = style, color = color) }
+                    }
                 }
             }
         }
