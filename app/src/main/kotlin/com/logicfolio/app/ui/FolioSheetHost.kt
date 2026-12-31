@@ -3,7 +3,6 @@ package com.logicfolio.app.ui
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -13,14 +12,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +56,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -75,21 +73,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.logicfolio.app.R
 import com.logicfolio.app.theme.FolioMotion
+import com.logicfolio.app.motion.wakeLightRig
+import com.logicfolio.app.theme.rememberBackdropCorners
 import com.logicfolio.app.theme.FolioShapes
 import com.logicfolio.app.theme.GlassRole
 import com.logicfolio.app.theme.LocalFolioFeedback
 import com.logicfolio.app.theme.LocalReducedMotion
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
 private const val BackdropRecede = 0.08f
 private const val BackdropDim = 0.50f
-private const val FlingCloseThreshold = 1200f
-private const val DragCloseThreshold = 0.35f
 private const val ArrowAfterPull = 0.015f
 private const val MaxSheetHeightFraction = 0.86f
 
@@ -113,6 +108,7 @@ internal class FolioSheetState {
 
     internal class Frame(
         val onDismiss: () -> Unit,
+        val dismissEnabled: () -> Boolean,
         initialLocals: CompositionLocalContext,
         initialContent: @Composable ColumnScope.(requestDismiss: () -> Unit) -> Unit,
     ) {
@@ -123,6 +119,12 @@ internal class FolioSheetState {
         var heightPx by mutableFloatStateOf(0f)
         var closing by mutableStateOf(false)
         var detachedFromCaller = false
+
+        fun requestDismiss(): Boolean {
+            if (closing || !dismissEnabled()) return false
+            closing = true
+            return true
+        }
     }
 
     internal fun attach(frame: Frame) { if (frame !in frames) frames.add(frame) }
@@ -134,16 +136,16 @@ internal class FolioSheetState {
     internal fun finishClose(frame: Frame) {
         if (frames.remove(frame) && !frame.detachedFromCaller) frame.onDismiss()
     }
-    fun dismissFromOutside() {
-        frames.lastOrNull { !it.closing }?.closing = true
-    }
+    fun dismissFromOutside(): Boolean = frames.lastOrNull()?.requestDismiss() == true
 }
 
+internal val LocalSheetFrame = staticCompositionLocalOf<FolioSheetState.Frame?> { null }
+internal val LocalFolioSheetReady = staticCompositionLocalOf { true }
 internal val LocalFolioSheetState = staticCompositionLocalOf<FolioSheetState?> { null }
 
 /**
  * Root host wrapping app content so any [FolioSheet] slides inside the same window while
- * synchronously receding the app backdrop (`scale 1.0 -> 0.92`, corners `0 -> 28 dp`) and hiding
+ * synchronously receding the app backdrop (`scale 1.0 -> 0.92`, corners `display -> 28 dp`) and hiding
  * obscured background semantics from TalkBack.
  */
 @Composable
@@ -153,8 +155,9 @@ internal fun FolioSheetHost(
     content: @Composable () -> Unit,
 ) {
     val reducedMotion = LocalReducedMotion.current
+    val corners = rememberBackdropCorners()
     CompositionLocalProvider(LocalFolioSheetState provides state) {
-        Box(modifier = modifier.fillMaxSize()) {
+        Box(modifier = modifier.fillMaxSize().wakeLightRig()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -166,7 +169,7 @@ internal fun FolioSheetHost(
                             val s = 1f - BackdropRecede * p
                             scaleX = s
                             scaleY = s
-                            shape = FolioShapes.backdropStep(p)
+                            shape = corners.at(p)
                             clip = true
                         }
                     },
@@ -186,15 +189,18 @@ internal fun FolioSheetHost(
 @Composable
 internal fun FolioSheet(
     onDismiss: () -> Unit,
+    dismissEnabled: () -> Boolean = { true },
     content: @Composable ColumnScope.(requestDismiss: () -> Unit) -> Unit,
 ) {
     val hostState = LocalFolioSheetState.current
     val callerLocals = currentCompositionLocalContext
     val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val canDismiss by rememberUpdatedState(dismissEnabled)
     val effectiveState = hostState ?: remember { FolioSheetState() }
     val frame = remember(effectiveState) {
         FolioSheetState.Frame(
             onDismiss = { currentOnDismiss() },
+            dismissEnabled = { canDismiss() },
             initialLocals = callerLocals,
             initialContent = content,
         )
@@ -216,15 +222,19 @@ internal fun FolioSheet(
 @Composable
 private fun FolioSheetOverlay(state: FolioSheetState) {
     val dismissLabel = stringResource(R.string.btn_close)
+    val top = state.frames.last()
+    val enabled = !top.closing && top.dismissEnabled()
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("folioSheetScrim")
                 .semantics {
-                    contentDescription = dismissLabel
-                    onClick(label = dismissLabel) { state.dismissFromOutside(); true }
-                    dismiss(label = dismissLabel) { state.dismissFromOutside(); true }
+                    if (enabled) {
+                        contentDescription = dismissLabel
+                        onClick(label = dismissLabel) { state.dismissFromOutside() }
+                        dismiss(label = dismissLabel) { state.dismissFromOutside() }
+                    }
                 }
                 .drawBehind {
                     val a = BackdropDim * state.presence
@@ -232,11 +242,10 @@ private fun FolioSheetOverlay(state: FolioSheetState) {
                 }
                 .pointerInput(state) { detectTapGestures { state.dismissFromOutside() } },
         )
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
             val maxSheetHeight = minOf(
                 maxHeight * MaxSheetHeightFraction,
-                (maxHeight - statusTop - 16.dp).coerceAtLeast(160.dp),
+                (maxHeight - 16.dp).coerceAtLeast(160.dp),
             )
             for (frame in state.frames.toList()) {
                 key(frame) {
@@ -248,41 +257,6 @@ private fun FolioSheetOverlay(state: FolioSheetState) {
                     )
                 }
             }
-        }
-    }
-}
-
-private class FolioSheetMotion(
-    private val frame: FolioSheetState.Frame,
-    private val scope: CoroutineScope,
-    private val reducedMotion: () -> Boolean,
-) {
-    private var job: Job? = null
-    var exiting = false
-        private set
-    val isRunning: Boolean get() = job?.isActive == true
-
-    fun stop() { if (!exiting) job?.cancel() }
-    fun animateTo(target: Float, velocity: Float = 0f) { if (!exiting) run(target, velocity) {} }
-    fun exit(velocity: Float = 0f, onGone: () -> Unit) {
-        if (exiting) return
-        exiting = true
-        frame.closing = true
-        if (reducedMotion()) {
-            job?.cancel()
-            frame.offset = 1f
-            onGone()
-            return
-        }
-        run(1f, velocity, onGone)
-    }
-
-    private fun run(target: Float, velocity: Float, onEnd: () -> Unit) {
-        job?.cancel()
-        val spec = if (exiting) FolioMotion.sheetClose else FolioMotion.sheetOpen
-        job = scope.launch {
-            animate(frame.offset, target, velocity, spec) { value, _ -> frame.offset = value }
-            onEnd()
         }
     }
 }
@@ -300,61 +274,75 @@ private fun FolioSheetFrame(
     val reducedMotion = LocalReducedMotion.current
     val currentReduced by rememberUpdatedState(reducedMotion)
     val motion = remember(frame) { FolioSheetMotion(frame, scope) { currentReduced } }
-    val isFront = state.frames.lastOrNull { !it.closing } === frame
-    val currentIsFront by rememberUpdatedState(isFront)
+    val onTop = state.frames.lastOrNull() === frame
+    val isFront = onTop && !frame.closing
+    val draggable = isFront && motion.opened && frame.dismissEnabled()
+    val canPull by rememberUpdatedState(draggable)
+    val reachPx by rememberUpdatedState(with(LocalDensity.current) { 36.dp.toPx() })
     var pulling by remember(frame) { mutableStateOf(false) }
-    var sheetDragged by remember(frame) { mutableStateOf(false) }
+    var touching by remember(frame) { mutableStateOf(false) }
+    var backInProgress by remember(frame) { mutableStateOf(false) }
 
     fun travelPx(): Float = frame.heightPx.coerceAtLeast(1f)
-    fun close(velocity: Float = 0f) {
+    fun pull(delta: Float) {
+        if (!canPull || !frame.dismissEnabled() || frame.closing) return
+        motion.stop()
+        pulling = true
+        frame.offset = dragSheet(frame.offset, delta / travelPx(), if (currentReduced) 0f else reachPx / travelPx())
+    }
+    fun close(landing: SheetLanding? = null) {
         if (motion.exiting) return
         if (feedback.hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-        motion.exit(velocity) { state.finishClose(frame) }
+        motion.exit(landing) { state.finishClose(frame) }
     }
     fun settle(velocityPx: Float) {
+        if (!pulling || frame.closing) return
         pulling = false
-        sheetDragged = false
-        val shouldClose = when {
-            velocityPx > FlingCloseThreshold -> true
-            velocityPx < -FlingCloseThreshold -> false
-            else -> frame.offset > DragCloseThreshold
-        }
-        val vel = velocityPx / travelPx()
-        if (shouldClose) close(vel) else motion.animateTo(0f, vel)
+        val landing = sheetLanding(frame.offset, velocityPx / travelPx())
+        if (canPull && landing.dismiss && frame.requestDismiss()) close(landing)
+        else motion.open(landing.takeUnless { it.dismiss })
     }
 
-    // Warm-start: wait until measured and painted one frame off-screen so spring frame 1 never drops.
     LaunchedEffect(frame) {
         snapshotFlow { frame.heightPx }.first { it > 0f }
         withFrameNanos { }
-        if (!frame.closing) {
-            if (currentReduced) {
-                frame.offset = 0f
-            } else {
-                if (feedback.hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                motion.animateTo(0f)
-            }
+        if (!frame.closing && !backInProgress) {
+            if (!currentReduced && feedback.hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            motion.open()
         }
     }
     LaunchedEffect(frame) {
         snapshotFlow { frame.closing }.first { it }
         close()
     }
-    PredictiveBackHandler(enabled = isFront) { backFlow ->
-        val startOffset = frame.offset.coerceIn(0f, 1f)
+    // A nested scroll may be cancelled without a fling, including when its child disappears.
+    LaunchedEffect(frame) {
+        snapshotFlow {
+            !frame.closing && !motion.running && !touching && !backInProgress &&
+                motion.opened && (frame.offset != 0f || pulling)
+        }.collectLatest { stranded ->
+            if (stranded) {
+                delay(250)
+                pulling = false
+                motion.open()
+            }
+        }
+    }
+    PredictiveBackHandler(enabled = onTop) { backFlow ->
+        val startOffset = frame.offset
+        val allowed = !frame.closing && frame.dismissEnabled()
+        backInProgress = true
         try {
             backFlow.collect { event ->
-                motion.stop()
-                if (!currentReduced) {
-                    pulling = true
-                    frame.offset = lerp(startOffset, 1f, event.progress * 0.45f).coerceIn(0f, 1f)
+                if (allowed && !currentReduced && !frame.closing && frame.dismissEnabled()) {
+                    motion.stop()
+                    frame.offset = lerp(startOffset, 1f, event.progress * 0.45f)
                 }
             }
-            close()
-        } catch (cancel: CancellationException) {
-            pulling = false
-            if (!frame.closing) motion.animateTo(0f)
-            throw cancel
+            if (allowed) frame.requestDismiss()
+        } finally {
+            backInProgress = false
+            if (!frame.closing && !motion.running && frame.offset != 0f) motion.open()
         }
     }
 
@@ -369,46 +357,36 @@ private fun FolioSheetFrame(
     }
 
     val dragMod = Modifier.draggable(
-        state = rememberDraggableState { delta ->
-            frame.offset = (frame.offset + delta / travelPx()).coerceIn(0f, 1f)
-            if (delta > 0f) pulling = true
-        },
+        state = rememberDraggableState { pull(it) },
         orientation = Orientation.Vertical,
-        enabled = isFront,
-        onDragStarted = { motion.stop() },
+        enabled = draggable,
         onDragStopped = { vel -> settle(vel) },
     )
     val nestedScrollConnection = remember(frame) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (!currentIsFront || available.y >= 0f || frame.offset <= 0f) return Offset.Zero
-                motion.stop()
-                sheetDragged = true
-                val travel = travelPx()
-                val take = (-available.y).coerceAtMost(frame.offset * travel)
-                frame.offset = (frame.offset - take / travel).coerceAtLeast(0f)
+                if (!canPull || source != NestedScrollSource.UserInput || available.y >= 0f || frame.offset <= 0f)
+                    return Offset.Zero
+                val remaining = frame.offset * travelPx()
+                val take = (-available.y).coerceAtMost(remaining)
+                pull(-take)
+                if (take == remaining) {
+                    frame.offset = 0f
+                    pulling = false
+                }
                 return Offset(0f, -take)
             }
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (!currentIsFront || available.y <= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
-                motion.stop()
-                sheetDragged = true
-                frame.offset = (frame.offset + available.y / travelPx()).coerceAtMost(1f)
-                pulling = true
-                return available
+                if (!canPull || source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+                pull(available.y)
+                return Offset(0f, available.y)
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (!currentIsFront || !sheetDragged || frame.offset <= 0f) return Velocity.Zero
+                if (!pulling || frame.offset == 0f) return Velocity.Zero
                 settle(available.y)
-                return available
-            }
-
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                if (!currentIsFront || !sheetDragged || frame.offset <= 0f || motion.isRunning) return Velocity.Zero
-                settle(available.y)
-                return available
+                return Velocity(0f, available.y)
             }
         }
     }
@@ -417,11 +395,14 @@ private fun FolioSheetFrame(
     val sheetContentColor = MaterialTheme.colorScheme.onSurface
     val grabberColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
     val sheetPaneTitle = stringResource(R.string.app_name)
-    val requestDismiss = remember(frame) { { if (!frame.closing) frame.closing = true } }
+    val requestDismiss: () -> Unit = remember(frame) { { frame.requestDismiss(); Unit } }
 
     Box(
         modifier = modifier
             .imePadding()
+            .graphicsLayer {
+                translationY = frame.offset * size.height
+            }
             .widthIn(max = 560.dp)
             .fillMaxWidth()
             .heightIn(max = maxSheetHeight)
@@ -437,9 +418,6 @@ private fun FolioSheetFrame(
                     Modifier.clearAndSetSemantics {}
                 },
             )
-            .graphicsLayer {
-                translationY = frame.offset * size.height.coerceAtLeast(1f)
-            }
             // Paint a seamless bottom apron if the soft opening spring slightly overshoots < 0,
             // preventing a bottom gap without distorting text via scaleY or double-painting overlap.
             .drawBehind {
@@ -454,11 +432,26 @@ private fun FolioSheetFrame(
             }
             .clip(FolioShapes.sheetTop)
             .drawBehind { drawRect(sheetSurfaceColor) }
-            .pointerInput(Unit) {}
+            .pointerInput(frame) {
+                try {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            touching = event.changes.any { it.pressed }
+                        }
+                    }
+                } finally {
+                    touching = false
+                }
+            }
             .nestedScroll(nestedScrollConnection),
     ) {
         CompositionLocalProvider(frame.locals) {
-            CompositionLocalProvider(LocalContentColor provides sheetContentColor) {
+            CompositionLocalProvider(
+                LocalContentColor provides sheetContentColor,
+                LocalFolioSheetReady provides (isFront && motion.opened),
+                LocalSheetFrame provides frame,
+            ) {
                 Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
                     FolioSheetHandleRow(
                         bend = { bendAnim.value },

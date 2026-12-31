@@ -1,6 +1,7 @@
 package com.logicfolio.app.board
 
 import com.logicfolio.app.SessionFixture
+import kotlinx.coroutines.runBlocking
 import name.boyle.chris.sgtpuzzles.engine.Midend
 import name.boyle.chris.sgtpuzzles.engine.Mines
 import org.junit.Assert.assertEquals
@@ -19,7 +20,7 @@ class BoardLimitSessionTest {
     fun oversizedCustomSettingsKeepTheCurrentBoard() {
         checkRejected { fixture ->
             val settings = Mines.configure(Mines.Params(85, 8, 10, true, -1, -1))
-            fixture.controller.applyCustomConfig(settings)
+            runBlocking { fixture.controller.applyCustomConfig(settings) }
         }
     }
 

@@ -1,9 +1,7 @@
 package com.logicfolio.app.ui
 
 import android.os.Build
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,12 +12,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -164,39 +159,14 @@ private fun LanguageSelectorRow(
     val autoLabel = stringResource(R.string.settings_theme_system)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(text = stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .selectableGroup()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            for ((tag, endonym) in SUPPORTED_LANGUAGES) {
-                val isSelected = selectedTag == tag
-                val label = if (tag.isEmpty()) autoLabel else endonym
-                Surface(
-                    shape = FolioShapes.sm,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.surfaceContainerLowest,
-                    border = BorderStroke(
-                        1.dp,
-                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                    ),
-                    modifier = Modifier.selectable(
-                        selected = isSelected,
-                        role = Role.Tab,
-                        onClick = { onSelect(tag) },
-                    ),
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                    )
-                }
-            }
-        }
+        val ink = MaterialTheme.colorScheme.primary
+        InkPillRow(
+            labels = SUPPORTED_LANGUAGES.map { (tag, label) -> if (tag.isEmpty()) autoLabel else label },
+            selectedIndex = SUPPORTED_LANGUAGES.indexOfFirst { it.first == selectedTag }.coerceAtLeast(0),
+            onSelect = { onSelect(SUPPORTED_LANGUAGES[it].first) },
+            pillColor = { ink },
+            pillTestTag = "languageInkPill",
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
     }
 }

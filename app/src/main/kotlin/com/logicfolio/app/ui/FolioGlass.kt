@@ -1,19 +1,11 @@
 package com.logicfolio.app.ui
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
-import android.view.WindowManager
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import java.util.function.Consumer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
@@ -38,11 +30,9 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogWindowProvider
 import com.logicfolio.app.theme.FolioGlassTokens
 import com.logicfolio.app.theme.GlassRole
 import com.logicfolio.app.theme.LocalDarkFraction
@@ -121,6 +111,10 @@ fun Modifier.folioFrostedGlass(
 ): Modifier = composed {
     val darkFractionState = LocalDarkFraction.current
     val tierOverride = LocalGlassTierOverride.current
+    val canBlur = resolveGlassTier(
+        isHardwareAccelerated = LocalView.current.isHardwareAccelerated,
+        override = tierOverride,
+    ) != GlassTier.T_C
     val blurLayer = rememberGraphicsLayer()
     val surfaceCoordsHolder = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
@@ -135,7 +129,7 @@ fun Modifier.folioFrostedGlass(
             val rimStrokePx = 0.5.dp.toPx().coerceAtLeast(1f)
             val borderStroke = Stroke(width = dividerStrokePx * 2f)
             val outline = shape.createOutline(size, layoutDirection, this)
-            val blurEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurPx > 0.5f) {
+            val blurEffect = if (canBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurPx > 0.5f) {
                 BlurEffect(blurPx, blurPx, TileMode.Clamp)
             } else {
                 null
@@ -226,87 +220,9 @@ fun Modifier.folioFrostedGlass(
         }
 }
 
-/** True only when API 31+ cross-window blur is enabled by both OS policy and active glass tier. */
-internal fun isCrossWindowBlurAvailable(
-    context: Context,
-    isHardwareAccelerated: Boolean,
-    tierOverride: GlassTierOverride,
-    sdkInt: Int = Build.VERSION.SDK_INT,
-): Boolean {
-    if (sdkInt < Build.VERSION_CODES.S) return false
-    val tier = resolveGlassTier(sdkInt, isHardwareAccelerated, tierOverride)
-    if (tier == GlassTier.T_C || tierOverride == GlassTierOverride.NO_BLUR) return false
-    val wm = context.getSystemService(WindowManager::class.java) ?: return false
-    return wm.isCrossWindowBlurEnabled
-}
-
-/** Caches API 31+ cross-window blur availability via listener so theme crossfades avoid per-frame Binder IPC. */
+/** An in-tree sheet has no blurred window behind it. Always composite over opaque paper. */
 @Composable
-internal fun rememberCrossWindowBlurAvailable(
-    isHardwareAccelerated: Boolean,
-    tierOverride: GlassTierOverride,
-): Boolean {
-    val view = LocalView.current
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
-    val tier = resolveGlassTier(Build.VERSION.SDK_INT, isHardwareAccelerated, tierOverride)
-    if (tier == GlassTier.T_C || tierOverride == GlassTierOverride.NO_BLUR) return false
-    val wm = remember(view.context) { view.context.getSystemService(WindowManager::class.java) } ?: return false
-    var enabled by remember(wm) { mutableStateOf(wm.isCrossWindowBlurEnabled) }
-    DisposableEffect(wm) {
-        val listener = Consumer<Boolean> { enabled = it }
-        wm.addCrossWindowBlurEnabledListener(listener)
-        onDispose { wm.removeCrossWindowBlurEnabledListener(listener) }
-    }
-    return enabled
-}
-
-/**
- * Applies hardware window backdrop blur on API 31+ for modal sheets and dialogs when cross-window
- * blur is enabled; uses `LaunchedEffect` keyed on window/state so Binder IPC runs only on change.
- */
-@Composable
-fun ApplyModalWindowBlur(role: GlassRole) {
-    val view = LocalView.current
-    val density = LocalDensity.current
-    val tierOverride = LocalGlassTierOverride.current
-    val blurPx = with(density) { FolioGlassTokens.specFor(role).blurRadius.roundToPx() }
-    val window = (view.parent as? DialogWindowProvider)?.window
-    val useBlur = rememberCrossWindowBlurAvailable(view.isHardwareAccelerated, tierOverride)
-    LaunchedEffect(window, useBlur, blurPx) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || window == null) return@LaunchedEffect
-        if (useBlur) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            val lp = window.attributes
-            lp.blurBehindRadius = blurPx
-            window.attributes = lp
-            runCatching { window.setBackgroundBlurRadius(blurPx) }
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            val lp = window.attributes
-            lp.blurBehindRadius = 0
-            window.attributes = lp
-            runCatching { window.setBackgroundBlurRadius(0) }
-        }
-    }
-}
-
-/** Resolves translucent tint for live-blurred API 31+ modal windows or opaque `T_C` composite. */
-@Composable
-fun modalGlassContainerColor(role: GlassRole): Color {
-    val view = LocalView.current
-    val darkFraction = LocalDarkFraction.current.value
-    val tierOverride = LocalGlassTierOverride.current
-    val useWindowBlur = rememberCrossWindowBlurAvailable(view.isHardwareAccelerated, tierOverride)
-    return if (useWindowBlur) {
-        FolioGlassTokens.translucentTint(role, darkFraction)
-    } else {
-        FolioGlassTokens.compositeChrome(role, MaterialTheme.colorScheme.background, darkFraction)
-    }
-}
-
-/** Precomputed opaque glass composite for popup menus where WindowManager backdrop blur is unavailable. */
-@Composable
-fun opaqueGlassContainerColor(role: GlassRole): Color =
+fun modalGlassContainerColor(role: GlassRole): Color =
     FolioGlassTokens.compositeChrome(role, MaterialTheme.colorScheme.background, LocalDarkFraction.current.value)
 
 /**

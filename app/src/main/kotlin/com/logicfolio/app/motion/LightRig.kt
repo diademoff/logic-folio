@@ -5,6 +5,9 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -13,13 +16,17 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlin.math.sqrt
 
 // Small deadzone on the unit sphere suppresses stationary jitter while keeping slow tilts smooth.
 private const val MIN_LIGHT_SHIFT = 0.004f
-private const val SENSOR_DEADZONE_RAD = 0.018f
+private const val SENSOR_DEADZONE = 0.018f
+private const val IDLE_MS = 5_000L
 
 /**
  * Shared live 3D light direction driven by the device gyroscope (`TYPE_GAME_ROTATION_VECTOR`
@@ -34,6 +41,7 @@ class LightRigState {
         internal set
     var z by mutableFloatStateOf(0.84f)
         internal set
+    internal var onInteraction: (() -> Unit)? = null
     private var tiltX = 0f
     private var tiltY = 0f
 
@@ -59,58 +67,133 @@ class LightRigState {
 
 val LocalLightRig = staticCompositionLocalOf { LightRigState() }
 
+/** Observe touches before nested controls consume them, without taking ownership of a gesture. */
 @Composable
-fun rememberGyroLightRig(reducedMotion: State<Boolean>): LightRigState {
+internal fun Modifier.wakeLightRig(): Modifier {
+    val rig = LocalLightRig.current
+    return pointerInput(rig) {
+        awaitPointerEventScope {
+            while (true) {
+                val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+                if (changes.isNotEmpty() && changes[0].pressed) rig.onInteraction?.invoke()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun rememberGyroLightRig(reducedMotion: State<Boolean>, powerSaving: State<Boolean>): LightRigState {
     val context = LocalContext.current
-    val disabled = reducedMotion.value
+    val disabled = reducedMotion.value || powerSaving.value
     val rig = remember(disabled) { LightRigState() }
     if (disabled) return rig
 
-    LifecycleStartEffect(context, reducedMotion) {
-        // The theme refreshes this setting on start, before the next composition.
-        if (reducedMotion.value) return@LifecycleStartEffect onStopOrDispose {}
+    LifecycleStartEffect(context, reducedMotion, powerSaving) {
+        // The system preferences can change while the activity is stopped.
+        if (reducedMotion.value || powerSaving.value) return@LifecycleStartEffect onStopOrDispose {}
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
             ?: return@LifecycleStartEffect onStopOrDispose {}
-        val rotSensor = sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+        val sensor = sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
             ?: sm.getDefaultSensor(Sensor.TYPE_GRAVITY)
             ?: return@LifecycleStartEffect onStopOrDispose {}
 
-        val rotMatrix = FloatArray(9)
-        val orientation = FloatArray(3)
-        var basePitch: Float? = null
-        var baseRoll: Float? = null
-
-        val listener = object : SensorEventListener {
-            override fun onSensorChanged(event: SensorEvent) {
-                if (event.sensor.type == Sensor.TYPE_GAME_ROTATION_VECTOR) {
-                    SensorManager.getRotationMatrixFromVector(rotMatrix, event.values)
-                    SensorManager.getOrientation(rotMatrix, orientation)
-                    val pitch = orientation[1]
-                    val roll = orientation[2]
-                    if (basePitch == null) {
-                        basePitch = pitch
-                        baseRoll = roll
-                    }
-                    val rawDp = pitch - (basePitch ?: pitch)
-                    val rawDr = roll - (baseRoll ?: roll)
-                    // Slowly drift baseline so holding phone at a new angle re-centers gently
-                    basePitch = (basePitch ?: pitch) + rawDp * 0.008f
-                    baseRoll = (baseRoll ?: roll) + rawDr * 0.008f
-                    if (rawDp * rawDp + rawDr * rawDr < SENSOR_DEADZONE_RAD * SENSOR_DEADZONE_RAD) return
-                    rig.updateTarget(rawDr * 1.8f, rawDp * 1.8f)
-                } else {
-                    val gx = (event.values[0] / 9.81f).coerceIn(-1f, 1f)
-                    val gy = ((event.values[1] - 5.5f) / 9.81f).coerceIn(-1f, 1f)
-                    if (gx * gx + gy * gy < SENSOR_DEADZONE_RAD * SENSOR_DEADZONE_RAD) return
-                    rig.updateTarget(-gx, gy)
-                }
-            }
-
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        val source = LightSource(sm, sensor, rig)
+        source.start()
+        rig.onInteraction = source::touch
+        onStopOrDispose {
+            rig.onInteraction = null
+            source.stop()
         }
-
-        sm.registerListener(listener, rotSensor, SensorManager.SENSOR_DELAY_GAME)
-        onStopOrDispose { sm.unregisterListener(listener) }
     }
     return rig
+}
+
+/** One deadline, even when the sensor sends no samples. All callbacks run on the main looper. */
+private class LightSource(
+    private val manager: SensorManager,
+    private val sensor: Sensor,
+    private val rig: LightRigState,
+) : SensorEventListener, Runnable {
+    private val handler = Handler(Looper.getMainLooper())
+    private val wake = Runnable { start() }
+    private val matrix = FloatArray(9)
+    private var listening = false
+    private var queued = false
+    private var lastActive = 0L
+    private var baseX = Float.NaN
+    private var baseY = 0f
+    private var lastX = 0f
+    private var lastY = 0f
+
+    fun touch() {
+        lastActive = SystemClock.uptimeMillis()
+        if (!listening && !queued) {
+            // Keep sensor registration off the initial input dispatch.
+            queued = handler.post(wake)
+        }
+    }
+
+    fun start() {
+        queued = false
+        if (listening) return
+        baseX = Float.NaN
+        lastActive = SystemClock.uptimeMillis()
+        listening = manager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
+        if (listening) handler.postDelayed(this, IDLE_MS)
+    }
+
+    fun stop() {
+        handler.removeCallbacks(wake)
+        handler.removeCallbacks(this)
+        queued = false
+        if (listening) manager.unregisterListener(this)
+        listening = false
+    }
+
+    override fun run() {
+        val remaining = lastActive + IDLE_MS - SystemClock.uptimeMillis()
+        if (remaining > 0) handler.postDelayed(this, remaining) else stop()
+    }
+
+    override fun onSensorChanged(event: SensorEvent) {
+        if (!listening) return
+        // Project gravity onto the screen axes. This also avoids the roll angle's +/- pi seam.
+        val x: Float
+        val y: Float
+        if (event.sensor.type == Sensor.TYPE_GAME_ROTATION_VECTOR) {
+            SensorManager.getRotationMatrixFromVector(matrix, event.values)
+            x = -matrix[6]
+            y = -matrix[7]
+        } else {
+            x = -event.values[0] / SensorManager.GRAVITY_EARTH
+            y = -event.values[1] / SensorManager.GRAVITY_EARTH
+        }
+        if (baseX.isNaN()) {
+            baseX = x
+            baseY = y
+            lastX = x
+            lastY = y
+        }
+
+        // Compare to the last significant sample rather than to the drifting light baseline.
+        // Small deliberate movements accumulate. Holding a fixed tilt cannot keep the sensor awake.
+        val dx = x - lastX
+        val dy = y - lastY
+        if (dx * dx + dy * dy > SENSOR_DEADZONE * SENSOR_DEADZONE) {
+            lastX = x
+            lastY = y
+            lastActive = SystemClock.uptimeMillis()
+        }
+        val tiltX = x - baseX
+        val tiltY = y - baseY
+        baseX += tiltX * 0.012f
+        baseY += tiltY * 0.012f
+        if (tiltX * tiltX + tiltY * tiltY < SENSOR_DEADZONE * SENSOR_DEADZONE) {
+            rig.updateTarget(0f, 0f)
+        } else {
+            rig.updateTarget(tiltX * 1.8f, tiltY * 1.8f)
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 }

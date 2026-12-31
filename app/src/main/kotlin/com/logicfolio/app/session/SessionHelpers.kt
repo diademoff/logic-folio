@@ -144,15 +144,14 @@ internal fun emitMoveFeedback(
     haptics: PuzzleHapticsEngine,
     sound: PuzzleSoundEngine,
     isUndo: Boolean = false,
-): Pair<List<UnitVisualEffect>?, Int> {
-    if (isUndo) sound.resetCombo()
+): List<UnitVisualEffect>? {
     val diff = SpokenBoardDiff.diff(prevSpoken, nextSpoken)
     if (diff.newConflicts.isNotEmpty()) {
         if (view != null) haptics.playError(view, hapticsOn)
         sound.playError(soundOn)
         return diff.newConflicts.map {
             UnitVisualEffect(it.left, it.top, it.width, it.height, UnitEffectKind.CONFLICT, 0L, nowMs)
-        } to 0
+        }
     }
     if (diff.changedUnits.isNotEmpty()) {
         if (view != null) {
@@ -162,25 +161,16 @@ internal fun emitMoveFeedback(
                 else -> haptics.playMoveCommit(view, hapticsOn)
             }
         }
-        val streak = when {
-            isUndo -> {
-                sound.resetCombo()
-                sound.playKeyUp(soundOn)
-                0
-            }
-            isSecondary -> {
-                sound.playSecondary(soundOn)
-                -1
-            }
+        when {
+            isUndo -> sound.playKeyUp(soundOn)
+            isSecondary -> sound.playSecondary(soundOn)
             !isDragTick -> sound.playMove(soundOn, isRotate = isRotateGame)
-            else -> -1
         }
-        val fx = if (reducedMotion) emptyList() else diff.changedUnits.take(64).map {
+        return if (reducedMotion) emptyList() else diff.changedUnits.take(64).map {
             UnitVisualEffect(it.left, it.top, it.width, it.height, UnitEffectKind.POP, 0L, nowMs)
         }
-        return fx to streak
     }
-    return null to -1
+    return null
 }
 
 @Immutable
@@ -198,11 +188,11 @@ data class HudSnapshot(
     val mineTriggered: Boolean = false,
     val statusText: String = "",
     val progress: Float = 0f,
-    val comboStreak: Int = 0,
     val winTrigger: Int = 0,
     private val storedElapsedSeconds: Int = 0,
     val gameId: String = "",
     val presetTitle: String = "",
+    val presetParams: String = "",
     val isDaily: Boolean = false,
     val isGenerating: Boolean = false,
     val keyRequest: KeyRequest? = null,
@@ -217,7 +207,6 @@ internal fun PuzzleSessionController.positionHud(
     m: Midend,
     nextSpoken: SpokenBoard,
     inStroke: Boolean,
-    combo: Int,
     celebrate: Boolean,
 ): HudSnapshot {
     val game = m.game
@@ -258,10 +247,10 @@ internal fun PuzzleSessionController.positionHud(
         mineTriggered = (m.state as? Mines.State)?.dead == true,
         statusText = m.gameStatusText(),
         progress = if (status == 1) 1f else m.boardProgress(boardSnapshot),
-        comboStreak = combo,
         winTrigger = if (celebrate) hud.winTrigger + 1 else hud.winTrigger,
         gameId = m.id(),
         presetTitle = presetLabel,
+        presetParams = currentEncoded,
         isDaily = activeDailyDate != null,
         keyRequest = m.boardKeys(),
     )

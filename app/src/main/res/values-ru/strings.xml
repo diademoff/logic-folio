@@ -32,7 +32,7 @@
     <string name="settings_haptics">Тактильный отклик</string>
     <string name="settings_haptics_desc">Лёгкие щелчки при ходах, тики при ведении и отклик ошибок</string>
     <string name="settings_sound">Звуки ходов</string>
-    <string name="settings_sound_desc">Мягкие деревянные клики, нарастающий тон серии и аккорд победы</string>
+    <string name="settings_sound_desc">Мягкие деревянные щелчки и аккорд победы</string>
     <string name="settings_reduced_motion">Уменьшить анимации</string>
     <string name="settings_reduced_motion_desc">Отключить пружинные всплески и волну победы</string>
 

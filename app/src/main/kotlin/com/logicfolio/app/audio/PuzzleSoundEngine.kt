@@ -13,10 +13,11 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
+import kotlin.random.Random
 
 /**
  * Zero-asset procedural tactile audio synthesizer: crisp mechanical key-down/key-up clicks,
- * toggle switches, warm board clicks, pentatonic combo chimes, soft conflict thud, and victory chord.
+ * toggle switches, warm board clicks, a quiet error cue, and a victory chord.
  */
 @Stable
 class PuzzleSoundEngine(private val appContext: Context) {
@@ -35,11 +36,8 @@ class PuzzleSoundEngine(private val appContext: Context) {
     private var mechDownId = 0
     private var mechUpId = 0
     private var switchId = 0
-    private val comboIds = IntArray(6)
-
-    private var lastMoveMs = 0L
-    private var comboStep = 0
-    private var jitterTick = 0
+    private val audio = appContext.getSystemService(AudioManager::class.java)
+    @Volatile private var audible = audio?.ringerMode == AudioManager.RINGER_MODE_NORMAL
 
     internal val activeSampleRate: Int get() = sampleRate
     internal val isReady: Boolean get() = ready && pool != null
@@ -60,7 +58,7 @@ class PuzzleSoundEngine(private val appContext: Context) {
                 .setAudioAttributes(attrs)
                 .build()
             pending = sp
-            val expectedClips = 14
+            val expectedClips = 8
             val completed = AtomicInteger(0)
             val succeeded = AtomicInteger(0)
             sp.setOnLoadCompleteListener { _, _, status ->
@@ -80,10 +78,6 @@ class PuzzleSoundEngine(private val appContext: Context) {
             mechUpId = loadSynth(sp, File(dir, "mup.wav"), synthMechKey(1780f, 760f, 22, sharp = false))
             switchId = loadSynth(sp, File(dir, "sw.wav"), synthToggleSwitch())
 
-            val pentatonic = floatArrayOf(523.25f, 587.33f, 659.25f, 783.99f, 880.00f, 1046.50f)
-            for (i in pentatonic.indices) {
-                comboIds[i] = loadSynth(sp, File(dir, "c$i.wav"), synthChime(pentatonic[i], 76))
-            }
             // Publish all sample IDs together. Never make release wait for synthesis or disk I/O.
             synchronized(lock) {
                 if (!released) {
@@ -99,16 +93,11 @@ class PuzzleSoundEngine(private val appContext: Context) {
         }
     }
 
-    private fun nextJitter(): Float {
-        jitterTick = (jitterTick + 1) % 5
-        return 0.985f + jitterTick * 0.0075f
-    }
+    private fun nextJitter(): Float = 0.98f + Random.nextFloat() * 0.04f
 
-    internal val currentComboStep: Int get() = comboStep
-
-    fun resetCombo() {
-        comboStep = 0
-        lastMoveMs = 0L
+    // Refresh on start and on system broadcasts. The tap path only reads this flag.
+    internal fun refreshRingerMode() {
+        audible = audio?.ringerMode == AudioManager.RINGER_MODE_NORMAL
     }
 
     fun onPause() {
@@ -116,58 +105,49 @@ class PuzzleSoundEngine(private val appContext: Context) {
     }
 
     fun onResume() {
-        pool?.autoResume()
+        refreshRingerMode()
+        if (audible) pool?.autoResume()
     }
 
     fun playKeyDown(enabled: Boolean) {
-        if (!enabled || !ready) return
+        if (!enabled || !audible || !ready) return
         val sp = pool ?: return
         if (mechDownId != 0) sp.play(mechDownId, 0.42f, 0.42f, 1, 0, nextJitter())
     }
 
     fun playKeyUp(enabled: Boolean) {
-        if (!enabled || !ready) return
+        if (!enabled || !audible || !ready) return
         val sp = pool ?: return
         if (mechUpId != 0) sp.play(mechUpId, 0.24f, 0.24f, 0, 0, 1.03f * nextJitter())
     }
 
     fun playSwitchToggle(enabled: Boolean, on: Boolean) {
-        if (!enabled || !ready) return
+        if (!enabled || !audible || !ready) return
         val sp = pool ?: return
         if (switchId != 0) sp.play(switchId, 0.40f, 0.40f, 1, 0, if (on) 1.08f else 0.92f)
     }
 
-    fun playMove(enabled: Boolean, isRotate: Boolean = false): Int {
-        val now = android.os.SystemClock.uptimeMillis()
-        comboStep = if (lastMoveMs > 0L && now - lastMoveMs < 1800L) (comboStep + 1).coerceAtMost(comboIds.lastIndex) else 0
-        lastMoveMs = now
-        if (!enabled || !ready) return comboStep
-        val sp = pool ?: return comboStep
-        val baseId = if (isRotate) rotateId else clickId
-        if (baseId != 0) sp.play(baseId, 0.38f, 0.38f, 1, 0, (0.96f + comboStep * 0.022f) * nextJitter())
-        if (comboStep >= 2) {
-            val cid = comboIds[comboStep]
-            if (cid != 0) sp.play(cid, 0.14f, 0.14f, 0, 0, 1.0f)
-        }
-        return comboStep
+    fun playMove(enabled: Boolean, isRotate: Boolean = false) {
+        if (!enabled || !audible || !ready) return
+        val sp = pool ?: return
+        val id = if (isRotate) rotateId else clickId
+        if (id != 0) sp.play(id, 0.38f, 0.38f, 1, 0, nextJitter())
     }
 
     fun playSecondary(enabled: Boolean) {
-        if (!enabled || !ready) return
+        if (!enabled || !audible || !ready) return
         val sp = pool ?: return
         if (secondaryId != 0) sp.play(secondaryId, 0.32f, 0.32f, 1, 0, nextJitter())
     }
 
     fun playError(enabled: Boolean) {
-        resetCombo()
-        if (!enabled || !ready) return
+        if (!enabled || !audible || !ready) return
         val sp = pool ?: return
-        if (errorId != 0) sp.play(errorId, 0.38f, 0.38f, 1, 0, 1.0f)
+        if (errorId != 0) sp.play(errorId, 0.12f, 0.12f, 1, 0, 1.0f)
     }
 
     fun playSolved(enabled: Boolean) {
-        resetCombo()
-        if (!enabled || !ready) return
+        if (!enabled || !audible || !ready) return
         val sp = pool ?: return
         if (winId != 0) sp.play(winId, 0.46f, 0.46f, 2, 0, 1.0f)
     }
@@ -254,18 +234,6 @@ class PuzzleSoundEngine(private val appContext: Context) {
             phase += 2.0 * PI * freq / sampleRate
             val env = sin(t * PI).toFloat() * exp(-t * 3.5f)
             out[i] = (sin(phase).toFloat() * env * 20000f).toInt().coerceIn(-32767, 32767).toShort()
-        }
-        return out
-    }
-
-    private fun synthChime(freq: Float, ms: Int): ShortArray {
-        val count = (sampleRate * ms) / 1000
-        val out = ShortArray(count)
-        for (i in 0 until count) {
-            val t = i.toFloat() / count
-            val env = exp(-t * 6.5f) * (1f - exp(-t * 60f))
-            val s = sin(2.0 * PI * freq * i / sampleRate).toFloat()
-            out[i] = (s * env * 18500f).toInt().coerceIn(-32767, 32767).toShort()
         }
         return out
     }

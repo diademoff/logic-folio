@@ -228,12 +228,12 @@ object FolioMotion {
     val placement: SpringSpec<IntOffset> = spring(dampingRatio = 0.82f, stiffness = 380f, visibilityThreshold = IntOffset(1, 1))
     val headerSnap: SpringSpec<Float> = spring(dampingRatio = 0.90f, stiffness = 400f)
     val headerDissolve: SpringSpec<Float> = spring(dampingRatio = 0.95f, stiffness = 273f, visibilityThreshold = 0.001f)
-    val sheetOpen: SpringSpec<Float> = spring(dampingRatio = 0.95f, stiffness = 224f, visibilityThreshold = 0.0005f)
-    val sheetClose: SpringSpec<Float> = spring(dampingRatio = 1.00f, stiffness = 224f, visibilityThreshold = 0.0005f)
+    val sheetOpen: SpringSpec<Float> = spring(dampingRatio = 0.95f, stiffness = 240f, visibilityThreshold = 0.0005f)
+    val sheetClose: SpringSpec<Float> = spring(dampingRatio = 1.00f, stiffness = 240f, visibilityThreshold = 0.0005f)
     val handleBend: SpringSpec<Float> = spring(dampingRatio = 0.82f, stiffness = 420f, visibilityThreshold = 0.001f)
     val settle: SpringSpec<Float> = spring(dampingRatio = 0.90f, stiffness = 340f)
     val closeEase: TweenSpec<Float> = tween(
-        durationMillis = 420,
+        durationMillis = 560,
         easing = CubicBezierEasing(0.40f, 0.00f, 0.10f, 1.00f),
     )
 
@@ -247,9 +247,17 @@ object FolioMotion {
 class FolioFeedback(
     private val haptics: PuzzleHapticsEngine?,
     private val sound: PuzzleSoundEngine?,
-    val hapticsEnabled: Boolean,
+    hapticsEnabled: Boolean,
     val soundEnabled: Boolean,
 ) {
+    private val requestedHaptics = hapticsEnabled
+    val hapticsEnabled: Boolean get() = requestedHaptics && haptics?.powerSaving == false
+
+    internal fun refreshSystemFeedback(powerSaving: Boolean) {
+        haptics?.powerSaving = powerSaving
+        sound?.refreshRingerMode()
+    }
+
     fun keyDown(view: View) {
         haptics?.playDragTick(view, hapticsEnabled)
         sound?.playKeyDown(soundEnabled)
@@ -343,7 +351,8 @@ fun LogicFolioTheme(
         lerpFullColorScheme(lightScheme, darkScheme, darkFraction)
     }
 
-    val lightRig = rememberGyroLightRig(motion)
+    val powerSaving = rememberPowerSaveMode(feedback)
+    val lightRig = rememberGyroLightRig(motion, powerSaving)
     val locale = LocalConfiguration.current.locales.get(0)
     val typography = if (locale?.language == "ar") FolioArabicTypography else FolioTypography
 

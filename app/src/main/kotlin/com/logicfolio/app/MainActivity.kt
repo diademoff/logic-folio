@@ -38,10 +38,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -59,6 +63,7 @@ import com.logicfolio.app.theme.LocalDarkFraction
 import com.logicfolio.app.theme.LocalReducedMotion
 import com.logicfolio.app.theme.LogicFolioTheme
 import com.logicfolio.app.theme.ThemeMode
+import com.logicfolio.app.theme.rememberBackdropCorners
 import com.logicfolio.app.ui.FolioSheetHost
 import com.logicfolio.app.ui.GalleryScreen
 import com.logicfolio.app.ui.GlassTierOverride
@@ -67,6 +72,7 @@ import com.logicfolio.app.ui.LocalGlassTierOverride
 import com.logicfolio.app.ui.LocalSharedTransitionScope
 import com.logicfolio.app.ui.PlayScreen
 import com.logicfolio.app.ui.TutorialScreen
+import com.logicfolio.app.ui.rememberAdaptiveGlassTier
 import com.logicfolio.showcase.ShowcaseGame
 import com.logicfolio.showcase.ShowcaseRegistry
 import java.time.LocalDate
@@ -109,6 +115,18 @@ internal sealed interface Route {
     }
 }
 
+// Keep the departing screen visible while disabling its controls and accessibility nodes.
+private val outgoingScreen = Modifier
+    .clearAndSetSemantics {}
+    .pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+                for (i in changes.indices) changes[i].consume()
+            }
+        }
+    }
+
 class MainActivity : ComponentActivity() {
 
     private lateinit var storage: FolioStorage
@@ -145,7 +163,7 @@ class MainActivity : ComponentActivity() {
             }
 
             LocalizedContextProvider(localeTag = settings.localeTag) {
-                CompositionLocalProvider(LocalGlassTierOverride provides tierOverride) {
+                CompositionLocalProvider(LocalGlassTierOverride provides rememberAdaptiveGlassTier(window, tierOverride)) {
                 LogicFolioTheme(
                     themeMode = settings.themeMode,
                     dynamicColor = settings.dynamicColor,
@@ -189,6 +207,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    val corners = rememberBackdropCorners()
+                    val galleryState = rememberSaveableStateHolder()
                     val galleryGridState = rememberLazyGridState()
                     FolioSheetHost {
                     SharedTransitionLayout {
@@ -197,6 +217,12 @@ class MainActivity : ComponentActivity() {
                         transitionSpec = {
                             if (effectiveReducedMotion) {
                                 fadeIn(tween(1)) togetherWith fadeOut(tween(1))
+                            } else if (initialState is Route.Play && targetState is Route.Gallery) {
+                                val ease = FolioMotion.closeEase
+                                val reveal = fadeIn(tween(240)) + scaleIn(ease, initialScale = 1.02f)
+                                val leave = scaleOut(ease, targetScale = 0.94f) +
+                                    fadeOut(tween(440, delayMillis = 120, easing = ease.easing))
+                                (reveal togetherWith leave).apply { targetContentZIndex = -1f }
                             } else {
                                 val alphaSpring = spring<Float>(dampingRatio = 1.0f, stiffness = 750f)
                                 val spatialSpring = spring<Float>(dampingRatio = 0.92f, stiffness = 580f)
@@ -229,6 +255,7 @@ class MainActivity : ComponentActivity() {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .then(if (r == route) Modifier else outgoingScreen)
                                 .graphicsLayer {
                                     val isCurrentRoute = r == route
                                     val p = when {
@@ -237,6 +264,8 @@ class MainActivity : ComponentActivity() {
                                         else -> committedBackProgress
                                     }
                                     if (p > 0f) {
+                                        shape = corners.at(p)
+                                        clip = true
                                         val s = 1f - 0.10f * p
                                         scaleX = s
                                         scaleY = s
@@ -247,14 +276,16 @@ class MainActivity : ComponentActivity() {
                                 },
                         ) {
                             when (r) {
-                                Route.Gallery -> GalleryScreen(
-                                    storage = storage,
-                                    onOpenGame = { game, daily ->
-                                        navigate(Route.Play(game, if (daily) LocalDate.now().toString() else null))
-                                    },
-                                    onOpenTutorial = { game -> navigate(Route.Tutorial(game)) },
-                                    gridState = galleryGridState,
-                                )
+                                Route.Gallery -> galleryState.SaveableStateProvider("gallery") {
+                                    GalleryScreen(
+                                        storage = storage,
+                                        onOpenGame = { game, daily ->
+                                            navigate(Route.Play(game, if (daily) LocalDate.now().toString() else null))
+                                        },
+                                        onOpenTutorial = { game -> navigate(Route.Tutorial(game)) },
+                                        gridState = galleryGridState,
+                                    )
+                                }
                                 is Route.Play -> PlayScreen(
                                     showcase = r.game,
                                     startDailyDate = r.dailyDate,
@@ -350,7 +381,7 @@ internal fun LocalizedContextProvider(
         LocalContext provides localizedContext,
         LocalConfiguration provides localizedConfig,
         LocalLayoutDirection provides layoutDirection,
-        // Dialogs install a window context of their own. Keep their strings in the app language.
+        // Keep sheet content in the app language even when the device uses another locale.
         LocalResources provides localizedContext.resources,
         content = content,
     )

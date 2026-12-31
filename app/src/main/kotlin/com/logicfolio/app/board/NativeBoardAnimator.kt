@@ -48,6 +48,28 @@ class NativeBoardAnimator {
     var liveDragGamePos: Offset? = null
     var lastTapGamePos: Offset? = null
 
+    private var currentRevision = -1
+    var snapshotStartMs = 0L
+        private set
+
+    /** Publish the diff with its board. History positions are samples, not new moves. */
+    internal fun synchronize(
+        revision: Int,
+        next: GameBoardSnapshot?,
+        reducedMotion: Boolean,
+        historyPreview: Boolean,
+        tileSize: Float,
+        nowMs: Long = SystemClock.uptimeMillis(),
+    ) {
+        if (currentRevision != revision) {
+            reset()
+            lastTapGamePos = null
+            currentRevision = revision
+        }
+        if (prevSnapshot !== next) snapshotStartMs = nowMs
+        onSnapshotChanged(next, reducedMotion || historyPreview, lastTapGamePos, tileSize, nowMs)
+    }
+
     fun reset() {
         prevSnapshot = null
         prevMinesCells = null

@@ -120,6 +120,13 @@ class GalleryLayoutTest {
     }
 
     @Test
+    fun doubleSizeRussianSubtitleWrapsBesideTheScore() {
+        show(locale = "ru", scale = 2f, withScore = true)
+        rule.onNodeWithContentDescription("★ 1").assertIsDisplayed()
+        assertVisibleTextFits()
+    }
+
+    @Test
     fun doubleSizeTypeUsesOneColumnAndKeepsTheDailyTaskAndDescriptionsReadable() {
         show(locale = "de", scale = 2f, withScore = true)
         rule.onNodeWithText("Tagesrätsel", substring = true).assertIsDisplayed()

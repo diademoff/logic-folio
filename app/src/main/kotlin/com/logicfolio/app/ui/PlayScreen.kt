@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -145,7 +147,7 @@ fun PlayScreen(
     var showPresets by remember { mutableStateOf(false) }
     var customConfigItems by remember { mutableStateOf<List<ConfigItem>?>(null) }
     var showShareDialog by remember { mutableStateOf(false) }
-    var showSolveConfirm by remember { mutableStateOf(false) }
+    val menuVisible by remember { derivedStateOf { menuExpanded || menuProgress > 0.001f } }
     var showTimeMachine by remember { mutableStateOf(false) }
 
     val hud = controller.hud
@@ -208,6 +210,7 @@ fun PlayScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .then(if (menuVisible) Modifier.clearAndSetSemantics {} else Modifier)
             .graphicsLayer {
                 if (!reducedMotion && menuProgress > 0.001f) {
                     val s = 1f - 0.02f * menuProgress.coerceIn(0f, 1f)
@@ -218,17 +221,12 @@ fun PlayScreen(
     ) {
     PuzzleScaffold(
         topBar = {
-            val localizedPreset = remember(hud.presetTitle, locale) {
-                EngineTextLocalizer.localizePreset(hud.presetTitle, locale)
-            }
+            val localizedPreset = localizedPresetTitle(hud.presetTitle)
             PlayTopBar(
                 title = stringResource(TextKeyResolver.resolve(showcase.displayTitleKey)),
                 presetLabel = if (hud.isDaily) stringResource(R.string.daily_title) else localizedPreset,
                 elapsedSecondsProvider = { controller.elapsedSeconds },
-                menuExpanded = menuExpanded,
-                canConfigure = !hud.isGenerating && hasCustomSettings,
-                canSolve = isActive && !hud.isGenerating && hud.canSolve,
-                canRestart = isActive && !hud.isGenerating && hud.canRestart,
+                freezeTimer = menuVisible || LocalFolioSheetState.current?.isVisible == true,
                 onBack = ::leave,
                 onPresetClick = { showPresets = true },
                 onOpenTutorial = {
@@ -236,13 +234,6 @@ fun PlayScreen(
                     onOpenTutorial(if (hud.gameId.isEmpty()) resumeDate else controller.activeDailyDate)
                 },
                 onToggleMenu = { menuExpanded = !menuExpanded },
-                onDismissMenu = { menuExpanded = false },
-                onNewGame = controller::newWithCurrentRules,
-                onRestart = { controller.restart(view) },
-                onOpenPresets = { showPresets = true },
-                onOpenCustom = { customConfigItems = controller.configureItems() },
-                onOpenShare = { showShareDialog = true },
-                onOpenSolve = { showSolveConfirm = true },
                 onMenuAnchorChanged = { if (!menuExpanded) menuAnchor = it },
             )
         },
@@ -263,7 +254,7 @@ fun PlayScreen(
                 if (keys.isNotEmpty()) {
                     KeyStripRow(
                         keys = keys,
-                        enabled = isActive && !showTerminal && !hud.isGenerating,
+                        enabled = isActive && !showTerminal && !hud.isGenerating && !showTimeMachine,
                         onPress = { btn -> controller.onKeyInput(btn, view) },
                     )
                 }
@@ -384,13 +375,14 @@ fun PlayScreen(
                 boardGeometry = controller.boardGeometry,
                 palette = controller.palette,
                 inputMode = showcase.inputMode,
-                isTerminalState = !isActive || hud.status != 0 || hud.isGenerating,
+                isTerminalState = !isActive || hud.status != 0 || hud.isGenerating || showTimeMachine,
                 backendName = showcase.backendName,
                 keyRequest = hud.keyRequest,
                 onKeyInput = { controller.onKeyInput(it, view) },
                 onSpokenAction = { x, y, button -> controller.onSpokenAction(x, y, button, view) },
                 spokenBoard = controller.spokenBoard,
-                unitEffects = controller.unitEffects,
+                historyPreview = showTimeMachine,
+                unitEffects = if (showTimeMachine) emptyList() else controller.unitEffects,
                 spotlightUnits = emptyList(),
                 hintHighlight = controller.hintHighlight,
                 hintSource = controller.hintSource,
@@ -457,7 +449,10 @@ fun PlayScreen(
     }
     }
 
-    val menuSections = remember(hud.isGenerating, hasCustomSettings, isActive, hud.canRestart, hud.canSolve) {
+    val hasProgress = hud.status == 0 && hud.historyCount > 1
+    val menuSections = remember(
+        controller, hud.isGenerating, hasCustomSettings, isActive, hud.canRestart, hud.canSolve, hud.guidedSolution, hasProgress,
+    ) {
         buildPlayMenuSections(
             canConfigure = !hud.isGenerating && hasCustomSettings,
             canRestart = isActive && !hud.isGenerating && hud.canRestart,
@@ -471,7 +466,9 @@ fun PlayScreen(
                 controller.saveBeforeNavigation()
                 onOpenTutorial(if (hud.gameId.isEmpty()) resumeDate else controller.activeDailyDate)
             },
-            onOpenSolve = { showSolveConfirm = true },
+            onOpenSolve = { controller.solveFull(view) },
+            hasProgress = hasProgress,
+            guided = hud.guidedSolution,
         )
     }
 
@@ -485,13 +482,11 @@ fun PlayScreen(
     }
 
     PlayModalsHost(
-        showPresets = showPresets, presets = controller.presets, activePresetTitle = hud.presetTitle,
+        showPresets = showPresets, presets = controller.presets, activePresetParams = hud.presetParams,
         onSelectPreset = { controller.startNewGame(it.params) }, onDismissPresets = { showPresets = false },
         customConfigItems = customConfigItems, onApplyCustom = controller::applyCustomConfig,
         onDismissCustom = { customConfigItems = null }, showShareDialog = showShareDialog,
         currentGameId = hud.gameId, exportSave = controller::exportSgtp, onImport = controller::importGame,
-        onDismissShare = { showShareDialog = false }, showSolveConfirm = showSolveConfirm,
-        guidedSolution = hud.guidedSolution, onConfirmSolve = { controller.solveFull(view) },
-        onDismissSolve = { showSolveConfirm = false },
+        onDismissShare = { showShareDialog = false },
     )
 }

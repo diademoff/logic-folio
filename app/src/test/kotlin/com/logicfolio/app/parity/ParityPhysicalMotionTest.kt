@@ -337,6 +337,8 @@ class ParityPhysicalMotionTest {
         assertEquals(overflowBounds.right.value, panelBounds.right.value, 4f)
         assertEquals(overflowBounds.top.value, panelBounds.top.value, 4f)
         rule.onNodeWithText(rule.activity.getString(R.string.menu_new_game)).assertHasClickAction()
+        rule.onNodeWithTag("playBoardContainer").assertDoesNotExist()
+        rule.onNodeWithTag("overflow").assertDoesNotExist()
 
         // Back dismiss removes MorphPanel completely from the tree
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }

@@ -191,11 +191,16 @@ class PuzzleSessionController(
 
     fun configureItems(): List<ConfigItem>? = game.configure(midend?.generationParams() ?: game.defaultParams())
 
-    fun applyCustomConfig(items: List<ConfigItem>): String? {
-        val params = readPuzzleInput {
-            game.customParams(items).also { requireBoardFits(game, it) }
+    suspend fun applyCustomConfig(items: List<ConfigItem>): String? {
+        val params = withContext(worker) {
+            readPuzzleInput {
+                val custom = game.customParams(items)
+                requireBoardFits(game, custom)
+                game.encodeParams(custom, true)
+            }
         }.getOrElse { return loader.message(it) }
-        startNewGame(game.encodeParams(params, true))
+        // Generation is now a separate, cancellable operation on the board.
+        startNewGame(params)
         return null
     }
 
@@ -395,7 +400,6 @@ class PuzzleSessionController(
             history.syncToSeek(m.statePos)
             dismissHint()
             if (clock.resumed) haptics.playDragTick(view, storage.settings.hapticsEnabled)
-            sound.resetCombo()
             renderNow(m, diffJuice = false, view = null)
             persist()
         }
@@ -469,7 +473,6 @@ class PuzzleSessionController(
         spokenBoard = nextSpoken
         // A winning preview becomes final only on release. Undo and redo never award a win.
         if (stroke == null) m.takeCompletedEvent()
-        var combo = 0
         val celebrate = won && clock.resumed
         if (celebrate) {
             unitEffects = if (settings.reducedMotion) emptyList()
@@ -477,15 +480,14 @@ class PuzzleSessionController(
             if (view != null) haptics.playSolved(view, settings.hapticsEnabled)
             sound.playSolved(settings.soundEnabled)
         } else if (diffJuice && clock.resumed) {
-            val (fx, streak) = emitMoveFeedback(
+            val fx = emitMoveFeedback(
                 prevSpoken, nextSpoken, SystemClock.uptimeMillis(), settings.reducedMotion,
                 settings.hapticsEnabled, settings.soundEnabled, isSecondary, false, showcase.backendName == "net",
                 view, haptics, sound, isUndo = isUndo,
             )
             if (fx != null) unitEffects = fx
-            combo = if (streak >= 0) streak + 1 else hud.comboStreak
         }
-        hud = positionHud(m, nextSpoken, stroke != null, combo, celebrate)
+        hud = positionHud(m, nextSpoken, stroke != null, celebrate)
     }
 
     private fun tick(seconds: Int) {

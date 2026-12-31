@@ -52,7 +52,9 @@ class SessionNavigationRaceTest {
         tutorial.performClick()
         rule.mainClock.advanceTimeBy(64)
         rule.onNodeWithText("Skip").assertExists()
-        rule.onNodeWithContentDescription("Puzzle menu").assertExists()
+        // The departing route still draws but no longer advertises controls to accessibility.
+        rule.onNodeWithContentDescription("Puzzle menu", useUnmergedTree = true).assertExists()
+        rule.onNodeWithContentDescription("Puzzle menu").assertDoesNotExist()
         rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
@@ -173,7 +175,8 @@ class SessionNavigationRaceTest {
             rule.runOnIdle { activity.onBackPressedDispatcher.onBackPressed() }
             if (!immediate) {
                 rule.mainClock.advanceTimeBy(64)
-                rule.onNodeWithText("Skip").assertExists()
+                rule.onNodeWithText("Skip", useUnmergedTree = true).assertExists()
+                rule.onNodeWithText("Skip").assertDoesNotExist()
                 rule.onNodeWithContentDescription("Settings").assertExists()
             }
             rule.onRoot().performTouchInput { up() }

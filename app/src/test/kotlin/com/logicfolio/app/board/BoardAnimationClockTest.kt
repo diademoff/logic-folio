@@ -18,6 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import name.boyle.chris.sgtpuzzles.engine.BoardGeometry
+import name.boyle.chris.sgtpuzzles.engine.MinesSnapshot
 import name.boyle.chris.sgtpuzzles.engine.NetSnapshot
 import org.junit.Rule
 import org.junit.Test
@@ -83,6 +84,30 @@ class BoardAnimationClockTest {
         ShadowSystemClock.advanceBy(Duration.ofMillis(ms))
         rule.mainClock.advanceTimeBy(64)
         return rule.runOnIdle { Recomposer.runningRecomposers.value.any { it.hasPendingWork } }
+    }
+
+    @Test
+    fun scrubbingShowsEachMinesPositionImmediatelyWithoutReplayingItsCascade() {
+        val animator = NativeBoardAnimator()
+        val hidden = MinesSnapshot(3, 3, 1, IntArray(9) { -2 }, BooleanArray(9), BooleanArray(9), false, false, 0f)
+        val revealed = hidden.copy(cells = intArrayOf(0, 0, 0, 0, 1, 1, 0, 1, -2))
+        animator.synchronize(1, hidden, false, false, 64f, 10L)
+        animator.synchronize(1, revealed, false, false, 64f, 20L)
+        assertEquals(-2, animator.effectiveMinesCell(0, 0, 20L))
+        assertTrue(animator.hasActiveAnimations(20L))
+        for ((i, snapshot) in listOf(hidden, revealed, hidden, revealed).withIndex()) {
+            val now = 30L + 16L * i
+            animator.synchronize(1, snapshot, false, true, 64f, now)
+            assertFalse(animator.hasActiveAnimations(now))
+            for (index in snapshot.cells.indices) {
+                val cell = snapshot.cells[index]
+                assertEquals(cell, animator.effectiveMinesCell(index, cell, now))
+            }
+        }
+        animator.synchronize(1, revealed, false, false, 64f, 100L)
+        assertFalse(animator.hasActiveAnimations(100L))
+        animator.synchronize(2, hidden, false, false, 64f, 110L)
+        assertFalse(animator.hasActiveAnimations(110L))
     }
 
     @Test

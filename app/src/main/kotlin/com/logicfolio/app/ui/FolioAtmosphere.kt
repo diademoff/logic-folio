@@ -10,7 +10,6 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -41,6 +40,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -112,20 +113,21 @@ internal fun EventDrivenBoardAura(
     val reducedMotion = LocalReducedMotion.current
     val darkFractionState = LocalDarkFraction.current
     val tierOverride = LocalGlassTierOverride.current
-    val allowAgsl = resolveGlassTier(override = tierOverride) == GlassTier.T_A
+    val allowAgsl = !reducedMotion && resolveGlassTier(
+        isHardwareAccelerated = LocalView.current.isHardwareAccelerated,
+        override = tierOverride,
+    ) == GlassTier.T_A
     val accentSpec = remember(category) { FolioCategoryAccents.of(category) }
-    val perInstanceAura = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) createAuraShader() else null
+    val perInstanceAura = remember(allowAgsl) {
+        if (allowAgsl && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) createAuraShader() else null
     }
 
     val energy = remember { Animatable(0.32f) }
     val drift = remember { Animatable(0f) }
 
-    LaunchedEffect(eventPulseKey, solved, reducedMotion) {
-        if (reducedMotion) {
-            energy.animateTo(if (solved) 0.48f else 0.24f, snap())
-            return@LaunchedEffect
-        }
+    val covered = LocalFolioSheetState.current?.isVisible == true
+    LaunchedEffect(eventPulseKey, solved, allowAgsl, covered) {
+        if (!allowAgsl || covered) return@LaunchedEffect
         val peak = if (solved) 0.92f else 0.68f
         val rest = if (solved) 0.44f else 0.24f
         energy.animateTo(peak, tween(280, easing = FastOutSlowInEasing))
@@ -151,24 +153,27 @@ internal fun EventDrivenBoardAura(
                     center = center,
                     radius = radius,
                 )
+                val qScale = 0.25f
+                val quarterSize = IntSize(
+                    (size.width * qScale).toInt().coerceAtLeast(4),
+                    (size.height * qScale).toInt().coerceAtLeast(4),
+                )
+                val recordAura: DrawScope.() -> Unit = {
+                    if (perInstanceAura != null) drawRect(brush = perInstanceAura.second)
+                }
                 onDrawBehind {
                     val df = darkFractionState.value
                     val hw = drawContext.canvas.nativeCanvas.isHardwareAccelerated
-                    if (allowAgsl && !reducedMotion && hw && perInstanceAura != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (hw && perInstanceAura != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         val colA = accentSpec.aura(df)
                         val colB = accentSpec.accent(df)
-                        val (shader, brush) = perInstanceAura
-                        val qScale = 0.25f
-                        val qw = (size.width * qScale).toInt().coerceAtLeast(4)
-                        val qh = (size.height * qScale).toInt().coerceAtLeast(4)
-                        shader.setFloatUniform("uSize", qw.toFloat(), qh.toFloat())
+                        val shader = perInstanceAura.first
+                        shader.setFloatUniform("uSize", quarterSize.width.toFloat(), quarterSize.height.toFloat())
                         shader.setFloatUniform("uTime", drift.value)
                         shader.setFloatUniform("uEnergy", energy.value * (if (df > 0.5f) 0.62f else 0.36f))
                         shader.setFloatUniform("uColorA", colA.red, colA.green, colA.blue, 1f)
                         shader.setFloatUniform("uColorB", colB.red, colB.green, colB.blue, 1f)
-                        auraLayer.record(size = IntSize(qw, qh)) {
-                            drawRect(brush = brush)
-                        }
+                        auraLayer.record(quarterSize, recordAura)
                         scale(scaleX = 1f / qScale, scaleY = 1f / qScale, pivot = Offset.Zero) {
                             drawLayer(auraLayer)
                         }
@@ -330,32 +335,25 @@ internal fun PlayGeneratingOverlay(
 internal fun PlayModalsHost(
     showPresets: Boolean,
     presets: List<name.boyle.chris.sgtpuzzles.engine.Preset>,
-    activePresetTitle: String,
+    activePresetParams: String,
     onSelectPreset: (name.boyle.chris.sgtpuzzles.engine.Preset) -> Unit,
     onDismissPresets: () -> Unit,
     customConfigItems: List<name.boyle.chris.sgtpuzzles.engine.ConfigItem>?,
-    onApplyCustom: (List<name.boyle.chris.sgtpuzzles.engine.ConfigItem>) -> String?,
+    onApplyCustom: suspend (List<name.boyle.chris.sgtpuzzles.engine.ConfigItem>) -> String?,
     onDismissCustom: () -> Unit,
     showShareDialog: Boolean,
     currentGameId: String,
     exportSave: () -> String?,
     onImport: suspend (String) -> String?,
     onDismissShare: () -> Unit,
-    showSolveConfirm: Boolean,
-    guidedSolution: Boolean,
-    onConfirmSolve: () -> Unit,
-    onDismissSolve: () -> Unit,
 ) {
     if (showPresets) {
-        PresetPickerSheet(presets, activePresetTitle, onSelectPreset, onDismissPresets)
+        PresetPickerSheet(presets, activePresetParams, onSelectPreset, onDismissPresets)
     }
     customConfigItems?.let { items ->
         CustomConfigDialog(items, onApplyCustom, onDismissCustom)
     }
     if (showShareDialog) {
         ShareImportDialog(currentGameId, exportSave, onImport, onDismissShare)
-    }
-    if (showSolveConfirm) {
-        SolveConfirmDialog(onConfirm = onConfirmSolve, guided = guidedSolution, onDismiss = onDismissSolve)
     }
 }

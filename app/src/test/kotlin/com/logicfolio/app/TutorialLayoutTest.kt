@@ -25,6 +25,7 @@ import com.logicfolio.app.haptics.PuzzleHapticsEngine
 import com.logicfolio.app.storage.FolioStorage
 import com.logicfolio.app.theme.LogicFolioTheme
 import com.logicfolio.app.theme.ThemeMode
+import com.logicfolio.app.ui.FolioSheetHost
 import com.logicfolio.app.ui.TutorialScreen
 import com.logicfolio.showcase.ShowcaseRegistry
 import kotlin.test.assertEquals
@@ -61,7 +62,9 @@ class TutorialLayoutTest {
                     LocalDensity provides Density(LocalDensity.current.density, scale),
                 ) {
                     LogicFolioTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false, reducedMotion = true) {
-                        TutorialScreen(item, false, storage, haptics, sound, onBack = {}, onStartPlaying = {})
+                        FolioSheetHost {
+                            TutorialScreen(item, false, storage, haptics, sound, onBack = {}, onStartPlaying = {})
+                        }
                     }
                 }
             }
@@ -150,11 +153,13 @@ class TutorialLayoutTest {
 
     @Test
     @Config(qualifiers = "ru-sw768dp-w1024dp-h768dp-land-mdpi")
-    fun landscapeTabletKeepsTheControlsBelowTheBoard() = lesson("undead") { activity ->
+    fun landscapeTabletKeepsTheControlsBesideTheBoard() = lesson("undead") { activity ->
         assertContinueButtonFullyVisible().performClick()
         val key = rule.onNodeWithText(activity.getString(R.string.key_vampire)).assertIsDisplayed()
         val lastCell = cell(3, 3).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        assertTrue(lastCell.bottom <= key.fetchSemanticsNode().boundsInRoot.top)
+        val button = key.fetchSemanticsNode().boundsInRoot
+        assertTrue(lastCell.right <= button.left, "Last cell $lastCell, key $button")
+        assertTrue(lastCell.width >= 48f * rule.density.density, "Tablet target $lastCell")
     }
 
     @Test
@@ -232,8 +237,9 @@ class TutorialLayoutTest {
         val bounds = cell(4, 4).fetchSemanticsNode().boundsInRoot
         rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Expand)).performTouchInput { click() }
         assertFullText(body, singleLine = false)
-        assertTrue(cell(4, 4).fetchSemanticsNode().boundsInRoot == bounds, "Reading must not shrink the board")
+        cell(4, 4).assertDoesNotExist()
         rule.onNodeWithText(activity.getString(R.string.btn_close)).assertIsDisplayed().performClick()
+        assertTrue(cell(4, 4).fetchSemanticsNode().boundsInRoot == bounds, "Reading must preserve the board bounds")
         assertPlayable()
         cell(1, 2).performClick()
         rule.onNodeWithText("3").performClick()

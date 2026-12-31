@@ -32,7 +32,7 @@
     <string name="settings_haptics">Vibración táctil</string>
     <string name="settings_haptics_desc">Clics sutiles al mover, pulsos al arrastrar y aviso en conflictos</string>
     <string name="settings_sound">Sonido táctil</string>
-    <string name="settings_sound_desc">Clics cálidos de madera, tonos de racha y acorde de victoria</string>
+    <string name="settings_sound_desc">Clics suaves de madera y un acorde de victoria</string>
     <string name="settings_reduced_motion">Reducir movimiento</string>
     <string name="settings_reduced_motion_desc">Desactivar ondas elásticas y animación de victoria</string>
 

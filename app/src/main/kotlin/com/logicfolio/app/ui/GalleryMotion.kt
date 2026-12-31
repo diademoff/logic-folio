@@ -36,7 +36,6 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asComposeRenderEffect
@@ -44,6 +43,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -195,6 +195,10 @@ internal fun GalleryCollapsibleHeader(
     categoryBar: @Composable () -> Unit,
 ) {
     val reducedMotion = LocalReducedMotion.current
+    val allowBlur = !reducedMotion && resolveGlassTier(
+        isHardwareAccelerated = LocalView.current.isHardwareAccelerated,
+        override = LocalGlassTierOverride.current,
+    ) != GlassTier.T_C
     val (collapseState, isCollapsed) = rememberGridCollapseProgress(gridState = gridState)
     val progressProvider = remember(collapseState) { { collapseState.value } }
     val pageColor = MaterialTheme.colorScheme.background
@@ -209,18 +213,18 @@ internal fun GalleryCollapsibleHeader(
     val barTopPadPx = with(density) { 2.dp.toPx() }
 
     Box(modifier = Modifier.fillMaxWidth().testTag("galleryHeader")) {
-        // 4-stop vertical scrim anchored at y=0 and sized to the live docked height so status bar
-        // keeps full 0.96 opacity and the docked InkPill sits cleanly over high-contrast backing.
+        // Keep scrolling type from bleeding through the status bar and the category labels.
+        // Fade only below the labels, where the paper meets the moving grid.
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .drawWithCache {
                     val dockedHeight = (size.height - titleTravelPx).coerceAtLeast(1f)
                     val scrim = Brush.verticalGradient(
-                        0.00f to pageColor.copy(alpha = 0.96f),
-                        0.68f to pageColor.copy(alpha = 0.88f),
-                        0.90f to pageColor.copy(alpha = 0.45f),
-                        1.00f to Color.Transparent,
+                        0.00f to pageColor,
+                        0.82f to pageColor,
+                        0.91f to pageColor.copy(alpha = 0.65f),
+                        1.00f to pageColor.copy(alpha = 0f),
                         startY = 0f,
                         endY = dockedHeight,
                     )
@@ -257,12 +261,10 @@ internal fun GalleryCollapsibleHeader(
                         scaleX = s
                         scaleY = s
                         transformOrigin = TransformOrigin(if (isRtl) 1f else 0f, 0.5f)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !reducedMotion) {
-                            renderEffect = if (a > 0.001f) {
-                                FolioElementBlurCache.element(p * 14f)
-                            } else {
-                                null
-                            }
+                        renderEffect = if (allowBlur && a > 0.001f) {
+                            FolioElementBlurCache.element(p * 14f)
+                        } else {
+                            null
                         }
                     }
                     .padding(start = 18.dp, end = 64.dp, bottom = 8.dp),
@@ -283,7 +285,6 @@ internal fun GalleryCollapsibleHeader(
                             text = stringResource(R.string.gallery_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         if (totalSolved > 0) {

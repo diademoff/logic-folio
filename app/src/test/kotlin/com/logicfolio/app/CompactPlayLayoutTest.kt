@@ -123,6 +123,16 @@ class CompactPlayLayoutTest {
     }
 
     @Test
+    @Config(qualifiers = "de-w1280dp-h800dp-land-mdpi")
+    fun tabletKeepsLargeTextControlsBesideTheBoundedBoard() =
+        playWithLargeText("undead") {
+            val viewport = rule.onNode(board).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val hint = rule.onNodeWithContentDescription("Hinweis").reveal()
+            assertTrue(viewport.width in 280f..560f, "Board width outside tablet bounds: $viewport")
+            assertTrue(hint.left >= viewport.right, "Controls must sit beside the board: $hint vs $viewport")
+        }
+
+    @Test
     @Config(qualifiers = "de-w640dp-h320dp-land-mdpi")
     fun shortLandscapePlayKeepsTheBoardReachableWhileScrollingTheKeys() =
         playWithLargeText("undead") { activity ->

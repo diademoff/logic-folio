@@ -1,11 +1,22 @@
 package com.logicfolio.app.theme
 
+import android.os.Build
+import android.view.RoundedCorner
+import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material3.Shapes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.mutableStateOf
+import androidx.core.view.doOnPreDraw
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
@@ -213,17 +224,6 @@ object FolioShapes {
     val xl: SmoothSquircleShape = SmoothSquircleShape(28.dp)
     val sheetTop: SmoothSquircleShape = xl.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize)
 
-    // Pre-allocated backdrop corner shapes (0 dp -> 28 dp in 0.5 dp steps) for zero-alloc sheet recession.
-    private const val BACKDROP_STEPS = 56
-    private val backdropCornerSteps = Array(BACKDROP_STEPS + 1) { step ->
-        RoundedCornerShape((step * 0.5f).dp)
-    }
-
-    fun backdropStep(progress: Float): RoundedCornerShape {
-        val idx = (progress.coerceIn(0f, 1f) * BACKDROP_STEPS + 0.5f).toInt().coerceIn(0, BACKDROP_STEPS)
-        return backdropCornerSteps[idx]
-    }
-
     fun canonicalRadius(radius: Dp): Dp = when {
         radius <= 9.dp -> 8.dp
         radius <= 14.dp -> 12.dp
@@ -247,4 +247,44 @@ object FolioShapes {
         large = lg,
         extraLarge = xl,
     )
+}
+
+/** Pixel radii are physical, so they must not swap when the language changes. */
+internal class BackdropCorners(display: IntArray, target: Float) {
+    private val shapes = Array(57) { i ->
+        val t = i / 56f
+        AbsoluteRoundedCornerShape(
+            lerp(display[0].toFloat(), target, t),
+            lerp(display[1].toFloat(), target, t),
+            lerp(display[2].toFloat(), target, t),
+            lerp(display[3].toFloat(), target, t),
+        )
+    }
+
+    fun at(progress: Float) = shapes[(progress.coerceIn(0f, 1f) * 56f + 0.5f).toInt()]
+}
+
+@Composable
+internal fun rememberBackdropCorners(): BackdropCorners {
+    val view = LocalView.current
+    val config = LocalConfiguration.current
+    val target = with(LocalDensity.current) { 28.dp.toPx() }
+    val initial = remember(view, config) { mutableStateOf(view.rootWindowInsets) }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && initial.value == null) {
+        DisposableEffect(view, initial) {
+            val listener = view.doOnPreDraw { initial.value = it.rootWindowInsets }
+            onDispose { listener.removeListener() }
+        }
+    }
+    val insets = initial.value
+    return remember(insets, target) {
+        val radii = IntArray(4)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            radii[0] = insets?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius ?: 0
+            radii[1] = insets?.getRoundedCorner(RoundedCorner.POSITION_TOP_RIGHT)?.radius ?: 0
+            radii[2] = insets?.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)?.radius ?: 0
+            radii[3] = insets?.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)?.radius ?: 0
+        }
+        BackdropCorners(radii, target)
+    }
 }

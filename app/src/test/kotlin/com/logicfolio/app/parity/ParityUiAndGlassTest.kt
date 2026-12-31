@@ -46,9 +46,9 @@ import com.logicfolio.app.ui.OdometerText
 import com.logicfolio.app.ui.PlayBottomBar
 import com.logicfolio.app.ui.PlayScreen
 import com.logicfolio.app.ui.PlayTopBar
-import com.logicfolio.app.ui.ShareImportContent
+import com.logicfolio.app.ui.ShareImportDialog
 import com.logicfolio.app.ui.ThemeDetentSlider
-import com.logicfolio.app.ui.isCrossWindowBlurAvailable
+import com.logicfolio.app.ui.modalGlassContainerColor
 import com.logicfolio.showcase.ShowcaseRegistry
 import name.boyle.chris.sgtpuzzles.engine.Midend
 import kotlin.math.abs
@@ -160,7 +160,12 @@ class ParityUiAndGlassTest {
     fun darkModalGlassSurfacePreservesHighContrastOnSurfaceContentColor() {
         rule.setContent {
             LogicFolioTheme(themeMode = ThemeMode.DARK, dynamicColor = false, reducedMotion = true) {
-                ShareImportContent(
+                for (tier in GlassTierOverride.entries) {
+                    CompositionLocalProvider(LocalGlassTierOverride provides tier) {
+                        assertEquals(1f, modalGlassContainerColor(GlassRole.SHEET).alpha)
+                    }
+                }
+                ShareImportDialog(
                     currentGameId = "4x4:0,0,me36a",
                     exportSave = { null },
                     onImport = { null },
@@ -196,10 +201,6 @@ class ParityUiAndGlassTest {
             contrastRatio >= 4.5f,
             "Dark modal glass heading WCAG contrast ($contrastRatio, maxLum=$maxLum, minLum=$minLum) < 4.5:1",
         )
-        // Cross-window blur must report false when WindowManager reports disabled or tier is T_C/NO_BLUR.
-        assertFalse(isCrossWindowBlurAvailable(rule.activity, isHardwareAccelerated = true, tierOverride = GlassTierOverride.T_C))
-        assertFalse(isCrossWindowBlurAvailable(rule.activity, isHardwareAccelerated = true, tierOverride = GlassTierOverride.NO_BLUR))
-        assertFalse(isCrossWindowBlurAvailable(rule.activity, isHardwareAccelerated = false, tierOverride = GlassTierOverride.AUTO))
     }
 
     @Test
@@ -235,21 +236,10 @@ class ParityUiAndGlassTest {
                     PlayTopBar(
                         title = "Mines",
                         presetLabel = "9x9, 10 mines",
-                        menuExpanded = false,
-                        canConfigure = true,
-                        canSolve = true,
-                        canRestart = true,
                         onBack = {},
                         onPresetClick = {},
                         onOpenTutorial = {},
                         onToggleMenu = {},
-                        onDismissMenu = {},
-                        onNewGame = {},
-                        onRestart = {},
-                        onOpenPresets = {},
-                        onOpenCustom = {},
-                        onOpenShare = {},
-                        onOpenSolve = {},
                         elapsedSecondsProvider = { elapsed },
                     )
                     PlayBottomBar(

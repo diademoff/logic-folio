@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -109,6 +110,7 @@ fun PuzzleBoardCanvas(
     vectorSink: VectorDrawSink? = null,
     lightPalette: ResolvedBoardPalette = palette,
     darkPalette: ResolvedBoardPalette = palette,
+    historyPreview: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val viewConfig = LocalViewConfiguration.current
@@ -148,10 +150,6 @@ fun PuzzleBoardCanvas(
         if (boardTypefaces != null) textPainter.setTypefaces(boardTypefaces.first, boardTypefaces.second)
     }
 
-    LaunchedEffect(boardRevision) {
-        if (boardRevision > 0) animator.reset()
-    }
-
     val hasSecondaryAction = remember(backendName) {
         ShowcaseRegistry.byBackend(backendName)?.hasSecondaryAction ?: true
     }
@@ -186,14 +184,14 @@ fun PuzzleBoardCanvas(
 
     SideEffect { syncBoard() }
 
-    LaunchedEffect(snapshot, reducedMotion, unitEffects, ripples, longPressPos, pressActive, hintHighlight, gestureCoach) {
-        // A keyboard move can start a native animation without a touch ripple.
-        animator.onSnapshotChanged(
-            next = snapshot,
-            reducedMotion = reducedMotion,
-            tapOrigin = animator.lastTapGamePos,
-            tileSize = geometryState.value.tileSize.toFloat(),
-        )
+    // Install the diff synchronously before both the first draw and the clock's first idle check.
+    DisposableEffect(boardRevision, snapshot, reducedMotion, historyPreview) {
+        animator.synchronize(boardRevision, snapshot, reducedMotion, historyPreview, boardGeometry.tileSize.toFloat())
+        onDispose { /* Keep the previous position for the next diff. */ }
+    }
+
+    LaunchedEffect(boardRevision, snapshot, reducedMotion, historyPreview, unitEffects, ripples,
+        longPressPos, pressActive, hintHighlight, gestureCoach) {
         animClockMs = SystemClock.uptimeMillis()
         if (reducedMotion) return@LaunchedEffect
 
@@ -227,8 +225,10 @@ fun PuzzleBoardCanvas(
     val offsetXAnim = remember { Animatable(0f) }
     val offsetYAnim = remember { Animatable(0f) }
     val shakeXAnim = remember { Animatable(0f) }
-    LaunchedEffect(unitEffects) {
-        if (!reducedMotion && unitEffects.any { it.kind == UnitEffectKind.CONFLICT }) {
+    LaunchedEffect(unitEffects, reducedMotion) {
+        shakeXAnim.snapTo(0f)
+        val now = SystemClock.uptimeMillis()
+        if (!reducedMotion && unitEffects.any { it.kind == UnitEffectKind.CONFLICT && it.endTimeMs > now }) {
             shakeXAnim.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 920f), initialVelocity = with(density) { 260.dp.toPx() })
         }
     }
@@ -414,7 +414,7 @@ fun PuzzleBoardCanvas(
                     val vec = vectorState.value
                     val bmp = bitmapState.value
                     if (snap == null && vec == null && bmp == null) return@onDrawBehind
-                    val now = animClockMs
+                    val now = maxOf(animClockMs, animator.snapshotStartMs)
                     val visualTheme = BoardVisualThemes.lerp(darkFractionState.value)
                     val accent = visualTheme.accent
                     val error = visualTheme.error

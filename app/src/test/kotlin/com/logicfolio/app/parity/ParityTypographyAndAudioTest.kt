@@ -2,6 +2,7 @@ package com.logicfolio.app.parity
 
 import android.content.Context
 import android.graphics.Paint
+import android.media.AudioManager
 import android.media.SoundPool
 import android.os.Vibrator
 import android.view.View
@@ -129,9 +130,11 @@ class ParityTypographyAndAudioTest {
 
     @Test
     @Config(sdk = [34], shadows = [ParitySoundPoolShadow::class])
-    fun soundEngineEnforcesNativeSampleRateReadinessAndUndoComboReset() {
+    fun soundEngineKeepsMovesIndependentOfTempoAndRespectsRingerMode() {
         ParitySoundPoolShadow.reset()
         val ctx = RuntimeEnvironment.getApplication()
+        val audio = checkNotNull(ctx.getSystemService(AudioManager::class.java))
+        audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
         val sound = PuzzleSoundEngine(ctx)
         assertTrue(sound.activeSampleRate >= 44_100, "Expected >= 44.1 kHz, got ${sound.activeSampleRate}")
         assertFalse(sound.isReady, "Engine must not mark ready before OnLoadCompleteListener")
@@ -140,8 +143,8 @@ class ParityTypographyAndAudioTest {
         worker.start()
         worker.join(5_000)
         assertFalse(worker.isAlive, "Audio warmup thread timed out")
-        assertEquals(14, ParitySoundPoolShadow.loadedIds.size)
-        assertFalse(sound.isReady, "Engine must wait for all 14 load-complete callbacks")
+        assertEquals(8, ParitySoundPoolShadow.loadedIds.size)
+        assertFalse(sound.isReady, "Engine must wait for all load-complete callbacks")
 
         // Inspect generated WAV RIFF header to verify native sample rate matches activeSampleRate.
         val wavFile = File(ParitySoundPoolShadow.loadedPaths.first())
@@ -156,12 +159,10 @@ class ParityTypographyAndAudioTest {
         sound.playKeyDown(enabled = true)
         sound.playMove(enabled = true)
         assertEquals(0, ParitySoundPoolShadow.plays)
-        sound.resetCombo()
 
-        // Fire 13 of 14 callbacks -> still not ready; 14th -> ready.
-        for (i in 0 until 13) ParitySoundPoolShadow.fireLoadComplete(ParitySoundPoolShadow.loadedIds[i])
+        for (id in ParitySoundPoolShadow.loadedIds.dropLast(1)) ParitySoundPoolShadow.fireLoadComplete(id)
         assertFalse(sound.isReady)
-        ParitySoundPoolShadow.fireLoadComplete(ParitySoundPoolShadow.loadedIds[13])
+        ParitySoundPoolShadow.fireLoadComplete(ParitySoundPoolShadow.loadedIds.last())
         assertTrue(sound.isReady)
 
         sound.onPause()
@@ -169,16 +170,17 @@ class ParityTypographyAndAudioTest {
         assertEquals(1, ParitySoundPoolShadow.pauses)
         assertEquals(1, ParitySoundPoolShadow.resumes)
 
-        assertEquals(0, sound.playMove(enabled = true))
-        assertEquals(1, sound.playMove(enabled = true))
-        assertEquals(2, sound.playMove(enabled = true)) // plays click + combo chime
-        assertEquals(2, sound.currentComboStep)
-        assertTrue(ParitySoundPoolShadow.plays >= 4, "Expected >= 4 SoundPool.play calls, got ${ParitySoundPoolShadow.plays}")
+        repeat(12) { sound.playMove(enabled = true) }
+        val click = ParitySoundPoolShadow.loadedPaths.indexOfFirst { it.endsWith("/click.wav") }
+        val id = ParitySoundPoolShadow.loadedIds[click]
+        assertEquals(List(12) { id }, ParitySoundPoolShadow.playedIds)
+        assertTrue(ParitySoundPoolShadow.rates.all { it in 0.97f..1.03f })
 
-        // Real undo feedback path via emitMoveFeedback(..., isUndo = true) must reset comboStep & lastMoveMs.
+        // Undo is a single release click, even after rapid moves.
         val haptics = PuzzleHapticsEngine(ctx)
-        val prevBoard = SpokenBoard(1, 1, "board", listOf(SpokenUnit(1, 1, 0, 0, 10, 10, "flag")))
-        val nextBoard = SpokenBoard(1, 1, "board", listOf(SpokenUnit(1, 1, 0, 0, 10, 10, "covered")))
+        val other = SpokenUnit(1, 2, 10, 0, 10, 10, "covered")
+        val prevBoard = SpokenBoard(1, 2, "board", listOf(SpokenUnit(1, 1, 0, 0, 10, 10, "flag"), other))
+        val nextBoard = SpokenBoard(1, 2, "board", listOf(SpokenUnit(1, 1, 0, 0, 10, 10, "covered"), other))
         emitMoveFeedback(
             prevSpoken = prevBoard,
             nextSpoken = nextBoard,
@@ -194,19 +196,29 @@ class ParityTypographyAndAudioTest {
             sound = sound,
             isUndo = true,
         )
-        assertEquals(0, sound.currentComboStep)
-        assertEquals(0, sound.playMove(enabled = true))
-
-        // Error and solved must also reset lastMoveMs so the next move starts cleanly at 0.
-        assertEquals(1, sound.playMove(enabled = true))
+        assertEquals(13, ParitySoundPoolShadow.plays)
+        val release = ParitySoundPoolShadow.loadedPaths.indexOfFirst { it.endsWith("/mup.wav") }
+        assertEquals(ParitySoundPoolShadow.loadedIds[release], ParitySoundPoolShadow.playedIds.last())
         sound.playError(enabled = true)
-        assertEquals(0, sound.currentComboStep)
-        assertEquals(0, sound.playMove(enabled = true))
+        assertEquals(14, ParitySoundPoolShadow.plays)
+        assertTrue(ParitySoundPoolShadow.lastVolume < 0.2f)
 
-        assertEquals(1, sound.playMove(enabled = true))
+        for (mode in listOf(AudioManager.RINGER_MODE_VIBRATE, AudioManager.RINGER_MODE_SILENT)) {
+            audio.ringerMode = mode
+            sound.refreshRingerMode()
+            sound.playKeyDown(true)
+            sound.playKeyUp(true)
+            sound.playSwitchToggle(true, on = true)
+            sound.playMove(true)
+            sound.playSecondary(true)
+            sound.playError(true)
+            sound.playSolved(true)
+            assertEquals(14, ParitySoundPoolShadow.plays)
+        }
+        audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
+        sound.onResume()
         sound.playSolved(enabled = true)
-        assertEquals(0, sound.currentComboStep)
-        assertEquals(0, sound.playMove(enabled = true))
+        assertEquals(15, ParitySoundPoolShadow.plays)
 
         // Late OnLoadCompleteListener callback after release() must never flip isReady back to true.
         sound.release()
@@ -294,7 +306,10 @@ class ParitySoundPoolShadow : ShadowSoundPool() {
         val loadedPaths = mutableListOf<String>()
         var listener: SoundPool.OnLoadCompleteListener? = null
         var activePool: SoundPool? = null
-        var plays = 0
+        val playedIds = mutableListOf<Int>()
+        val rates = mutableListOf<Float>()
+        var lastVolume = 0f
+        val plays get() = playedIds.size
         var pauses = 0
         var resumes = 0
 
@@ -303,7 +318,9 @@ class ParitySoundPoolShadow : ShadowSoundPool() {
             loadedPaths.clear()
             listener = null
             activePool = null
-            plays = 0
+            playedIds.clear()
+            rates.clear()
+            lastVolume = 0f
             pauses = 0
             resumes = 0
         }
@@ -338,7 +355,9 @@ class ParitySoundPoolShadow : ShadowSoundPool() {
         loop: Int,
         rate: Float,
     ): Int {
-        plays++
+        playedIds += soundID
+        rates += rate
+        lastVolume = maxOf(leftVolume, rightVolume)
         return plays
     }
 

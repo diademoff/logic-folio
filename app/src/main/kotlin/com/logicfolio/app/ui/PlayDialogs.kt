@@ -1,9 +1,7 @@
 package com.logicfolio.app.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,28 +9,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,37 +37,33 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
-import java.util.Locale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.logicfolio.app.R
 import com.logicfolio.app.theme.FolioMotion
 import com.logicfolio.app.theme.FolioShapes
-import com.logicfolio.app.theme.GlassRole
+import com.logicfolio.app.theme.SmoothSquircleShape
 import com.logicfolio.app.theme.LocalFolioFeedback
 import com.logicfolio.app.theme.LocalReducedMotion
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-import name.boyle.chris.sgtpuzzles.engine.ConfigItem
 import name.boyle.chris.sgtpuzzles.engine.Preset
 
 @Composable
 fun PresetPickerSheet(
     presets: List<Preset>,
-    activeTitle: String,
+    activeParams: String,
     onSelect: (Preset) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
-    val initialIdx = remember(presets, activeTitle) {
-        presets.indexOfFirst { it.title == activeTitle }.coerceAtLeast(0)
+    val initialIdx = remember(presets, activeParams) {
+        presets.indexOfFirst { it.params == activeParams }
     }
     var focusedIdx by remember(initialIdx) { mutableIntStateOf(initialIdx) }
 
@@ -94,7 +82,7 @@ fun PresetPickerSheet(
             if (presets.size > 1) {
                 PresetDetentWheel(
                     presets = presets,
-                    selectedIndex = focusedIdx,
+                    selectedIndex = focusedIdx.coerceAtLeast(0),
                     onFocusIndex = { focusedIdx = it },
                     onApply = { preset ->
                         onSelect(preset)
@@ -102,42 +90,44 @@ fun PresetPickerSheet(
                     },
                 )
             }
-            for ((idx, preset) in presets.withIndex()) {
-                val selected = idx == focusedIdx
-                Surface(
-                    shape = FolioShapes.md,
-                    color = if (selected) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(
-                        if (selected) 1.5.dp else 1.dp,
-                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectable(
-                            selected = selected,
-                            role = Role.RadioButton,
-                            onClick = {
-                                onSelect(preset)
-                                requestDismiss()
-                            },
-                        ),
-                ) {
+            Column(
+                modifier = Modifier.selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                presets.forEachIndexed { index, preset ->
+                    val selected = index == focusedIdx
+                    val shape = remember(index, presets.size) {
+                        val top = CornerSize(if (index == 0) 24.dp else 4.dp)
+                        val bottom = CornerSize(if (index == presets.lastIndex) 24.dp else 4.dp)
+                        SmoothSquircleShape(top, top, bottom, bottom)
+                    }
+                    val colors = MaterialTheme.colorScheme
                     Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(shape)
+                            .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
+                            .selectable(
+                                selected = selected,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    onSelect(preset)
+                                    requestDismiss()
+                                },
+                            )
+                            .padding(horizontal = 16.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = remember(preset.title, locale) {
-                                EngineTextLocalizer.localizePreset(preset.title, locale)
-                            },
+                            text = localizedPresetTitle(preset.title),
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                            else MaterialTheme.colorScheme.onSurface,
+                            color = if (selected) colors.onPrimaryContainer else colors.onSurface,
                             modifier = Modifier.weight(1f),
                         )
-                        if (selected) {
-                            FolioIcon(FolioGlyph.CHECK, size = 18.dp, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        // Reserve the check's width so selecting a row cannot change line breaks.
+                        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                            if (selected) FolioIcon(FolioGlyph.CHECK, size = 18.dp, tint = colors.onPrimaryContainer)
                         }
                     }
                 }
@@ -148,7 +138,7 @@ fun PresetPickerSheet(
 }
 
 /**
- * Continuous horizontal Teenage Engineering detent encoder wheel for scrubbing puzzle
+ * Continuous horizontal detent wheel for scrubbing puzzle
  * board sizes & difficulties with haptic/audio clicks at every preset stop.
  */
 @Composable
@@ -189,7 +179,6 @@ private fun PresetDetentWheel(
             .fillMaxWidth()
             .clip(shape)
             .background(trackBg)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -197,7 +186,7 @@ private fun PresetDetentWheel(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .pointerInput(presets.size, isRtl, stepPx) {
                     detectHorizontalDragGestures(
                         onDragStart = {
@@ -244,8 +233,8 @@ private fun PresetDetentWheel(
                 .drawBehind {
                     val pos = dialAnim.value
                     val cx = size.width * 0.5f
-                    val tickCenterY = size.height * 0.34f
-                    val maxTickH = size.height * 0.44f
+                    val tickCenterY = 12.dp.toPx()
+                    val maxTickH = 20.dp.toPx()
                     val dir = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
                     for (i in 0 until presets.size) {
                         val dx = (i - pos) * stepPx * dir
@@ -266,15 +255,12 @@ private fun PresetDetentWheel(
             contentAlignment = Alignment.BottomCenter,
         ) {
             val activeTitle = presets[selectedIndex.coerceIn(0, presets.lastIndex)].title
-            val wheelLocale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
             Text(
-                text = remember(activeTitle, wheelLocale) {
-                    EngineTextLocalizer.localizePreset(activeTitle, wheelLocale)
-                },
+                text = localizedPresetTitle(activeTitle),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 28.dp),
             )
         }
         TactileKey3D(
@@ -288,132 +274,4 @@ private fun PresetDetentWheel(
             Text(stringResource(R.string.btn_apply), style = MaterialTheme.typography.labelLarge)
         }
     }
-}
-
-@Composable
-fun CustomConfigDialog(
-    initialItems: List<ConfigItem>,
-    onApply: (List<ConfigItem>) -> String?,
-    onDismiss: () -> Unit,
-) {
-    val editable = remember(initialItems) { mutableStateListOf<ConfigItem>().apply { addAll(initialItems) } }
-    var errorText by remember { mutableStateOf<String?>(null) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = FolioShapes.xl,
-        containerColor = modalGlassContainerColor(GlassRole.SHEET),
-        titleContentColor = MaterialTheme.colorScheme.onSurface,
-        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        title = {
-            ApplyModalWindowBlur(GlassRole.SHEET)
-            Text(stringResource(R.string.dialog_custom_title))
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                editable.forEachIndexed { idx, item ->
-                    when (item) {
-                        is ConfigItem.Text -> {
-                            OutlinedTextField(
-                                value = item.value,
-                                onValueChange = { editable[idx] = item.copy(value = it) },
-                                label = { Text(item.name) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        is ConfigItem.Bool -> {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .toggleable(value = item.value, role = Role.Checkbox) {
-                                        editable[idx] = item.copy(value = it)
-                                    },
-                            ) {
-                                Checkbox(checked = item.value, onCheckedChange = null)
-                                Text(item.name, style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-                        is ConfigItem.Choices -> {
-                            val opts = remember(item.choices) { splitChoices(item.choices) }
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(item.name, style = MaterialTheme.typography.labelLarge)
-                                opts.forEachIndexed { cIdx, label ->
-                                    FilterChip(
-                                        selected = item.selected == cIdx,
-                                        onClick = { editable[idx] = item.copy(selected = cIdx) },
-                                        label = { Text(label) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                errorText?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val err = onApply(editable.toList())
-                if (err == null) onDismiss() else errorText = err
-            }) {
-                Text(stringResource(R.string.btn_apply))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.btn_cancel))
-            }
-        },
-    )
-}
-
-@Composable
-fun SolveConfirmDialog(
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    guided: Boolean = false,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = FolioShapes.xl,
-        containerColor = modalGlassContainerColor(GlassRole.SHEET),
-        titleContentColor = MaterialTheme.colorScheme.onSurface,
-        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        title = {
-            ApplyModalWindowBlur(GlassRole.SHEET)
-            Text(stringResource(R.string.dialog_solve_title))
-        },
-        text = {
-            Text(stringResource(if (guided) R.string.dialog_solve_guide else R.string.dialog_solve_body))
-        },
-        confirmButton = {
-            Button(onClick = {
-                onConfirm()
-                onDismiss()
-            }) {
-                Text(stringResource(R.string.btn_reveal_solution))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.btn_cancel))
-            }
-        },
-    )
-}
-
-private fun splitChoices(raw: String): List<String> {
-    if (raw.isEmpty()) return emptyList()
-    val sep = raw[0]
-    return raw.substring(1).split(sep)
 }

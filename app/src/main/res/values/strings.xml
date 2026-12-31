@@ -32,7 +32,7 @@
     <string name="settings_haptics">Tactile Haptics</string>
     <string name="settings_haptics_desc">Subtle clicks on moves, ticks on drags, thud on conflicts</string>
     <string name="settings_sound">Tactile Sound</string>
-    <string name="settings_sound_desc">Warm wooden clicks, subtle combo chimes, and victory chord</string>
+    <string name="settings_sound_desc">Warm wooden clicks and a victory chord</string>
     <string name="settings_reduced_motion">Reduced Motion</string>
     <string name="settings_reduced_motion_desc">Disable spring ripples and celebration waves</string>
 

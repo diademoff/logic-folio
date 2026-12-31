@@ -74,22 +74,12 @@ internal fun PlayTopBar(
     title: String,
     presetLabel: String,
     elapsedSeconds: Int = 0,
-    menuExpanded: Boolean,
-    canConfigure: Boolean,
-    canSolve: Boolean,
-    canRestart: Boolean,
     onBack: () -> Unit,
     onPresetClick: () -> Unit,
     onOpenTutorial: () -> Unit,
     onToggleMenu: () -> Unit,
-    onDismissMenu: () -> Unit,
-    onNewGame: () -> Unit,
-    onRestart: () -> Unit,
-    onOpenPresets: () -> Unit,
-    onOpenCustom: () -> Unit,
-    onOpenShare: () -> Unit,
-    onOpenSolve: () -> Unit,
     elapsedSecondsProvider: () -> Int = { elapsedSeconds },
+    freezeTimer: Boolean = false,
     onMenuAnchorChanged: (Rect) -> Unit = {},
 ) {
     Layout(
@@ -134,7 +124,7 @@ internal fun PlayTopBar(
                         )
                     }
                 }
-                IsolatedTimerText(elapsedSecondsProvider)
+                IsolatedTimerText(elapsedSecondsProvider, freezeTimer)
             }
             QuietGlyphButton(
                 glyph = FolioGlyph.TUTORIAL,
@@ -399,9 +389,10 @@ internal fun DualSpringModePill(
 }
 
 @Composable
-private fun IsolatedTimerText(elapsedSeconds: () -> Int) {
+private fun IsolatedTimerText(elapsedSeconds: () -> Int, frozen: Boolean) {
+    val seconds = if (frozen) remember { elapsedSeconds() } else elapsedSeconds()
     Text(
-        text = TextKeyResolver.formatElapsed(elapsedSeconds()),
+        text = TextKeyResolver.formatElapsed(seconds),
         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,

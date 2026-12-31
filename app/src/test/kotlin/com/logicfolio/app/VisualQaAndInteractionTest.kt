@@ -256,14 +256,8 @@ class VisualQaAndInteractionTest {
                         title = "Mines",
                         presetLabel = if (isSolved) "6x6 · 5 mines" else "6x6 · 6 mines",
                         elapsedSeconds = if (isSolved) 84 else 47,
-                        menuExpanded = false,
-                        canConfigure = true,
-                        canRestart = isSolved,
-                        canSolve = true,
                         onBack = {}, onPresetClick = {}, onOpenTutorial = {},
-                        onToggleMenu = {}, onDismissMenu = {}, onNewGame = {},
-                        onRestart = {}, onOpenPresets = {}, onOpenCustom = {},
-                        onOpenShare = {}, onOpenSolve = {},
+                        onToggleMenu = {},
                     )
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         PuzzleBoardCanvas(
@@ -379,14 +373,8 @@ class VisualQaAndInteractionTest {
                         title = "Tents",
                         presetLabel = "5x5 Easy",
                         elapsedSeconds = 42,
-                        menuExpanded = false,
-                        canConfigure = true,
-                        canRestart = true,
-                        canSolve = true,
                         onBack = {}, onPresetClick = {}, onOpenTutorial = {},
-                        onToggleMenu = {}, onDismissMenu = {}, onNewGame = {},
-                        onRestart = {}, onOpenPresets = {}, onOpenCustom = {},
-                        onOpenShare = {}, onOpenSolve = {},
+                        onToggleMenu = {},
                     )
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         PuzzleBoardCanvas(

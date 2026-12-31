@@ -32,7 +32,7 @@
     <string name="settings_haptics">Retour haptique</string>
     <string name="settings_haptics_desc">Clics subtils, crans au glissement et vibration en cas d\'erreur</string>
     <string name="settings_sound">Sons tactiles</string>
-    <string name="settings_sound_desc">Clics boisés chaleureux, notes de combo et accord de victoire</string>
+    <string name="settings_sound_desc">Clics doux sur bois et accord de victoire</string>
     <string name="settings_reduced_motion">Réduire les animations</string>
     <string name="settings_reduced_motion_desc">Désactive les ressorts et les effets de victoire</string>
 

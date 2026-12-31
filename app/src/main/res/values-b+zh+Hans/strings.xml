@@ -32,7 +32,7 @@
     <string name="settings_haptics">触觉反馈</string>
     <string name="settings_haptics_desc">落子轻击、拖动刻度感与冲突震动提示</string>
     <string name="settings_sound">触感音效</string>
-    <string name="settings_sound_desc">温润木质按键声、连击提示音与胜利和弦</string>
+    <string name="settings_sound_desc">温润木质按键声与胜利和弦</string>
     <string name="settings_reduced_motion">减弱动态效果</string>
     <string name="settings_reduced_motion_desc">关闭弹性波纹与通关庆祝动画</string>
 

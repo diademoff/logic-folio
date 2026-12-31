@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -154,21 +155,10 @@ class NavigationAndControlsTest {
                             title = "Mines",
                             presetLabel = "9x9 · 10 mines",
                             elapsedSeconds = 65,
-                            menuExpanded = menuOpen,
-                            canConfigure = true,
-                            canRestart = true,
-                            canSolve = true,
                             onBack = { events += "back" },
                             onPresetClick = { events += "preset_chip" },
                             onOpenTutorial = { events += "tutorial" },
                             onToggleMenu = { menuOpen = !menuOpen },
-                            onDismissMenu = { menuOpen = false },
-                            onNewGame = { events += "menu_new" },
-                            onRestart = { events += "menu_restart" },
-                            onOpenPresets = { events += "menu_presets" },
-                            onOpenCustom = { events += "menu_custom" },
-                            onOpenShare = { events += "menu_share" },
-                            onOpenSolve = { events += "menu_solve" },
                             onMenuAnchorChanged = { menuAnchor = it },
                         )
                         TerminalBanner(
@@ -224,8 +214,18 @@ class NavigationAndControlsTest {
         for (label in menuLabels) {
             rule.onNodeWithContentDescription("Puzzle menu").performClick()
             rule.waitForIdle()
+            val count = events.size
             rule.onNodeWithText(label).performClick()
+            if (label in listOf("New puzzle", "Restart board", "Show solution")) {
+                rule.onNodeWithTag("morphPanel").assertIsDisplayed()
+                rule.onNodeWithText("Cancel").performScrollTo().performClick()
+                rule.waitForIdle()
+                assertEquals(count, events.size)
+                rule.onNodeWithText(label).performScrollTo().performClick()
+                rule.onNodeWithTag("confirmCommand").performScrollTo().performClick()
+            }
             rule.waitForIdle()
+            assertEquals(count + 1, events.size)
         }
 
         // Active bottom bar
@@ -273,7 +273,7 @@ class NavigationAndControlsTest {
             LogicFolioTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false, reducedMotion = true) {
                 PresetPickerSheet(
                     presets = presets,
-                    activeTitle = "6x6 Easy",
+                    activeParams = "6x6n5",
                     onSelect = { picked = it.params },
                     onDismiss = { dismissed = true },
                 )

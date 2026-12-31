@@ -32,7 +32,7 @@
     <string name="settings_haptics">Haptisches Feedback</string>
     <string name="settings_haptics_desc">Feine Klicks bei Zügen, Ticks beim Ziehen, Impuls bei Konflikten</string>
     <string name="settings_sound">Taktile Klänge</string>
-    <string name="settings_sound_desc">Warme Holzklicks, sanfte Serientöne und Siegesakkord</string>
+    <string name="settings_sound_desc">Sanfte Holzklicks und ein Siegesakkord</string>
     <string name="settings_reduced_motion">Bewegung reduzieren</string>
     <string name="settings_reduced_motion_desc">Feder-Effekte und Siegeswellen deaktivieren</string>
 

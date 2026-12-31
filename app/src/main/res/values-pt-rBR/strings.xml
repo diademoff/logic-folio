@@ -32,7 +32,7 @@
     <string name="settings_haptics">Resposta tátil</string>
     <string name="settings_haptics_desc">Cliques sutis, passos ao arrastar e vibração em conflitos</string>
     <string name="settings_sound">Sons táteis</string>
-    <string name="settings_sound_desc">Cliques suaves de madeira, acordes sutis e som de vitória</string>
+    <string name="settings_sound_desc">Cliques suaves de madeira e um acorde de vitória</string>
     <string name="settings_reduced_motion">Reduzir animações</string>
     <string name="settings_reduced_motion_desc">Desativa ondas elásticas e efeitos de comemoração</string>
 

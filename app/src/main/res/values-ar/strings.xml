@@ -32,7 +32,7 @@
     <string name="settings_haptics">الاهتزاز اللمسي</string>
     <string name="settings_haptics_desc">نقرات خفيفة للحركات ونبضات عند السحب أو التعارض</string>
     <string name="settings_sound">أصوات لمسية</string>
-    <string name="settings_sound_desc">نقرات خشبية دافئة ونغمات متتالية ولحن النصر</string>
+    <string name="settings_sound_desc">نقرات خشبية هادئة ولحن النصر</string>
     <string name="settings_reduced_motion">تقليل الحركة</string>
     <string name="settings_reduced_motion_desc">إيقاف التموجات المرنة ومؤثرات الاحتفال</string>
 

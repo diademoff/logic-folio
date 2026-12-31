@@ -2,6 +2,7 @@ package com.logicfolio.app.haptics
 
 import android.content.Context
 import android.os.Build
+import android.os.PowerManager
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -20,6 +21,8 @@ import androidx.compose.runtime.Stable
  */
 @Stable
 class PuzzleHapticsEngine(appContext: Context) {
+
+    @Volatile internal var powerSaving = appContext.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
 
     private val vibrator: Vibrator? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -41,7 +44,7 @@ class PuzzleHapticsEngine(appContext: Context) {
     }
 
     fun playMoveCommit(view: View, enabled: Boolean) {
-        if (!enabled) return
+        if (!enabled || powerSaving) return
         val c = cached
         val v = vibrator
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && v != null && c?.commit != null) {
@@ -54,7 +57,7 @@ class PuzzleHapticsEngine(appContext: Context) {
     }
 
     fun playDragTick(view: View, enabled: Boolean) {
-        if (!enabled) return
+        if (!enabled || powerSaving) return
         val c = cached
         val v = vibrator
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && v != null && c?.tick != null) {
@@ -67,7 +70,7 @@ class PuzzleHapticsEngine(appContext: Context) {
     }
 
     fun playSecondaryMark(view: View, enabled: Boolean) {
-        if (!enabled) return
+        if (!enabled || powerSaving) return
         val c = cached
         val v = vibrator
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && v != null && c?.secondary != null) {
@@ -80,7 +83,7 @@ class PuzzleHapticsEngine(appContext: Context) {
     }
 
     fun playError(view: View, enabled: Boolean) {
-        if (!enabled) return
+        if (!enabled || powerSaving) return
         val c = cached
         val v = vibrator
         // Calm, non-punishing tactile feedback on invalid input or mine hit.
@@ -92,7 +95,7 @@ class PuzzleHapticsEngine(appContext: Context) {
     }
 
     fun playMilestone(view: View, enabled: Boolean) {
-        if (!enabled) return
+        if (!enabled || powerSaving) return
         val c = cached
         val v = vibrator
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && v != null && c?.milestone != null) {
@@ -105,7 +108,7 @@ class PuzzleHapticsEngine(appContext: Context) {
     }
 
     fun playSolved(view: View, enabled: Boolean) {
-        if (!enabled) return
+        if (!enabled || powerSaving) return
         val c = cached
         val v = vibrator
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && v != null && c?.solved != null) {
@@ -138,14 +141,12 @@ class PuzzleHapticsEngine(appContext: Context) {
             VibrationEffect.Composition.PRIMITIVE_CLICK,
             VibrationEffect.Composition.PRIMITIVE_TICK,
             VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
-            VibrationEffect.Composition.PRIMITIVE_THUD,
             VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
         )
         val hasClick = sup.getOrElse(0) { false }
         val hasTick = sup.getOrElse(1) { false }
         val hasLowTick = sup.getOrElse(2) { false }
-        val hasThud = sup.getOrElse(3) { false }
-        val hasRise = sup.getOrElse(4) { false }
+        val hasRise = sup.getOrElse(3) { false }
 
         return CachedEffects(
             attrs = VibrationAttributes.Builder().setUsage(VibrationAttributes.USAGE_TOUCH).build(),
@@ -162,9 +163,9 @@ class PuzzleHapticsEngine(appContext: Context) {
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.5f).compose() else null,
             error = when {
                 hasLowTick -> VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.42f).compose()
-                hasThud -> VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.38f).compose()
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.20f).compose()
+                hasTick -> VibrationEffect.startComposition()
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.18f).compose()
                 else -> null
             },
             milestone = when {
