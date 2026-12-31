@@ -2,18 +2,13 @@ package com.logicfolio.app.ui
 
 import android.graphics.Shader
 import android.os.Build
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -21,16 +16,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
@@ -45,19 +39,22 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.logicfolio.app.R
 import com.logicfolio.app.theme.FolioMotion
-import com.logicfolio.app.theme.FolioSerifFontFamily
-import com.logicfolio.app.theme.FolioShapes
 import com.logicfolio.app.theme.LocalReducedMotion
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 
 /**
  * Quantized RenderEffect blur cache for dissolving header typography on Android 12+.
@@ -80,44 +77,34 @@ internal object FolioElementBlurCache {
     }
 }
 
-/**
- * Hysteresis-latched collapse progress for the Gallery header.
- *
- * Flips to collapsed once scroll passes [enterDp] (or item 0 leaves) and expands again only when
- * scrolled back above [exitDp], driving a soft spring ([FolioMotion.headerDissolve]) that always
- * settles cleanly without fighting the finger's scroll inertia.
- */
+/** Two scroll thresholds prevent the dock from flickering during a change of direction. */
 @Composable
-internal fun rememberGridCollapseProgress(
-    gridState: LazyGridState,
-    enterDp: Dp = 24.dp,
-    exitDp: Dp = 6.dp,
-): Pair<State<Float>, Boolean> {
+private fun rememberGridCollapseProgress(gridState: LazyGridState): Pair<Animatable<Float, *>, Boolean> {
     val reducedMotion = LocalReducedMotion.current
     val density = LocalDensity.current
-    val enterPx = with(density) { enterDp.toPx() }
-    val exitPx = with(density) { exitDp.toPx() }
+    val enterPx = with(density) { 24.dp.toPx() }
+    val exitPx = with(density) { 6.dp.toPx() }
     var collapsed by remember(gridState) {
-        val initial = Snapshot.withoutReadObservation {
+        mutableStateOf(Snapshot.withoutReadObservation {
             gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > enterPx
-        }
-        mutableStateOf(initial)
+        })
     }
-    LaunchedEffect(gridState, enterPx, exitPx) {
+    val progress = remember(gridState) { Animatable(if (collapsed) 1f else 0f) }
+    LaunchedEffect(gridState, enterPx, exitPx, reducedMotion) {
         snapshotFlow {
-            gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
-        }.collect { (index, offset) ->
             when {
-                index > 0 || offset > enterPx -> if (!collapsed) collapsed = true
-                offset < exitPx -> if (collapsed) collapsed = false
+                gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > enterPx -> true
+                gridState.firstVisibleItemScrollOffset < exitPx -> false
+                else -> null
             }
+        }.filterNotNull().collectLatest { next ->
+            collapsed = next
+            val target = if (next) 1f else 0f
+            if (progress.value == target) return@collectLatest
+            if (reducedMotion) progress.animateTo(target, snap())
+            else progress.animateTo(target, FolioMotion.headerDissolve)
         }
     }
-    val progress = animateFloatAsState(
-        targetValue = if (collapsed) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else FolioMotion.headerDissolve,
-        label = "galleryHeaderDissolve",
-    )
     return progress to collapsed
 }
 
@@ -135,7 +122,7 @@ internal fun Modifier.scrollDepth(
     graphicsLayer {
         val info = state.layoutInfo
         val item = info.visibleItemsInfo.firstOrNull { it.key == key } ?: return@graphicsLayer
-        val h = item.size.height.coerceAtLeast(1)
+        val h = minOf(item.size.height.toFloat(), 76.dp.toPx()).coerceAtLeast(1f)
         val raw = ((info.viewportEndOffset - item.offset.y).toFloat() / h).coerceIn(0f, 1f)
         if (raw >= 0.999f) return@graphicsLayer
         val eased = FastOutSlowInEasing.transform(raw)
@@ -164,197 +151,118 @@ internal fun Modifier.cascadeIn(
             delay(order.coerceIn(0, 7) * 24L)
             progress.animateTo(1f, spring(dampingRatio = 0.80f, stiffness = 420f))
         }
-        graphicsLayer {
-            val v = progress.value
-            if (v < 0.999f) {
-                val s = lerp(0.92f, 1f, v)
-                scaleX = s
-                scaleY = s
-                alpha = v.coerceIn(0f, 1f)
-                translationY = (1f - v) * 16.dp.toPx()
+        preferredFrameRate(if (progress.isRunning) FrameRateCategory.High else FrameRateCategory.Normal)
+            .graphicsLayer {
+                val v = progress.value
+                if (v < 0.999f) {
+                    val s = lerp(0.92f, 1f, v)
+                    scaleX = s
+                    scaleY = s
+                    alpha = v.coerceIn(0f, 1f)
+                    translationY = (1f - v) * 16.dp.toPx()
+                }
             }
-        }
     }
 }
 
-/**
- * Editorial Gallery header with optical title dissolve and gliding sticky category dock.
- *
- * As scroll crosses the hysteresis latch (`24 dp / 6 dp`), the serif title fades rapidly
- * (`1 - 1.6p`), scales down from the leading edge (`1 -> 0.82`), and softly defocuses via
- * [FolioElementBlurCache] (dropping the RenderEffect once alpha hits 0), while the [categoryBar]
- * glides smoothly up to dock below the status bar over a 4-stop docked vertical scrim and
- * smoothly reserves trailing room for the settings button.
- */
+/** The gear stays reachable while the category strip glides up beside it. */
 @Composable
 internal fun GalleryCollapsibleHeader(
-    totalSolved: Int,
     gridState: LazyGridState,
     isRtl: Boolean,
     onOpenSettings: () -> Unit,
     categoryBar: @Composable () -> Unit,
 ) {
-    val reducedMotion = LocalReducedMotion.current
-    val allowBlur = !reducedMotion && resolveGlassTier(
+    val allowBlur = !LocalReducedMotion.current && resolveGlassTier(
         isHardwareAccelerated = LocalView.current.isHardwareAccelerated,
         override = LocalGlassTierOverride.current,
     ) != GlassTier.T_C
-    val (collapseState, isCollapsed) = rememberGridCollapseProgress(gridState = gridState)
-    val progressProvider = remember(collapseState) { { collapseState.value } }
-    val pageColor = MaterialTheme.colorScheme.background
+    val (collapse, collapsed) = rememberGridCollapseProgress(gridState)
+    val page = MaterialTheme.colorScheme.background
     val density = LocalDensity.current
-    val defaultTitlePx = with(density) { 64.dp.toPx() }
-    val defaultBarPx = with(density) { 42.dp.toPx() }
-    var measuredTitlePx by rememberSaveable { mutableFloatStateOf(0f) }
-    var measuredBarPx by rememberSaveable { mutableFloatStateOf(0f) }
-    val titleTravelPx = if (measuredTitlePx > 0f) measuredTitlePx else defaultTitlePx
-    val barHeightPx = if (measuredBarPx > 0f) measuredBarPx else defaultBarPx
-    val settingsReservePx = with(density) { 48.dp.toPx() }
-    val barTopPadPx = with(density) { 2.dp.toPx() }
+    var travelPx by remember(density) { mutableFloatStateOf(with(density) { 120.dp.toPx() }) }
+    var barPx by remember(density) { mutableFloatStateOf(with(density) { 48.dp.toPx() }) }
+    val titleSize = if (density.fontScale > 1.5f) 32.sp else 40.sp
 
-    Box(modifier = Modifier.fillMaxWidth().testTag("galleryHeader")) {
-        // Keep scrolling type from bleeding through the status bar and the category labels.
-        // Fade only below the labels, where the paper meets the moving grid.
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("galleryHeader")
+            .preferredFrameRate(if (collapse.isRunning) FrameRateCategory.High else FrameRateCategory.Normal),
+    ) {
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .drawWithCache {
-                    val dockedHeight = (size.height - titleTravelPx).coerceAtLeast(1f)
+                    val dockedHeight = (size.height - travelPx).coerceAtLeast(1f)
                     val scrim = Brush.verticalGradient(
-                        0.00f to pageColor,
-                        0.82f to pageColor,
-                        0.91f to pageColor.copy(alpha = 0.65f),
-                        1.00f to pageColor.copy(alpha = 0f),
-                        startY = 0f,
+                        0f to page,
+                        0.87f to page,
+                        1f to page.copy(alpha = 0f),
                         endY = dockedHeight,
                     )
                     onDrawBehind {
-                        val p = progressProvider().coerceIn(0f, 1f)
-                        if (p > 0.001f) {
-                            val h = (size.height - titleTravelPx * p).coerceAtLeast(0f)
-                            drawRect(brush = scrim, size = Size(size.width, h), alpha = p)
-                        }
+                        val p = collapse.value.coerceIn(0f, 1f)
+                        if (p > 0f) drawRect(scrim, size = Size(size.width, dockedHeight), alpha = p)
                     }
                 },
         )
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(top = 10.dp),
-        ) {
-            // Dissolving editorial title + subtitle block: graphicsLayer sits BEFORE padding so
-            // the DECAL blur halo has room inside the 8..64 dp padding with zero edge clipping.
+        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 10.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .onSizeChanged { if (it.height > 0) measuredTitlePx = it.height.toFloat() }
+                    .onSizeChanged { travelPx = it.height.toFloat() }
                     .testTag("galleryTitleBlock")
-                    .then(if (isCollapsed) Modifier.clearAndSetSemantics {} else Modifier)
+                    .then(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier)
                     .graphicsLayer {
-                        val p = progressProvider().coerceIn(0f, 1f)
-                        val a = (1f - p * 1.6f).coerceIn(0f, 1f)
-                        alpha = a
-                        translationY = -p * titleTravelPx
-                        val s = 1f - p * 0.18f
-                        scaleX = s
-                        scaleY = s
-                        transformOrigin = TransformOrigin(if (isRtl) 1f else 0f, 0.5f)
-                        renderEffect = if (allowBlur && a > 0.001f) {
-                            FolioElementBlurCache.element(p * 14f)
-                        } else {
-                            null
-                        }
+                        val p = collapse.value.coerceIn(0f, 1f)
+                        alpha = (1f - p * 1.8f).coerceIn(0f, 1f)
+                        translationY = -p * 20.dp.toPx()
+                        scaleX = 1f - p * 0.12f
+                        scaleY = scaleX
+                        transformOrigin = TransformOrigin(if (isRtl) 1f else 0f, 0.7f)
+                        renderEffect = if (allowBlur && alpha > 0f) FolioElementBlurCache.element(p * 14f) else null
                     }
-                    .padding(start = 18.dp, end = 64.dp, bottom = 8.dp),
-                contentAlignment = Alignment.CenterStart,
+                    .padding(start = 18.dp, end = 16.dp, top = 60.dp, bottom = 16.dp),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FolioSerifFontFamily),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.gallery_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        if (totalSolved > 0) {
-                            Box(
-                                modifier = Modifier.background(
-                                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                                    shape = FolioShapes.xs,
-                                ),
-                            ) {
-                                OdometerText(
-                                    text = "★ $totalSolved",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                    }
-                }
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = titleSize,
+                        lineHeight = titleSize * 1.18f,
+                        letterSpacing = (-0.04f).em,
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
             }
-
-            // Gliding sticky category dock reserving trailing room for settings when collapsed
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .graphicsLayer {
-                        val p = progressProvider().coerceIn(0f, 1f)
-                        translationY = -p * titleTravelPx
-                    }
-                    .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 10.dp),
+                    .graphicsLayer { translationY = -collapse.value * travelPx }
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                    .onSizeChanged { barPx = it.height.toFloat() }
+                    .layout { measurable, constraints ->
+                        val reserve = (58.dp.toPx() * collapse.value.coerceIn(0f, 1f)).roundToInt()
+                        val w = (constraints.maxWidth - reserve).coerceAtLeast(0)
+                        val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
+                        layout(constraints.maxWidth, placeable.height) {
+                            placeable.placeRelative(reserve, 0)
+                        }
+                    },
             ) {
-                Box(
-                    modifier = Modifier
-                        .onSizeChanged { if (it.height > 0) measuredBarPx = it.height.toFloat() }
-                        .layout { measurable, constraints ->
-                            val p = progressProvider().coerceIn(0f, 1f)
-                            val reserve = (settingsReservePx * p).roundToInt()
-                            val w = (constraints.maxWidth - reserve).coerceAtLeast(0)
-                            val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
-                            layout(constraints.maxWidth, placeable.height) {
-                                placeable.placeRelative(0, 0)
-                            }
-                        },
-                ) {
-                    categoryBar()
-                }
+                categoryBar()
             }
         }
-
-        // Trailing settings button smoothly aligning vertically with the docked category bar
-        Box(
+        QuietGlyphButton(
+            glyph = FolioGlyph.SETTINGS,
+            accessibilityLabel = stringResource(R.string.cd_settings),
+            onClick = onOpenSettings,
             modifier = Modifier
-                .align(Alignment.TopEnd)
+                .align(Alignment.TopStart)
                 .statusBarsPadding()
-                .padding(top = 10.dp, end = 12.dp)
-                .height(with(density) { titleTravelPx.toDp() })
-                .graphicsLayer {
-                    val p = progressProvider().coerceIn(0f, 1f)
-                    val dockedCenterPx = barTopPadPx + barHeightPx * 0.5f
-                    val dropPx = dockedCenterPx - titleTravelPx * 0.5f
-                    translationY = p * dropPx
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            QuietGlyphButton(
-                glyph = FolioGlyph.SETTINGS,
-                accessibilityLabel = stringResource(R.string.cd_settings),
-                onClick = onOpenSettings,
-                transparentSurface = true,
-            )
-        }
+                .padding(start = 16.dp, top = 10.dp)
+                .graphicsLayer { translationY = collapse.value * (barPx - 48.dp.toPx()) * 0.5f },
+        )
     }
 }

@@ -8,19 +8,15 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -28,10 +24,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,20 +36,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -64,11 +54,12 @@ import com.logicfolio.app.storage.FolioStorage
 import com.logicfolio.app.storage.GameStats
 import com.logicfolio.app.theme.FolioCategoryAccents
 import com.logicfolio.app.theme.FolioMotion
-import com.logicfolio.app.theme.LocalDarkFraction
+import com.logicfolio.app.theme.LocalIsDark
 import com.logicfolio.app.theme.LocalReducedMotion
 import com.logicfolio.showcase.PuzzleCategory
 import com.logicfolio.showcase.ShowcaseGame
 import com.logicfolio.showcase.ShowcaseRegistry
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -87,9 +78,17 @@ fun GalleryScreen(
     val scope = rememberCoroutineScope()
 
     var selectedCategory by rememberSaveable { mutableStateOf<PuzzleCategory?>(null) }
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    val showSettings = rememberSaveable { mutableStateOf(false) }
     var appearingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var filterGeneration by remember { mutableIntStateOf(0) }
+
+    // Limit staggered entry to the filter change. Later lazy mounts must be visible immediately.
+    LaunchedEffect(filterGeneration) {
+        if (appearingIds.isNotEmpty()) {
+            delay(600)
+            appearingIds = emptySet()
+        }
+    }
 
     val stats = remember(storage, storage.statsVersion) {
         ShowcaseRegistry.all.associate { it.backendName to storage.loadStats(it.backendName) }
@@ -97,17 +96,20 @@ fun GalleryScreen(
     val savedGames = remember(storage, storage.statsVersion) {
         ShowcaseRegistry.all.associate { it.backendName to storage.loadGameSave(it.backendName) }
     }
-    val totalSolved = remember(stats) { stats.values.sumOf { it.solvedCount } }
     val todayIso = currentChallengeDate()
     val dailyIndex = remember(todayIso) {
         (todayIso.hashCode() and 0x7FFFFFFF) % ShowcaseRegistry.all.size
     }
     val dailyGame = ShowcaseRegistry.all[dailyIndex]
-    val dailySolved = storage.isDailySolved(dailyGame.backendName, todayIso)
+    val dailySolved = remember(storage, storage.statsVersion, todayIso) {
+        storage.isDailySolved(dailyGame.backendName, todayIso)
+    }
     val dailySaved = remember(storage, storage.statsVersion, todayIso) {
         storage.loadGameSession(dailyGame.backendName, todayIso)?.sgtpText
     }
 
+    // Keep the hero's recording alive even when it scrolls out of the lazy grid.
+    val dailyCover = rememberPreparedCover(dailyGame, dailySaved)
     val visibleGames = remember(selectedCategory) {
         if (selectedCategory == null) ShowcaseRegistry.all
         else ShowcaseRegistry.all.filter { it.category == selectedCategory }
@@ -115,36 +117,24 @@ fun GalleryScreen(
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val density = LocalDensity.current
-    val view = LocalView.current
     val reducedMotion = LocalReducedMotion.current
-    val darkFractionState = LocalDarkFraction.current
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val targetAura = selectedCategory?.let { FolioCategoryAccents.accent(it, darkFractionState.value) } ?: primaryColor
+    val dark = LocalIsDark.current
+    val targetAura = selectedCategory?.let { FolioCategoryAccents.accent(it, if (dark) 1f else 0f) }
+        ?: MaterialTheme.colorScheme.primary
     val categoryAura = remember { Animatable(targetAura) }
-    var previousCategory by remember { mutableStateOf<PuzzleCategory?>(null) }
-    val auraBlend = remember { androidx.compose.animation.core.Animatable(1f) }
     LaunchedEffect(targetAura, reducedMotion) {
-        if (reducedMotion) {
-            categoryAura.animateTo(targetAura, snap())
-        } else {
-            categoryAura.animateTo(targetAura, tween(durationMillis = 420, easing = FastOutSlowInEasing))
-        }
-    }
-    LaunchedEffect(selectedCategory, reducedMotion) {
-        if (reducedMotion) {
-            auraBlend.animateTo(1f, snap())
-        } else {
-            auraBlend.animateTo(0f, snap())
-            auraBlend.animateTo(1f, tween(durationMillis = 420, easing = FastOutSlowInEasing))
-        }
+        if (categoryAura.value == targetAura) return@LaunchedEffect
+        if (reducedMotion) categoryAura.animateTo(targetAura, snap())
+        else categoryAura.animateTo(targetAura, tween(durationMillis = 420, easing = FastOutSlowInEasing))
     }
 
     fun selectCategory(next: PuzzleCategory?) {
         if (next == selectedCategory) return
         val oldIds = visibleGames.mapTo(HashSet()) { it.backendName }
         val nextGames = if (next == null) ShowcaseRegistry.all else ShowcaseRegistry.all.filter { it.category == next }
-        previousCategory = selectedCategory
-        appearingIds = nextGames.mapNotNullTo(HashSet()) { g -> g.backendName.takeIf { it !in oldIds } }
+        appearingIds = if (reducedMotion) emptySet() else nextGames.take(8).mapNotNullTo(HashSet()) { g ->
+            g.backendName.takeIf { it !in oldIds }
+        }
         filterGeneration++
         scope.launch {
             if (gridState.firstVisibleItemIndex > 6) gridState.scrollToItem(0)
@@ -156,14 +146,15 @@ fun GalleryScreen(
 
     // SubcomposeLayout measures the header + sticky category dock first so frame 1 places the Daily
     // card with exact >= 8 dp clearance at any status bar height or fontScale (zero layout jump).
-    SubcomposeLayout(modifier = Modifier.fillMaxSize()) { constraints ->
+    SubcomposeLayout(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+    ) { constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val headerPlaceables = subcompose("header") {
             GalleryCollapsibleHeader(
-                totalSolved = totalSolved,
                 gridState = gridState,
                 isRtl = isRtl,
-                onOpenSettings = { showSettings = true },
+                onOpenSettings = { showSettings.value = true },
                 categoryBar = {
                     CategoryFilterRow(
                         selected = selectedCategory,
@@ -177,72 +168,37 @@ fun GalleryScreen(
         val expandedHeaderPx = headerPlaceables.maxOfOrNull { it.height } ?: 0
         val headerHeightDp = expandedHeaderPx.toDp()
         val bodyPlaceables = subcompose("body") {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                StaticPaperBackdrop()
-                // Pre-cached ambient category brushes blended strictly in onDrawBehind (0 draw allocs).
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .drawWithCache {
-                            val center = Offset(size.width * 0.85f, 0f)
-                            val radius = size.width * 1.15f
-                            fun radial(col: Color) = Brush.radialGradient(
-                                colors = listOf(col.copy(alpha = 0.14f), Color.Transparent),
-                                center = center,
-                                radius = radius,
-                            )
-                            val lightBrushes = mapOf<PuzzleCategory?, Brush>(
-                                null to radial(com.logicfolio.app.theme.PaperLightScheme.primary),
-                                PuzzleCategory.DEDUCTION to radial(FolioCategoryAccents.of(PuzzleCategory.DEDUCTION).lightAura),
-                                PuzzleCategory.LOOPS_AND_LINKS to radial(FolioCategoryAccents.of(PuzzleCategory.LOOPS_AND_LINKS).lightAura),
-                                PuzzleCategory.NUMBERS to radial(FolioCategoryAccents.of(PuzzleCategory.NUMBERS).lightAura),
-                                PuzzleCategory.REGIONS to radial(FolioCategoryAccents.of(PuzzleCategory.REGIONS).lightAura),
-                                PuzzleCategory.SPATIAL to radial(FolioCategoryAccents.of(PuzzleCategory.SPATIAL).lightAura),
-                            )
-                            val darkBrushes = mapOf<PuzzleCategory?, Brush>(
-                                null to radial(com.logicfolio.app.theme.SlateDarkScheme.primary),
-                                PuzzleCategory.DEDUCTION to radial(FolioCategoryAccents.of(PuzzleCategory.DEDUCTION).darkAura),
-                                PuzzleCategory.LOOPS_AND_LINKS to radial(FolioCategoryAccents.of(PuzzleCategory.LOOPS_AND_LINKS).darkAura),
-                                PuzzleCategory.NUMBERS to radial(FolioCategoryAccents.of(PuzzleCategory.NUMBERS).darkAura),
-                                PuzzleCategory.REGIONS to radial(FolioCategoryAccents.of(PuzzleCategory.REGIONS).darkAura),
-                                PuzzleCategory.SPATIAL to radial(FolioCategoryAccents.of(PuzzleCategory.SPATIAL).darkAura),
-                            )
-                            onDrawBehind {
-                                val table = if (darkFractionState.value > 0.5f) darkBrushes else lightBrushes
-                                val t = auraBlend.value.coerceIn(0f, 1f)
-                                if (t < 0.99f) {
-                                    table[previousCategory]?.let { drawRect(brush = it, alpha = 1f - t) }
-                                }
-                                table[selectedCategory]?.let { drawRect(brush = it, alpha = t) }
-                            }
-                        },
-                )
-                val margin = 16.dp
-                val gap = 12.dp
-                val minCardWidth = 28.dp + 136.dp * density.fontScale.coerceAtLeast(1f)
-                val columns = ((maxWidth - margin * 2 + gap) / (minCardWidth + gap)).toInt().coerceAtLeast(1)
+            CompositionLocalProvider(LocalDailyCover provides dailyCover) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val margin = 16.dp
+                    val gap = 12.dp
+                    val minWidth = if (maxWidth < 500.dp) 148.dp else 168.dp
+                    val minCardWidth = minWidth * density.fontScale.coerceAtLeast(1f)
+                    val columns = ((maxWidth - margin * 2 + gap) / (minCardWidth + gap)).toInt().coerceAtLeast(1)
 
-                GalleryVerticalGrid(
-                    gridState = gridState,
-                    topPadding = headerHeightDp + 8.dp,
-                    bottomPadding = navBottom + 24.dp,
-                    margin = margin,
-                    gap = gap,
-                    columns = columns,
-                    games = visibleGames,
-                    appearingIds = appearingIds,
-                    filterGeneration = filterGeneration,
-                    stats = stats,
-                    savedGames = savedGames,
-                    dailyGame = dailyGame,
-                    dailySolved = dailySolved,
-                    dailySaved = dailySaved,
-                    reducedMotion = reducedMotion,
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = animatedVisibilityScope,
-                    onOpenGame = onOpenGame,
-                    onOpenTutorial = onOpenTutorial,
-                )
+                    GalleryVerticalGrid(
+                        gridState = gridState,
+                        topPadding = headerHeightDp + 12.dp,
+                        bottomPadding = navBottom + 24.dp,
+                        margin = margin,
+                        gap = gap,
+                        columns = columns,
+                        games = visibleGames,
+                        appearingIds = appearingIds,
+                        filterGeneration = filterGeneration,
+                        filtering = categoryAura.isRunning,
+                        stats = stats,
+                        savedGames = savedGames,
+                        dailyGame = dailyGame,
+                        dailySolved = dailySolved,
+                        dailySaved = dailySaved,
+                        reducedMotion = reducedMotion,
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        onOpenGame = onOpenGame,
+                        onOpenTutorial = onOpenTutorial,
+                    )
+                }
             }
         }.map { it.measure(constraints) }
 
@@ -252,13 +208,28 @@ fun GalleryScreen(
         }
     }
 
-    if (showSettings) {
-        SettingsBottomSheet(
-            settings = storage.settings,
-            previewGame = dailyGame,
-            onUpdate = storage::updateSettings,
-            onDismiss = { showSettings = false },
-        )
+    GallerySettings(showSettings, storage, dailyGame, dailySaved, dailyCover)
+}
+
+// Reading visibility here keeps the gallery and its grid out of the sheet's first frame.
+@Composable
+private fun GallerySettings(
+    showSettings: MutableState<Boolean>,
+    storage: FolioStorage,
+    dailyGame: ShowcaseGame,
+    dailySaved: String?,
+    dailyCover: PreparedCover,
+) {
+    if (showSettings.value) {
+        CompositionLocalProvider(LocalDailyCover provides dailyCover) {
+            SettingsBottomSheet(
+                settings = storage.settings,
+                previewGame = dailyGame,
+                previewSavedSgtp = dailySaved,
+                onUpdate = storage::updateSettings,
+                onDismiss = { showSettings.value = false },
+            )
+        }
     }
 }
 
@@ -274,6 +245,7 @@ private fun GalleryVerticalGrid(
     games: List<ShowcaseGame>,
     appearingIds: Set<String>,
     filterGeneration: Int,
+    filtering: Boolean,
     stats: Map<String, GameStats>,
     savedGames: Map<String, String?>,
     dailyGame: ShowcaseGame,
@@ -285,16 +257,19 @@ private fun GalleryVerticalGrid(
     onOpenGame: (ShowcaseGame, Boolean) -> Unit,
     onOpenTutorial: (ShowcaseGame) -> Unit,
 ) {
+    // Keep the full-span hero edge to edge. Distribute the two page margins over the
+    // gallery slots so all covers remain equally wide, including in RTL.
+    val gutter = if (columns > 5) margin else gap
+    val step = (margin * 2 - gutter) / columns
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
         state = gridState,
         modifier = Modifier
             .fillMaxSize()
             .preferredFrameRate(
-                if (gridState.isScrollInProgress) FrameRateCategory.High else FrameRateCategory.Normal,
+                if (gridState.isScrollInProgress || filtering) FrameRateCategory.High else FrameRateCategory.Normal,
             ),
-        contentPadding = PaddingValues(start = margin, end = margin, top = topPadding, bottom = bottomPadding),
-        horizontalArrangement = Arrangement.spacedBy(gap),
+        contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(gap),
     ) {
         item(key = "daily", span = { GridItemSpan(maxLineSpan) }, contentType = "daily") {
@@ -313,7 +288,7 @@ private fun GalleryVerticalGrid(
             } else Modifier
             val parallaxMod = if (reducedMotion) Modifier else Modifier.graphicsLayer {
                 if (gridState.firstVisibleItemIndex == 0) {
-                    translationY = (gridState.firstVisibleItemScrollOffset * 0.35f).coerceAtMost(44.dp.toPx())
+                    translationY = (gridState.firstVisibleItemScrollOffset * 0.18f).coerceAtMost(12.dp.toPx())
                 }
             }
             DailyChallengeCard(
@@ -345,6 +320,7 @@ private fun GalleryVerticalGrid(
                 }
             } else Modifier
             val appearing = game.backendName in appearingIds
+            val column = idx % columns
             GameShelfCard(
                 game = game,
                 stats = stats.getValue(game.backendName),
@@ -358,7 +334,8 @@ private fun GalleryVerticalGrid(
                         fadeOutSpec = if (reducedMotion) snap() else tween(110),
                     )
                     .cascadeIn(appearing = appearing, order = idx, generation = filterGeneration, reducedMotion = reducedMotion)
-                    .scrollDepth(state = gridState, key = game.backendName, reducedMotion = reducedMotion),
+                    .scrollDepth(state = gridState, key = game.backendName, reducedMotion = reducedMotion)
+                    .padding(start = margin - step * column, end = margin - step * (columns - column - 1)),
                 sharedCoverModifier = coverShared,
             )
         }
@@ -389,6 +366,7 @@ private fun CategoryFilterRow(
         onSelect = { idx -> onSelect(cats[idx].first) },
         pillColor = pillColor,
         scrollable = true,
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         pillTestTag = "inkPill",
         chipTagPrefix = "catChip_",
     )

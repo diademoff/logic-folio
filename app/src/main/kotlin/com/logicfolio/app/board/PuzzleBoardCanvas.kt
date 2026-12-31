@@ -25,16 +25,12 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.PathFillType
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -190,20 +186,23 @@ fun PuzzleBoardCanvas(
         onDispose { /* Keep the previous position for the next diff. */ }
     }
 
+    val pulseStart = remember(hintHighlight, gestureCoach) { SystemClock.uptimeMillis() }
+    var animating by remember { mutableStateOf(false) }
     LaunchedEffect(boardRevision, snapshot, reducedMotion, historyPreview, unitEffects, ripples,
         longPressPos, pressActive, hintHighlight, gestureCoach) {
         animClockMs = SystemClock.uptimeMillis()
-        if (reducedMotion) return@LaunchedEffect
-
         val effectsEnd = if (snapshot == null) unitEffects.maxOfOrNull { it.endTimeMs } ?: 0L else 0L
-        val continuousPulse = hintHighlight != null || gestureCoach != null
+        val pulseEnd = pulseStart + when {
+            gestureCoach != null -> 3000L
+            hintHighlight != null -> 2400L
+            else -> 0L
+        }
         var baseFrameNs = -1L
         var baseUptimeMs = animClockMs
-        while (isActive && (
-            continuousPulse || pressActive || longPressPos != null || ripples.isNotEmpty() ||
-                animator.hasActiveAnimations(animClockMs) || animClockMs < effectsEnd
-            )
-        ) {
+        while (isActive && !reducedMotion && (
+            animClockMs < pulseEnd || pressActive || longPressPos != null || ripples.isNotEmpty() ||
+                animator.hasActiveAnimations(animClockMs) || animClockMs < effectsEnd)) {
+            if (baseFrameNs < 0L) animating = true
             withFrameNanos { frameNs ->
                 if (baseFrameNs < 0L) {
                     baseFrameNs = frameNs
@@ -219,6 +218,7 @@ fun PuzzleBoardCanvas(
                 }
             }
         }
+        animating = false
     }
 
     val scaleAnim = remember { Animatable(1f) }
@@ -243,7 +243,10 @@ fun PuzzleBoardCanvas(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .preferredFrameRate(if (pressActive || ripples.isNotEmpty() || longPressPos != null) FrameRateCategory.High else FrameRateCategory.Normal)
+            .preferredFrameRate(
+                if (animating || camera.isInteracting || camera.isSettling || shakeXAnim.isRunning)
+                    FrameRateCategory.High else FrameRateCategory.Normal,
+            )
             .graphicsLayer {
                 translationX = shakeXAnim.value
             }
@@ -395,6 +398,7 @@ fun PuzzleBoardCanvas(
                 )
             }
             .drawWithCache {
+                val tray = boardTray(backendName, geometryState.value)
                 val reusablePath = Path()
                 val dragSource = hintSourceState.value
                 val cachedTs = geometryState.value.tileSize.toFloat().coerceAtLeast(36f)
@@ -408,8 +412,7 @@ fun PuzzleBoardCanvas(
                     PathEffect.dashPathEffect(floatArrayOf(dash, dash * 0.65f), 0f)
                 }
                 onDrawBehind {
-                    @Suppress("UNUSED_VARIABLE")
-                    val ver = versionState.value()
+                    versionState.value()
                     val snap = snapshotState.value
                     val vec = vectorState.value
                     val bmp = bitmapState.value
@@ -435,7 +438,7 @@ fun PuzzleBoardCanvas(
                         if (snap != null) {
                             drawNativeBoard(snap, geom, visualTheme, animator, textPainter, now)
                         } else if (vec != null) {
-                            vec.drawTo(this, lightPalState.value, darkPalState.value, darkFractionState.value, textPainter)
+                            drawGrid(backendName, tray) { vec.drawTo(this, lightPalState.value, darkPalState.value, darkFractionState.value, textPainter) }
                             val pressed = animator.pressedGamePos
                             val sb = spokenState.value
                             if (pressed != null && sb != null) {
@@ -461,11 +464,12 @@ fun PuzzleBoardCanvas(
                         } else 0f
                         drawTouchFeedback(ripples, longPressPos, lpProgress, now, accent, overlayCache)
 
+                        val elapsed = if (reducedMotion) 3000L else (now - pulseStart).coerceAtLeast(0L)
                         hintState.value?.let { h ->
                             if (dragSource != null && hintDashes != null) {
                                 drawHintArrow(dragSource, h, accent, visualTheme.boardCard, ringStroke, hintDashes)
                             }
-                            val pulse = 0.55f + 0.35f * sin(((now % 1200L) / 1200f) * 2f * PI.toFloat())
+                            val pulse = 0.55f + 0.35f * sin((elapsed.coerceAtMost(2400L) / 1200f) * 2f * PI.toFloat())
                             drawRoundRect(
                                 color = accent.copy(alpha = pulse),
                                 topLeft = Offset(h.left.toFloat(), h.top.toFloat()),
@@ -478,11 +482,11 @@ fun PuzzleBoardCanvas(
                         val floodTarget = spots.isNotEmpty() && backendName == Flood.backendName
                         val guide = if (floodTarget) Color(paletteState.value.colourAt(Flood.MARK_INK)) else accent
                         if (spots.isNotEmpty()) {
-                            drawSpotlights(spots, geom.width.toFloat(), geom.height.toFloat(), ts, floodTarget, guide, accent, scrim, ringStroke, reusablePath)
+                            drawSpotlights(spots, tray, ts, floodTarget, guide, accent, scrim, ringStroke, reusablePath)
                         }
                         val coach = coachState.value
                         val spoken = spokenState.value
-                        if (coach != null && spoken != null) drawGestureCoach(coach, spoken, now, guide, overlayCache)
+                        if (coach != null && spoken != null) drawGestureCoach(coach, spoken, elapsed.coerceAtMost(2999L), guide, overlayCache)
                     }
                 }
             },

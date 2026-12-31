@@ -15,6 +15,7 @@
 
     <string name="badge_learn">تعلّم</string>
     <string name="badge_new">جديد</string>
+    <string name="badge_saved_game">لعبة محفوظة</string>
     <string name="badge_solved_count">تم حل %1$d</string>
     <string name="badge_best_time">الأفضل %1$s</string>
 

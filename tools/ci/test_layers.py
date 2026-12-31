@@ -378,11 +378,20 @@ kotlin_loc = ["engine/src/"]
         self.assertTrue(any("IndicationNodeFactory" in e for e in errors), errors)
         self.assertTrue(any("infinite animation" in e for e in errors), errors)
         self.assertTrue(any("2 independent Animatable" in e for e in errors), errors)
-        self.assertTrue(any("clipPath/clipRect" in e for e in errors), errors)
+        self.assertTrue(any("clipped foreground row" in e for e in errors), errors)
         self.assertTrue(any("LazyVerticalGrid" in e for e in errors), errors)
         self.assertTrue(any("scroll state read outside" in e for e in errors), errors)
         self.assertTrue(any("seamless Play chrome" in e for e in errors), errors)
         self.assertTrue(any("contentKey = { it::class }" in e for e in errors), errors)
+
+        for mask, reason in (("Modifier.clip(CircleShape)", "clipped foreground row"),
+                             ("canvas.clipPath(p)", "avoid clipPath")):
+            pill = self.write(
+                "app/src/main/kotlin/com/logicfolio/app/ui/InkPill.kt",
+                "val a = Animatable(0f); val b = Animatable(0f); fun d() { " + mask + " }\n",
+            )
+            errors, _ = check_files(self.root, [pill], self.config)
+            self.assertTrue(any(reason in e for e in errors), errors)
 
         good_files = [
             self.write(
@@ -390,7 +399,7 @@ kotlin_loc = ["engine/src/"]
                 "CompositionLocalProvider(LocalIndication provides PressScale, LocalRippleConfiguration provides null) {}\n",
             ),
             self.write("app/src/main/kotlin/com/logicfolio/app/ui/PressScale.kt", "object PressScale : IndicationNodeFactory { override fun create(s: InteractionSource) = TODO() }\n"),
-            self.write("app/src/main/kotlin/com/logicfolio/app/ui/InkPill.kt", "val a = Animatable(0f); val b = Animatable(0f); fun d() { clipPath(p) {} }\n"),
+            self.write("app/src/main/kotlin/com/logicfolio/app/ui/InkPill.kt", "val a = Animatable(0f); val b = Animatable(0f); fun d() { Modifier.testTag(pillTestTag).clip(CircleShape) }\n"),
             self.write(
                 "app/src/main/kotlin/com/logicfolio/app/ui/GalleryScreen.kt",
                 "fun G(s: LazyGridState) {\n"

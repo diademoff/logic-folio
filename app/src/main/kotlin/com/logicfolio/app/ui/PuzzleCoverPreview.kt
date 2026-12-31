@@ -1,12 +1,13 @@
 package com.logicfolio.app.ui
 
+import android.graphics.Typeface
 import android.util.LruCache
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -15,9 +16,12 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.unit.IntSize
 import com.logicfolio.app.board.NativeBoardAnimator
 import com.logicfolio.app.board.VectorDrawSink
 import com.logicfolio.app.board.render.BoardTextPainter
@@ -204,11 +208,96 @@ internal object CoverModelCache {
     }
 }
 
-/**
- * Renders a live, resolution-independent miniature vector puzzle board directly inside a gallery
- * card, cached into a [GraphicsLayer] for zero-allocation scrolling. Supports a 3-second silent
- * deductive demo playback when [demoActive] is triggered via long-press.
- */
+/** Keep GPU resources in the composition. Only the immutable model enters the process LRU. */
+internal class PreparedCover(
+    val backendName: String,
+    val savedSgtp: String?,
+    val layer: GraphicsLayer,
+) {
+    val key = "$backendName:${savedSgtp.orEmpty()}"
+    private val initialModel = CoverModelCache.get(key)
+    val needsLoad = initialModel == null
+    var model by mutableStateOf(initialModel)
+    private var recorded: CoverBoardModel? = null
+    private var recordedDark = -1
+    private var fonts: Pair<Typeface, Typeface>? = null
+    private val painter = BoardTextPainter()
+    private val animator = NativeBoardAnimator()
+
+    /** Record in board coordinates. A change of viewport never invalidates the artwork. */
+    fun draw(
+        scope: DrawScope,
+        board: CoverBoardModel,
+        typefaces: Pair<Typeface, Typeface>?,
+        dark: Float,
+        zoom: Float,
+    ) = with(scope) {
+        val w = board.geometry.width.coerceAtLeast(1)
+        val h = board.geometry.height.coerceAtLeast(1)
+        val bucket = (dark * 20f).toInt()
+        if (recorded !== board || recordedDark != bucket || fonts != typefaces) {
+            typefaces?.let { painter.setTypefaces(it.first, it.second) }
+            layer.record(size = IntSize(w, h)) {
+                if (board.snapshot != null) {
+                    drawNativeBoard(
+                        snapshot = board.snapshot,
+                        geometry = board.geometry,
+                        theme = BoardVisualThemes.lerp(dark),
+                        anim = animator,
+                        textPainter = painter,
+                        nowMs = 0L,
+                    )
+                } else {
+                    board.vectorSink?.drawTo(
+                        scope = this,
+                        lightPalette = board.lightPalette,
+                        darkPalette = board.darkPalette,
+                        darkFraction = dark,
+                        textPainter = painter,
+                    )
+                }
+            }
+            recorded = board
+            recordedDark = bucket
+            fonts = typefaces
+        }
+        val scale = maxOf(size.width / w, size.height / h) * zoom
+        val left = (size.width - w * scale) * 0.5f
+        val top = (size.height - h * scale) * 0.5f
+        withTransform({
+            translate(left, top)
+            scale(scale, scale, Offset.Zero)
+        }) { drawLayer(layer) }
+    }
+}
+
+internal val LocalDailyCover = compositionLocalOf<PreparedCover?> { null }
+
+@Composable
+internal fun rememberPreparedCover(
+    showcase: ShowcaseGame,
+    savedSgtp: String?,
+    share: Boolean = true,
+): PreparedCover {
+    val daily = LocalDailyCover.current
+    if (share && daily != null && daily.backendName == showcase.backendName && daily.savedSgtp == savedSgtp) {
+        return daily
+    }
+    val layer = rememberGraphicsLayer()
+    val cover = remember(showcase.backendName, savedSgtp, layer) {
+        PreparedCover(showcase.backendName, savedSgtp, layer)
+    }
+    if (cover.needsLoad) {
+        LaunchedEffect(cover) {
+            val model = withContext(Dispatchers.Default) { CoverModelCache.buildModel(showcase, savedSgtp) }
+            CoverModelCache.put(cover.key, model)
+            cover.model = model
+        }
+    }
+    return cover
+}
+
+/** The hero and settings share a recording, while a demo has a private, short-lived one. */
 @Composable
 internal fun PuzzleCoverPreview(
     showcase: ShowcaseGame,
@@ -216,126 +305,57 @@ internal fun PuzzleCoverPreview(
     demoActive: Boolean,
     onDemoFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    zoom: Float = 1.14f,
 ) {
-    val cacheKey = remember(showcase.backendName, savedSgtp) {
-        "${showcase.backendName}:${savedSgtp.orEmpty()}"
-    }
-    var baseModel by remember(cacheKey) { mutableStateOf(CoverModelCache.get(cacheKey)) }
-    var demoFrames by remember(showcase.backendName) { mutableStateOf<List<CoverBoardModel>>(emptyList()) }
-    var demoIndex by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(cacheKey) {
-        if (baseModel == null) {
-            val built = withContext(Dispatchers.Default) {
-                CoverModelCache.buildModel(showcase, savedSgtp)
-            }
-            CoverModelCache.put(cacheKey, built)
-            baseModel = built
-        }
-    }
-
-    LaunchedEffect(demoActive, showcase.backendName) {
-        if (!demoActive) {
-            demoIndex = 0
-            demoFrames = emptyList()
-            return@LaunchedEffect
-        }
-        try {
-            val built = withContext(Dispatchers.Default) {
-                CoverModelCache.buildDemoFrames(showcase) { !isActive }
-            }
-            if (built.size <= 1) {
-                delay(1200L)
+    val cover = rememberPreparedCover(showcase, savedSgtp, share = !demoActive)
+    var demoFrame by remember(cover) { mutableStateOf<CoverBoardModel?>(null) }
+    if (demoActive) {
+        val covered = LocalFolioSheetState.current?.isVisible == true
+        LaunchedEffect(cover, covered) {
+            if (covered) {
                 onDemoFinished()
                 return@LaunchedEffect
             }
-            demoFrames = built
-            val stepDelay = (2600L / built.size.coerceAtLeast(1)).coerceIn(420L, 650L)
-            for (i in built.indices) {
-                demoIndex = i
-                delay(stepDelay)
+            try {
+                val frames = withContext(Dispatchers.Default) {
+                    CoverModelCache.buildDemoFrames(showcase) { !isActive }
+                }
+                if (frames.size > 1) {
+                    val stepDelay = (2600L / frames.size).coerceIn(420L, 650L)
+                    for (frame in frames) {
+                        demoFrame = frame
+                        delay(stepDelay)
+                    }
+                    delay(450L)
+                }
+                onDemoFinished()
+            } finally {
+                demoFrame = null
             }
-            delay(450L)
-            onDemoFinished()
-        } finally {
-            demoFrames = emptyList()
-            demoIndex = 0
         }
     }
 
-    val activeModel = if (demoActive && demoFrames.isNotEmpty()) {
-        demoFrames[demoIndex.coerceIn(0, demoFrames.lastIndex)]
-    } else {
-        baseModel
-    }
-
-    val darkFractionState = LocalDarkFraction.current
-    val boardTypefaces = LocalBoardTypefaces.current
-    val textPainter = remember { BoardTextPainter() }
-    val idleAnimator = remember { NativeBoardAnimator() }
-    val coverLayer = rememberGraphicsLayer()
-    val accentSpec = remember(showcase.category) { FolioCategoryAccents.of(showcase.category) }
-
+    val darkFraction = LocalDarkFraction.current
+    val typefaces = LocalBoardTypefaces.current
+    val accent = FolioCategoryAccents.of(showcase.category)
     Box(
         modifier = modifier
             .fillMaxSize()
             .drawWithCache {
-                if (boardTypefaces != null) textPainter.setTypefaces(boardTypefaces.first, boardTypefaces.second)
                 val center = Offset(size.width * 0.5f, size.height * 0.52f)
-                val radius = maxOf(size.width, size.height) * 0.68f
-                val lightWash = Brush.radialGradient(
-                    colors = listOf(accentSpec.lightAura.copy(alpha = 0.12f), Color.Transparent),
+                val radius = maxOf(size.width, size.height).coerceAtLeast(1f) * 0.68f
+                fun tint(color: Color) = Brush.radialGradient(
+                    colors = listOf(color.copy(alpha = 0.18f), color.copy(alpha = 0f)),
                     center = center,
                     radius = radius,
                 )
-                val darkWash = Brush.radialGradient(
-                    colors = listOf(accentSpec.darkAura.copy(alpha = 0.16f), Color.Transparent),
-                    center = center,
-                    radius = radius,
-                )
-                var recordedModel: CoverBoardModel? = null
-                var recordedDarkBucket = -1
+                val lightWash = tint(accent.lightAura)
+                val darkWash = tint(accent.darkAura)
                 onDrawBehind {
-                    val liveDf = darkFractionState.value
-                    drawRect(if (liveDf > 0.5f) darkWash else lightWash)
-                    val m = activeModel ?: return@onDrawBehind
-                    val darkBucket = (liveDf * 20f).toInt()
-                    if (recordedModel !== m || recordedDarkBucket != darkBucket) {
-                        recordedModel = m
-                        recordedDarkBucket = darkBucket
-                        val bw = m.geometry.width.toFloat().coerceAtLeast(1f)
-                        val bh = m.geometry.height.toFloat().coerceAtLeast(1f)
-                        val pad = minOf(size.width, size.height) * 0.08f
-                        val scale = minOf((size.width - pad * 2f) / bw, (size.height - pad * 2f) / bh)
-                        val dx = (size.width - bw * scale) * 0.5f
-                        val dy = (size.height - bh * scale) * 0.5f
-                        coverLayer.record {
-                            withTransform({
-                                translate(left = dx, top = dy)
-                                scale(scaleX = scale, scaleY = scale, pivot = Offset.Zero)
-                            }) {
-                                if (m.snapshot != null) {
-                                    drawNativeBoard(
-                                        snapshot = m.snapshot,
-                                        geometry = m.geometry,
-                                        theme = BoardVisualThemes.lerp(liveDf),
-                                        anim = idleAnimator,
-                                        textPainter = textPainter,
-                                        nowMs = 0L,
-                                    )
-                                } else if (m.vectorSink != null) {
-                                    m.vectorSink.drawTo(
-                                        scope = this,
-                                        lightPalette = m.lightPalette,
-                                        darkPalette = m.darkPalette,
-                                        darkFraction = liveDf,
-                                        textPainter = textPainter,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    drawLayer(coverLayer)
+                    val dark = darkFraction.value
+                    drawRect(if (dark > 0.5f) darkWash else lightWash)
+                    val board = demoFrame ?: cover.model ?: return@onDrawBehind
+                    cover.draw(this, board, typefaces, dark, zoom)
                 }
             },
     )

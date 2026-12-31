@@ -1,10 +1,11 @@
 package com.logicfolio.app.parity
 
-import android.graphics.RectF
-import android.graphics.Region
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -14,9 +15,8 @@ import com.logicfolio.app.theme.FolioShapes
 import com.logicfolio.app.theme.GlassRole
 import com.logicfolio.app.theme.PaperLightScheme
 import com.logicfolio.app.theme.SlateDarkScheme
-import com.logicfolio.app.theme.buildSquirclePath
+import com.logicfolio.app.theme.BackdropCorners
 import com.logicfolio.app.theme.lerpFullColorScheme
-import androidx.compose.ui.unit.dp
 import com.logicfolio.app.ui.GlassTier
 import com.logicfolio.app.ui.GlassTierOverride
 import com.logicfolio.app.ui.resolveGlassTier
@@ -27,7 +27,6 @@ import kotlin.math.atan2
 import kotlin.math.cbrt
 import kotlin.math.hypot
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sqrt
 import kotlin.test.Test
@@ -89,6 +88,18 @@ class ParityThemeAndColorTest {
     }
 
     @Test
+    fun mosaicGridContrastsWithUnmarkedCellsInBothThemes() {
+        val game = checkNotNull(ShowcaseRegistry.byBackend("mosaic"))
+        for (dark in listOf(false, true)) {
+            val palette = game.paletteMapper.resolve(game.game, dark)
+            val cell = Color(palette.colourAt(1)).luminance()
+            val grid = Color(palette.colourAt(2)).luminance()
+            val ratio = (max(cell, grid) + 0.05f) / (minOf(cell, grid) + 0.05f)
+            assertTrue(ratio >= 3f, "Grid contrast $ratio in dark=$dark")
+        }
+    }
+
+    @Test
     fun chromeTokensForbidCoolBlueInOklch() {
         val colorGetters = ColorScheme::class.java.methods.filter { m ->
             m.parameterCount == 0 && m.returnType == Long::class.javaPrimitiveType && m.name.startsWith("get")
@@ -142,43 +153,25 @@ class ParityThemeAndColorTest {
     }
 
     @Test
-    fun realBuildSquirclePathMatchesAgslSuperellipseWithHighIoU() {
-        // Verify FolioShapes.canonicalRadius matches FolioShapes.byRadius for TactileKey3D contours.
-        assertEquals(12.dp, FolioShapes.canonicalRadius(13.dp))
-        assertEquals(12.dp, FolioShapes.canonicalRadius(14.dp))
-        assertEquals(16.dp, FolioShapes.canonicalRadius(16.dp))
-
-        val w = 200
-        val h = 120
-        val r = 24f
-        val hx = w * 0.5f
-        val hy = h * 0.5f
-
-        val androidPath = buildSquirclePath(w.toFloat(), h.toFloat(), r, r).asAndroidPath()
-        val bounds = RectF()
-        androidPath.computeBounds(bounds, true)
-        val region = Region()
-        region.setPath(androidPath, Region(0, 0, w, h))
-
-        var intersection = 0
-        var union = 0
-        for (py in 0 until h) {
-            for (px in 0 until w) {
-                val x = px + 0.5f - hx
-                val y = py + 0.5f - hy
-                val qx = abs(x) - (hx - r)
-                val qy = abs(y) - (hy - r)
-                val posX = max(qx, 0f)
-                val posY = max(qy, 0f)
-                val sdf = (posX.pow(4) + posY.pow(4)).pow(0.25f) + min(max(qx, qy), 0f) - r
-                val inAgsl = sdf <= 0f
-                val inVector = region.contains(px, py)
-                if (inAgsl && inVector) intersection++
-                if (inAgsl || inVector) union++
+    fun movingSurfacesKeepASimpleRoundOutlineEvenOnAsymmetricDisplays() {
+        val corners = BackdropCorners(intArrayOf(16, 20, 32, 27), 48f)
+        val size = Size(400f, 600f)
+        for (dir in LayoutDirection.entries) {
+            for (step in 0..56) {
+                val shape = corners.at(step / 56f)
+                val rect = (shape.createOutline(size, dir, Density(1f)) as Outline.Rounded).roundRect
+                assertEquals(rect.topLeftCornerRadius, rect.bottomRightCornerRadius)
+                assertEquals(rect.topRightCornerRadius, rect.bottomLeftCornerRadius)
+                assertEquals(rect.topLeftCornerRadius, rect.topRightCornerRadius)
+                assertEquals(32f + 16f * step / 56f, rect.topLeftCornerRadius.x, 0.001f)
             }
+            val sheet = (FolioShapes.sheetTop.createOutline(size, dir, Density(1f)) as Outline.Rounded).roundRect
+            assertEquals(sheet.topLeftCornerRadius, sheet.bottomRightCornerRadius)
+            assertEquals(sheet.topRightCornerRadius, sheet.bottomLeftCornerRadius)
+            assertEquals(sheet.topLeftCornerRadius, sheet.topRightCornerRadius)
+            assertEquals(28f, sheet.topLeftCornerRadius.x)
+            assertTrue(sheet.bottom - sheet.bottomLeftCornerRadius.y >= size.height)
         }
-        val iou = intersection.toFloat() / union.coerceAtLeast(1)
-        assertTrue(iou >= 0.98f, "Real buildSquirclePath vs AGSL sdSquircleBox IoU must be >= 0.98, was $iou")
     }
 
     @Test

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -102,8 +103,10 @@ class NavigationAndControlsTest {
         assertEquals(listOf("mines" to false), openedGames)
         assertEquals(0, openedTutorials.size)
 
-        // 3. Unlearned card: tapping the tutorial icon opens Tutorial ONLY; tapping title opens Play ONLY
-        rule.onNodeWithContentDescription("Interactive tutorial · Loopy").performClick()
+        // 3. TalkBack can open the tutorial independently of the card's main action.
+        val learn = rule.onNodeWithContentDescription("Play · Loopy").fetchSemanticsNode()
+            .config[SemanticsActions.CustomActions].single()
+        rule.runOnIdle { assertTrue(learn.action()) }
         rule.waitForIdle()
         assertEquals(1, openedTutorials.size)
         assertEquals(1, openedGames.size)

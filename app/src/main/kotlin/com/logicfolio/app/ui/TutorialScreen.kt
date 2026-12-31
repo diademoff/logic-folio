@@ -1,7 +1,8 @@
 package com.logicfolio.app.ui
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,11 +29,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -43,7 +48,6 @@ import com.logicfolio.app.board.PuzzleBoardCanvas
 import com.logicfolio.app.haptics.PuzzleHapticsEngine
 import com.logicfolio.app.storage.FolioStorage
 import com.logicfolio.app.theme.FolioMotion
-import com.logicfolio.app.theme.GlassRole
 import com.logicfolio.app.theme.LocalBoardTypefaces
 import com.logicfolio.app.theme.LocalReducedMotion
 import com.logicfolio.app.tutorial.TutorialPhase
@@ -111,11 +115,11 @@ fun TutorialScreen(
         TutorialPhase.EXPLAIN -> (controller.stepIndex + 0.75f) / (controller.totalSteps + 0.25f)
         else -> (controller.stepIndex + 1f) / (controller.totalSteps + 0.25f)
     }
-    val progress by animateFloatAsState(
-        targetValue = rawProgress.coerceIn(0f, 1f),
-        animationSpec = if (reducedMotion) snap() else FolioMotion.snappyTile,
-        label = "tutorialProgress",
-    )
+    val stepMotion = updateTransition(rawProgress.coerceIn(0f, 1f), label = "tutorialProgress")
+    val progress by stepMotion.animateFloat(
+        transitionSpec = { if (reducedMotion) snap() else FolioMotion.snappyTile },
+        label = "step",
+    ) { it }
 
     PuzzleScaffold(
         sideScrollKey = if (controller.phase == TutorialPhase.COMPLETED) controller.totalSteps else controller.stepIndex,
@@ -123,12 +127,6 @@ fun TutorialScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .folioCompositeChrome(
-                        role = GlassRole.HEADER,
-                        backgroundColor = MaterialTheme.colorScheme.background,
-                        outlineVariant = MaterialTheme.colorScheme.outlineVariant,
-                        drawBottomDivider = true,
-                    )
                     .statusBarsPadding(),
             ) {
                 TutorialHeader(
@@ -146,7 +144,8 @@ fun TutorialScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .height(4.dp)
+                        .playMotionRate(!reducedMotion && stepMotion.isRunning)
+                        .height(3.dp)
                         .clip(CircleShape),
                 )
             }
@@ -155,12 +154,6 @@ fun TutorialScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .folioCompositeChrome(
-                        role = GlassRole.SHEET,
-                        backgroundColor = MaterialTheme.colorScheme.background,
-                        outlineVariant = MaterialTheme.colorScheme.outlineVariant,
-                        drawTopDivider = true,
-                    )
                     .navigationBarsPadding(),
             ) {
                 if (keys.isNotEmpty() && inputEnabled) {
@@ -177,7 +170,6 @@ fun TutorialScreen(
                                 onClick = { controller.undoInFreeFinish(view) },
                                 modifier = Modifier.align(Alignment.CenterVertically),
                                 enabled = isActive && controller.canUndoFreeFinish,
-                                cornerRadius = 13.dp,
                                 depth = 3.dp,
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             ) {
@@ -187,7 +179,6 @@ fun TutorialScreen(
                                 onClick = { controller.resetFreeFinish(view) },
                                 enabled = isActive,
                                 modifier = Modifier.align(Alignment.CenterVertically),
-                                cornerRadius = 13.dp,
                                 depth = 3.dp,
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             ) {
@@ -276,17 +267,23 @@ fun TutorialScreen(
 
 @Composable
 private fun TutorialHeader(title: String, counter: String, onBack: () -> Unit, onSkip: () -> Unit) {
+    val compact = LocalConfiguration.current.screenHeightDp < 600
+    val style = if (compact || LocalDensity.current.fontScale > 1.2f) {
+        MaterialTheme.typography.titleLarge
+    } else MaterialTheme.typography.headlineMedium
     Layout(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (compact) 4.dp else 8.dp),
         content = {
             QuietGlyphButton(
                 glyph = FolioGlyph.BACK,
                 accessibilityLabel = stringResource(R.string.cd_back),
                 onClick = onBack,
             )
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            Text(counter, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            TextButton(onClick = onSkip) { Text(stringResource(R.string.btn_skip)) }
+            Text(title, style = style.copy(letterSpacing = (-0.03).em), modifier = Modifier.semantics { heading() })
+            Text(counter, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = onSkip) {
+                Text(stringResource(R.string.btn_skip), color = MaterialTheme.colorScheme.onSurface)
+            }
         },
     ) { (backButton, titleText, counterText, skipButton), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
@@ -297,7 +294,8 @@ private fun TutorialHeader(title: String, counter: String, onBack: () -> Unit, o
         val start = back.width + gap
         val inline = (width - start - skip.width - gap).coerceAtLeast(0)
         val nameWidth = titleText.maxIntrinsicWidth(Constraints.Infinity)
-        val fullTitle = nameWidth > width - start
+        val stepFits = counterText.maxIntrinsicWidth(Constraints.Infinity) <= width - back.width - skip.width
+        val fullTitle = nameWidth > width - start || (!compact && stepFits)
         val stacked = nameWidth > inline || counterText.maxIntrinsicWidth(Constraints.Infinity) > inline
         val titleWidth = when {
             fullTitle -> width
@@ -314,11 +312,12 @@ private fun TutorialHeader(title: String, counter: String, onBack: () -> Unit, o
         if (fullTitle) {
             // Keep the controls together and give a long game name the full row below them.
             val row = maxOf(back.height, step.height, skip.height)
-            layout(width, row + name.height) {
+            val headingGap = if (compact) 0 else 6.dp.roundToPx()
+            layout(width, row + headingGap + name.height) {
                 back.placeRelative(0, (row - back.height) / 2)
                 step.placeRelative(back.width + (counterWidth - step.width) / 2, (row - step.height) / 2)
                 skip.placeRelative(width - skip.width, (row - skip.height) / 2)
-                name.placeRelative(0, row)
+                name.placeRelative(0, row + headingGap)
             }
         } else if (stacked) {
             val top = maxOf(back.height, name.height)

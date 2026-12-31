@@ -10,9 +10,9 @@ The [design guide](DESIGN.md) covers color, typography and motion.
   below the summary.
 - The category row scrolls horizontally. Check All, Deduction, Loops &
   Links, Numbers, Regions and Spatial in both reading directions.
-- A game card opens play. For a new game, the separate **New** badge
-  starts its lesson. Keep the two targets distinct for touch and TalkBack.
-  Once a lesson or game is complete, the badge shows progress.
+- Tap a cover or its caption to play. Hold the cover for a silent demo.
+  Open the lesson from the game or use the tutorial accessibility action
+  on the cover. Check the saved game dot and the spoken progress label.
 - Settings covers language, theme, dynamic color on supported devices,
   haptics, sound and reduced motion. Verify changes in the open screen
   and again after restarting the app.

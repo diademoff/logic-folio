@@ -2,12 +2,12 @@ package com.logicfolio.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -18,9 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import java.util.Locale
-import kotlinx.coroutines.delay
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -57,11 +55,11 @@ import com.logicfolio.app.board.hintLabel
 import com.logicfolio.app.haptics.PuzzleHapticsEngine
 import com.logicfolio.app.session.PuzzleSessionController
 import com.logicfolio.app.storage.FolioStorage
-import com.logicfolio.app.theme.FolioShapes
-import com.logicfolio.app.theme.GlassRole
 import com.logicfolio.app.theme.LocalBoardTypefaces
 import com.logicfolio.app.theme.LocalReducedMotion
 import com.logicfolio.showcase.ShowcaseGame
+import java.util.Locale
+import kotlinx.coroutines.delay
 import name.boyle.chris.sgtpuzzles.engine.ConfigItem
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -212,7 +210,8 @@ fun PlayScreen(
             .fillMaxSize()
             .then(if (menuVisible) Modifier.clearAndSetSemantics {} else Modifier)
             .graphicsLayer {
-                if (!reducedMotion && menuProgress > 0.001f) {
+                if (!reducedMotion && menuVisible) {
+                    compositingStrategy = CompositingStrategy.Offscreen
                     val s = 1f - 0.02f * menuProgress.coerceIn(0f, 1f)
                     scaleX = s
                     scaleY = s
@@ -241,15 +240,9 @@ fun PlayScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .folioCompositeChrome(
-                        role = GlassRole.SHEET,
-                        backgroundColor = MaterialTheme.colorScheme.background,
-                        outlineVariant = MaterialTheme.colorScheme.outlineVariant,
-                        drawTopDivider = true,
-                    )
                     .navigationBarsPadding(),
             ) {
-                val keys = hud.keyRequest?.labels.orEmpty().filter { !it.needsArrows }
+                val keys = remember(hud.keyRequest) { hud.keyRequest?.labels.orEmpty().filter { !it.needsArrows } }
                 val showTerminal = hud.status != 0 && !hud.isGenerating
                 if (keys.isNotEmpty()) {
                     KeyStripRow(
@@ -263,14 +256,14 @@ fun PlayScreen(
                     showTimeMachine && hud.historyCount > 2 -> 1
                     else -> 0
                 }
-                AnimatedContent(
-                    targetState = bottomMode,
+                val controls = updateTransition(bottomMode, label = "bottomBarTerminal")
+                controls.AnimatedContent(
                     transitionSpec = {
                         if (reducedMotion) fadeIn(tween(1)) togetherWith fadeOut(tween(1))
                         else fadeIn(tween(160)) togetherWith fadeOut(tween(110))
                     },
-                    label = "bottomBarTerminal",
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                        .playMotionRate(!reducedMotion && controls.isRunning),
                 ) { mode ->
                     when (mode) {
                         2 -> Box(
@@ -360,7 +353,8 @@ fun PlayScreen(
         Box(modifier = Modifier.weight(1f).fillMaxWidth().testTag("playBoardContainer")) {
             EventDrivenBoardAura(
                 category = showcase.category,
-                eventPulseKey = controller.frameVersion,
+                eventPulseKey = hud.historyPos,
+                paused = !isActive || menuVisible || showTimeMachine || hud.isGenerating,
                 solved = hud.status == 1 && !hud.solutionShown,
             )
             PuzzleBoardCanvas(
@@ -443,6 +437,7 @@ fun PlayScreen(
                     secondaryText = TextKeyResolver.formatElapsed(hud.elapsedSeconds),
                     compact = false,
                     animateEntry = true,
+                    modifier = Modifier.playMotionRate(!reducedMotion && transition.isRunning),
                 )
             }
         }

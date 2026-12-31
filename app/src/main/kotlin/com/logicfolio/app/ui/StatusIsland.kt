@@ -1,12 +1,12 @@
 package com.logicfolio.app.ui
 
-import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.Animatable as FloatAnimatable
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -25,17 +25,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.logicfolio.app.theme.FolioMotion
 import com.logicfolio.app.theme.LocalReducedMotion
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 internal sealed interface IslandState {
     data object Hidden : IslandState
@@ -85,48 +81,35 @@ internal fun StatusIsland(
     allowMultiLine: Boolean = false,
 ) {
     val reducedMotion = LocalReducedMotion.current
-    val shakeX = remember { FloatAnimatable(0f) }
-    val errorFlashColor = MaterialTheme.colorScheme.error.copy(alpha = 0.28f)
-    val errorFlash = remember { Animatable(Color.Transparent) }
-
-    LaunchedEffect(state, reducedMotion) {
-        if (state is IslandState.Error && !reducedMotion) {
-            try {
-                coroutineScope {
-                    launch {
-                        shakeX.animateTo(
-                            targetValue = 0f,
-                            animationSpec = spring(dampingRatio = 0.32f, stiffness = 900f),
-                            initialVelocity = 2200f,
-                        )
-                    }
-                    launch {
-                        errorFlash.animateTo(errorFlashColor, tween(90))
-                        errorFlash.animateTo(Color.Transparent, tween(550))
-                    }
-                }
-            } finally {
-                withContext(NonCancellable) {
-                    shakeX.animateTo(0f, snap())
-                    errorFlash.animateTo(Color.Transparent, snap())
-                }
+    val errorFlashColor = MaterialTheme.colorScheme.error
+    val error = state as? IslandState.Error
+    val shakeX = remember(error, reducedMotion) { Animatable(0f) }
+    val errorFlash = remember(error, reducedMotion) { Animatable(0f) }
+    if (error != null && !reducedMotion) {
+        LaunchedEffect(error) {
+            launch {
+                shakeX.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(dampingRatio = 0.32f, stiffness = 900f),
+                    initialVelocity = 2200f,
+                )
             }
-        } else {
-            shakeX.animateTo(0f, snap())
-            errorFlash.animateTo(Color.Transparent, snap())
+            errorFlash.animateTo(0.28f, tween(90))
+            errorFlash.animateTo(0f, tween(550))
         }
     }
 
+    val change = updateTransition(state, label = "statusIsland")
     val capsuleBg = MaterialTheme.colorScheme.surfaceContainerHigh
 
     Box(
         modifier = modifier
             .testTag("statusIsland")
+            .playMotionRate(!reducedMotion && (change.isRunning || shakeX.isRunning || errorFlash.isRunning))
             .graphicsLayer { translationX = shakeX.value },
         contentAlignment = Alignment.Center,
     ) {
-        AnimatedContent(
-            targetState = state,
+        change.AnimatedContent(
             contentKey = { it::class },
             transitionSpec = {
                 val contentAnim = if (reducedMotion) {
@@ -139,7 +122,6 @@ internal fun StatusIsland(
                     if (reducedMotion) snap() else FolioMotion.islandSize
                 }
             },
-            label = "statusIsland",
         ) { current ->
             if (current is IslandState.Hidden) {
                 Box(Modifier.testTag("islandHidden"))
@@ -161,14 +143,14 @@ internal fun StatusIsland(
                         .testTag("islandContent")
                         .widthIn(max = 312.dp)
                         .drawBehind {
-                            val r = CornerRadius(size.height * 0.5f, size.height * 0.5f)
+                            val r = CornerRadius(minOf(size.minDimension * 0.5f, 24.dp.toPx()))
                             drawRoundRect(color = bg, cornerRadius = r)
                             val flash = errorFlash.value
-                            if (flash.alpha > 0.01f) {
-                                drawRoundRect(color = flash, cornerRadius = r)
+                            if (flash > 0.01f) {
+                                drawRoundRect(color = errorFlashColor, alpha = flash, cornerRadius = r)
                             }
                         }
-                        .padding(horizontal = 13.dp, vertical = 6.dp),
+                        .padding(horizontal = 16.dp, vertical = 7.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     when (current) {
@@ -181,7 +163,7 @@ internal fun StatusIsland(
                                     FolioIcon(
                                         glyph = current.glyph,
                                         size = 15.dp,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = fg,
                                     )
                                 }
                                 if (current.text.length <= 12 && current.text.any { it.isDigit() }) {

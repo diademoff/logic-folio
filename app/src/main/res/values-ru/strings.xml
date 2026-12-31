@@ -15,6 +15,7 @@
 
     <string name="badge_learn">Обучение</string>
     <string name="badge_new">Новое</string>
+    <string name="badge_saved_game">Есть сохранённая партия</string>
     <string name="badge_solved_count">Решено: %1$d</string>
     <string name="badge_best_time">Рекорд %1$s</string>
 

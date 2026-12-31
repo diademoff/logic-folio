@@ -10,16 +10,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import com.logicfolio.app.theme.FolioShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -30,31 +29,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import com.logicfolio.app.R
 import com.logicfolio.app.storage.GameStats
 import com.logicfolio.app.theme.FolioCategoryAccents
-import com.logicfolio.app.theme.FolioMotion
-import com.logicfolio.app.theme.FolioSerifFontFamily
-import com.logicfolio.app.theme.FolioShapes
 import com.logicfolio.app.theme.LocalDarkFraction
 import com.logicfolio.app.theme.LocalFolioFeedback
-import com.logicfolio.app.theme.LocalReducedMotion
 import com.logicfolio.showcase.ShowcaseGame
 
-/** Editorial hero centerpiece for today's Daily Challenge with a live vector board cover. */
+/** A single full-width action. The board fades into the page behind the title. */
 @Composable
 internal fun DailyChallengeCard(
     game: ShowcaseGame,
@@ -66,142 +64,108 @@ internal fun DailyChallengeCard(
     sharedCoverModifier: Modifier = Modifier,
     coverParallaxModifier: Modifier = Modifier,
 ) {
-    val darkFractionState = LocalDarkFraction.current
-    val accentSpec = remember(game.category) { FolioCategoryAccents.of(game.category) }
-
-    Surface(
-        shape = FolioShapes.xl,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 2.dp,
+    val page = MaterialTheme.colorScheme.background
+    Box(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = 176.dp)
             .clickable(role = Role.Button, onClick = onPlay),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .drawWithCache {
-                    val center = Offset(size.width * 0.82f, size.height * 0.35f)
-                    val radius = size.width * 0.72f
-                    val lightWash = Brush.radialGradient(
-                        colors = listOf(accentSpec.lightAura.copy(alpha = 0.16f), Color.Transparent),
-                        center = center,
-                        radius = radius,
-                    )
-                    val darkWash = Brush.radialGradient(
-                        colors = listOf(accentSpec.darkAura.copy(alpha = 0.24f), Color.Transparent),
-                        center = center,
-                        radius = radius,
-                    )
-                    onDrawBehind {
-                        drawRect(if (darkFractionState.value > 0.5f) darkWash else lightWash)
-                    }
-                },
-        ) {
-            val contentMod = Modifier.fillMaxWidth().padding(16.dp)
-            if (stacked) {
-                Column(contentMod, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        modifier = sharedCoverModifier
-                            .fillMaxWidth()
-                            .height(148.dp)
-                            .clip(FolioShapes.lg)
-                            .background(MaterialTheme.colorScheme.surfaceContainerLowest),
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize().then(coverParallaxModifier)) {
-                            PuzzleCoverPreview(game, savedSgtp, demoActive = false, onDemoFinished = {})
+        Box(Modifier.matchParentSize(), contentAlignment = Alignment.TopEnd) {
+            val artwork = if (stacked) Modifier.fillMaxWidth().height(126.dp)
+                else Modifier.fillMaxWidth(0.64f).fillMaxHeight()
+            Box(
+                modifier = artwork
+                    .then(sharedCoverModifier)
+                    .clipToBounds()
+                    .drawWithCache {
+                        val clear = page.copy(alpha = 0f)
+                        val vertical = Brush.verticalGradient(
+                            0f to page,
+                            0.19f to clear,
+                            0.54f to clear,
+                            0.85f to page.copy(alpha = 0.72f),
+                            1f to page,
+                        )
+                        val rtl = layoutDirection == LayoutDirection.Rtl
+                        val horizontal = if (stacked) Brush.horizontalGradient(
+                            0f to page, 0.16f to clear, 0.84f to clear, 1f to page,
+                        ) else Brush.horizontalGradient(
+                            0f to page,
+                            0.16f to page.copy(alpha = 0.96f),
+                            0.40f to page.copy(alpha = 0.42f),
+                            0.67f to clear,
+                            0.81f to clear,
+                            1f to page,
+                            startX = if (rtl) size.width else 0f,
+                            endX = if (rtl) 0f else size.width,
+                        )
+                        onDrawWithContent {
+                            drawContent()
+                            drawRect(horizontal)
+                            drawRect(vertical)
                         }
-                        if (solvedToday) {
-                            HankoSealStamp(
-                                category = game.category,
-                                primaryText = "✓",
-                                compact = true,
-                                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
-                            )
-                        }
-                    }
-                    DailyEditorialText(game, solvedToday, Modifier.fillMaxWidth())
-                    DailyPlayPill(game, Modifier.align(Alignment.End))
-                }
-            } else {
-                Row(
-                    contentMod,
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        DailyEditorialText(game, solvedToday, Modifier.fillMaxWidth())
-                        DailyPlayPill(game)
-                    }
-                    Box(
-                        modifier = sharedCoverModifier
-                            .size(116.dp)
-                            .clip(FolioShapes.lg)
-                            .background(MaterialTheme.colorScheme.surfaceContainerLowest),
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize().then(coverParallaxModifier)) {
-                            PuzzleCoverPreview(game, savedSgtp, demoActive = false, onDemoFinished = {})
-                        }
-                        if (solvedToday) {
-                            HankoSealStamp(
-                                category = game.category,
-                                primaryText = "✓",
-                                compact = true,
-                                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
-                            )
-                        }
-                    }
-                }
+                    },
+            ) {
+                PuzzleCoverPreview(
+                    showcase = game,
+                    savedSgtp = savedSgtp,
+                    demoActive = false,
+                    onDemoFinished = {},
+                    modifier = coverParallaxModifier,
+                    zoom = 1.12f,
+                )
             }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(if (stacked) 1f else 0.49f)
+                .padding(start = 20.dp, end = 8.dp, top = if (stacked) 114.dp else 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.daily_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(TextKeyResolver.resolve(game.displayTitleKey)),
+                style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = (-0.03f).em),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (solvedToday) {
+                Text(
+                    text = stringResource(R.string.daily_solved),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            DailyPlayPill()
         }
     }
 }
 
 @Composable
-private fun DailyEditorialText(game: ShowcaseGame, solvedToday: Boolean, modifier: Modifier) {
-    val accent = FolioCategoryAccents.accent(game.category, LocalDarkFraction.current.value)
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(
-            text = stringResource(R.string.daily_title),
-            style = MaterialTheme.typography.labelMedium,
-            color = accent,
-        )
-        Text(
-            text = stringResource(TextKeyResolver.resolve(game.displayTitleKey)),
-            style = MaterialTheme.typography.titleLarge.copy(fontFamily = FolioSerifFontFamily),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = stringResource(if (solvedToday) R.string.daily_solved else R.string.daily_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (solvedToday) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun DailyPlayPill(game: ShowcaseGame, modifier: Modifier = Modifier) {
-    val accent = FolioCategoryAccents.accent(game.category, LocalDarkFraction.current.value)
+private fun DailyPlayPill() {
     Box(
-        modifier = modifier
-            .background(accent, FolioShapes.sm)
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.onSurface, CircleShape)
             .heightIn(min = 48.dp)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 24.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = stringResource(R.string.daily_play),
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = MaterialTheme.colorScheme.surface,
         )
     }
 }
 
-/**
- * Art-cover puzzle card: 65-70% real vector miniature board (live user progress if saved,
- * deterministic board otherwise), zero 1 dp borders, zero "New" badge noise, Hanko victory
- * seal on solved games, and a 3-second silent rule demo on long press.
- */
+
+/** A single hit target for the artwork and caption. Hold for a silent rule demo. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun GameShelfCard(
@@ -217,104 +181,81 @@ internal fun GameShelfCard(
     val feedback = LocalFolioFeedback.current
     val probe = LocalRecomposeProbe.current
     SideEffect { probe?.invoke("card:${game.backendName}") }
-    val darkFractionState = LocalDarkFraction.current
-    val accentSpec = remember(game.category) { FolioCategoryAccents.of(game.category) }
+    val darkFraction = LocalDarkFraction.current
+    val accent = FolioCategoryAccents.of(game.category)
     val title = stringResource(TextKeyResolver.resolve(game.displayTitleKey))
     val playLabel = stringResource(R.string.daily_play) + " · " + title
-    val hasActiveSave = !savedSgtp.isNullOrBlank()
+    val tutorialLabel = stringResource(R.string.cd_tutorial) + " · " + title
+    val best = stats.bestSeconds?.let(TextKeyResolver::formatElapsed)
+    val record = when {
+        stats.solvedCount == 0 -> null
+        best != null -> stringResource(R.string.badge_best_time, best)
+        else -> stringResource(R.string.badge_solved_count, stats.solvedCount)
+    }
+    val saved = !savedSgtp.isNullOrBlank()
+    val progress = if (saved) {
+        val label = stringResource(R.string.badge_saved_game)
+        if (record == null) label else "$label, $record"
+    } else record
     var demoActive by remember(game.backendName) { mutableStateOf(false) }
 
-    Surface(
-        shape = FolioShapes.lg,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        tonalElevation = 1.dp,
-        modifier = modifier,
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription = playLabel
+                if (progress != null) stateDescription = progress
+                customActions = listOf(CustomAccessibilityAction(tutorialLabel) {
+                    onLearn()
+                    true
+                })
+            }
+            .combinedClickable(
+                role = Role.Button,
+                onClick = onOpen,
+                onLongClick = {
+                    feedback.keyDown(view)
+                    demoActive = !demoActive
+                },
+            ),
     ) {
-        Box {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .semantics { contentDescription = playLabel }
-                    .combinedClickable(
-                        role = Role.Button,
-                        onClick = onOpen,
-                        onLongClick = {
-                            feedback.keyDown(view)
-                            demoActive = !demoActive
-                        },
-                    )
-                    .padding(10.dp),
-            ) {
-                // Live vector board cover occupying ~68% of the card
-                Box(
-                    modifier = sharedCoverModifier
-                        .fillMaxWidth()
-                        .aspectRatio(1.12f)
-                        .clip(FolioShapes.md)
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow),
-                ) {
-                    PuzzleCoverPreview(
-                        showcase = game,
-                        savedSgtp = savedSgtp,
-                        demoActive = demoActive,
-                        onDemoFinished = { demoActive = false },
-                    )
-                    if (stats.solvedCount > 0 && !demoActive) {
-                        val sealLabel = stats.bestSeconds?.let(TextKeyResolver::formatElapsed) ?: "★${stats.solvedCount}"
-                        HankoSealStamp(
-                            category = game.category,
-                            primaryText = sealLabel,
-                            compact = true,
-                            modifier = Modifier.align(Alignment.TopEnd).padding(5.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 4.dp, end = if (!stats.tutorialCompleted) 34.dp else 4.dp, top = 2.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (hasActiveSave) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .drawBehind { drawCircle(accentSpec.accent(darkFractionState.value)) },
-                        )
-                    }
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+        Box(
+            modifier = sharedCoverModifier
+                .fillMaxWidth()
+                .aspectRatio(1.12f)
+                .clip(FolioShapes.lg)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        ) {
+            PuzzleCoverPreview(
+                showcase = game,
+                savedSgtp = savedSgtp,
+                demoActive = demoActive,
+                onDemoFinished = { demoActive = false },
+            )
+            if (stats.solvedCount > 0 && !demoActive) {
+                val seal = best ?: "★${stats.solvedCount}"
+                HankoSealStamp(
+                    category = game.category,
+                    primaryText = if (seal.length <= 4 && LocalDensity.current.fontScale <= 1f) seal else "✓",
+                    compact = true,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                )
             }
-            if (!stats.tutorialCompleted) {
-                val tutorialLabel = stringResource(R.string.cd_tutorial) + " · " + title
-                Surface(
-                    shape = FolioShapes.xs,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 10.dp, bottom = 9.dp)
-                        .clickable(role = Role.Button, onClick = onLearn)
-                        .semantics { contentDescription = tutorialLabel },
-                ) {
-                    Box(modifier = Modifier.padding(5.dp), contentAlignment = Alignment.Center) {
-                        FolioIcon(
-                            glyph = FolioGlyph.TUTORIAL,
-                            size = 14.dp,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 9.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            if (saved) {
+                Box(Modifier.size(7.dp).drawBehind { drawCircle(accent.accent(darkFraction.value)) })
             }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

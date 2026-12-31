@@ -12,12 +12,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -44,7 +45,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.logicfolio.app.R
 import com.logicfolio.app.theme.FolioMotion
-import com.logicfolio.app.theme.FolioShapes
 import com.logicfolio.app.theme.LocalReducedMotion
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -60,11 +60,13 @@ private val recoilSpring = spring<Float>(dampingRatio = 0.45f, stiffness = 420f)
 /** The cursor moves continuously. Only crossing a detent calls the session and plays a tick. */
 private class ScrubMotion(private val scope: CoroutineScope, private val reduced: Boolean) {
     val grip = Animatable(0f)
+    var touching by mutableStateOf(false)
     var over by mutableFloatStateOf(0f)
     var cursor by mutableFloatStateOf(Float.NaN)
     private var recoil: Job? = null
 
     fun grab() {
+        touching = true
         recoil?.cancel()
         if (!reduced) scope.launch { grip.animateTo(1f, gripSpring) }
     }
@@ -76,6 +78,7 @@ private class ScrubMotion(private val scope: CoroutineScope, private val reduced
     }
 
     fun release(target: Float) {
+        touching = false
         if (reduced) {
             cursor = Float.NaN
             return
@@ -123,137 +126,142 @@ internal fun UndoTimeMachineBar(
         return if (rtl) 1f - fraction else fraction
     }
 
-    Surface(
-        shape = FolioShapes.md,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+    val moving by remember(motion) {
+        derivedStateOf { motion.touching || motion.cursor.isFinite() || motion.grip.isRunning }
+    }
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .playMotionRate(moving)
+            .padding(horizontal = 20.dp, vertical = 6.dp),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "${pos - 1} / ${maxPos - 1}",
-                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 24.dp)
-                        .clearAndSetSemantics {}
-                        .graphicsLayer {
-                            val p = motion.grip.value.coerceIn(0f, 1f)
-                            transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 0.5f)
-                            translationY = -4.dp.toPx() * p
-                            translationX = motion.over * 0.18f
-                            scaleX = 1f + 0.10f * p
-                            scaleY = scaleX
-                            alpha = 0.84f + 0.16f * p
-                        },
-                )
-                TextButton(onClick = onDone) {
-                    Text(stringResource(R.string.btn_close), style = MaterialTheme.typography.labelLarge)
-                }
-            }
-            val scrubberLabel = stringResource(R.string.cd_undo)
-            Box(
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "${pos - 1} / ${maxPos - 1}",
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .semantics {
-                        contentDescription = "$scrubberLabel: ${pos - 1} / ${maxPos - 1}"
-                        progressBarRangeInfo = ProgressBarRangeInfo(
-                            current = (pos - 1).toFloat(),
-                            range = 0f..(maxPos - 1).coerceAtLeast(1).toFloat(),
-                            steps = (maxPos - 2).coerceAtLeast(0),
-                        )
-                        setProgress { value ->
-                            if (!value.isFinite()) return@setProgress false
-                            val next = 1 + value.coerceIn(0f, maxPos - 1f).roundToInt()
-                            if (next != pos) currentSeek(next)
-                            next != pos
-                        }
-                    }
-                    .pointerInput(maxPos, rtl, motion) {
-                        val inset = thumbInset.toPx()
-                        val reach = elasticReach.toPx()
-                        awaitEachGesture {
-                            val down = awaitFirstDown()
-                            val usable = (size.width - 2f * inset).coerceAtLeast(1f)
-                            var last = currentPos
-                            var dragging = false
-                            motion.grab()
-                            try {
-                                while (true) {
-                                    val change = awaitPointerEvent().changes.singleOrNull() ?: break
-                                    if (change.id != down.id || change.isConsumed) break
-                                    if (!dragging && change.pressed) {
-                                        val delta = change.position - down.position
-                                        if (delta.getDistance() < viewConfiguration.touchSlop) continue
-                                        if (abs(delta.y) > abs(delta.x)) break
-                                        dragging = true
-                                    }
-                                    change.consume()
-                                    motion.move(change.position.x - inset, usable, reach)
-                                    val fraction = if (rtl) 1f - motion.cursor else motion.cursor
-                                    val next = 1 + (fraction * (maxPos - 1)).roundToInt()
-                                    if (last != next) {
-                                        last = next
-                                        currentSeek(next)
-                                    }
-                                    if (!change.pressed) break
-                                }
-                            } finally {
-                                motion.release(visualFraction(last))
-                            }
-                        }
-                    }
-                    .drawWithCache {
-                        val inset = thumbInset.toPx()
-                        val usable = (size.width - 2f * inset).coerceAtLeast(1f)
-                        val reach = elasticReach.toPx()
-                        val bar = 6.dp.toPx()
-                        val thumb = 11.dp.toPx()
-                        val tickWidth = 1.5.dp.toPx()
-                        val ticks = minOf(maxPos, 24)
-                        val cy = size.height * 0.5f
-                        onDrawBehind {
-                            val extra = motion.over
-                            val shrink = 1f - 0.18f * abs(extra) / reach
-                            val height = bar * (1f + motion.grip.value) * shrink
-                            val radius = CornerRadius(height * 0.5f)
-                            val fraction = if (motion.cursor.isFinite()) motion.cursor else visualFraction(pos)
-                            // Recoil may cross zero. Keep the opposite end anchored.
-                            val left = inset + if (fraction == 0f) extra else 0f
-                            val right = inset + usable + if (fraction == 1f) extra else 0f
-                            val width = (right - left).coerceAtLeast(1f)
-                            val thumbX = left + fraction * width
-                            val top = cy - height * 0.5f
-                            drawRoundRect(trackBg, Offset(left, top), Size(width, height), radius)
-                            val fill = if (rtl) right - thumbX else thumbX - left
-                            if (fill > 1f) {
-                                drawRoundRect(primary, Offset(if (rtl) thumbX else left, top), Size(fill, height), radius)
-                            }
-                            if (ticks > 1) {
-                                for (i in 0 until ticks) {
-                                    val x = left + width * i / (ticks - 1)
-                                    drawLine(
-                                        color = tickColor,
-                                        start = Offset(x, top - 7.dp.toPx()),
-                                        end = Offset(x, top - 3.dp.toPx()),
-                                        strokeWidth = tickWidth,
-                                        cap = StrokeCap.Round,
-                                    )
-                                }
-                            }
-                            drawCircle(primary, thumb, Offset(thumbX, cy))
-                            drawCircle(trackBg, thumb * 0.36f, Offset(thumbX, cy))
-                        }
+                    .weight(1f)
+                    .padding(end = 24.dp)
+                    .clearAndSetSemantics {}
+                    .graphicsLayer {
+                        val p = motion.grip.value.coerceIn(0f, 1f)
+                        transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 0.5f)
+                        translationY = -4.dp.toPx() * p
+                        translationX = motion.over * 0.18f
+                        scaleX = 1f + 0.10f * p
+                        scaleY = scaleX
+                        alpha = 0.84f + 0.16f * p
                     },
             )
+            TextButton(onClick = onDone) {
+                Text(
+                    stringResource(R.string.btn_close),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
+        val scrubberLabel = stringResource(R.string.cd_undo)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .semantics {
+                    contentDescription = "$scrubberLabel: ${pos - 1} / ${maxPos - 1}"
+                    progressBarRangeInfo = ProgressBarRangeInfo(
+                        current = (pos - 1).toFloat(),
+                        range = 0f..(maxPos - 1).coerceAtLeast(1).toFloat(),
+                        steps = (maxPos - 2).coerceAtLeast(0),
+                    )
+                    setProgress { value ->
+                        if (!value.isFinite()) return@setProgress false
+                        val next = 1 + value.coerceIn(0f, maxPos - 1f).roundToInt()
+                        if (next != pos) currentSeek(next)
+                        next != pos
+                    }
+                }
+                .pointerInput(maxPos, rtl, motion) {
+                    val inset = thumbInset.toPx()
+                    val reach = elasticReach.toPx()
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        val usable = (size.width - 2f * inset).coerceAtLeast(1f)
+                        var last = currentPos
+                        var dragging = false
+                        motion.grab()
+                        try {
+                            while (true) {
+                                val change = awaitPointerEvent().changes.singleOrNull() ?: break
+                                if (change.id != down.id || change.isConsumed) break
+                                if (!dragging && change.pressed) {
+                                    val delta = change.position - down.position
+                                    if (delta.getDistance() < viewConfiguration.touchSlop) continue
+                                    if (abs(delta.y) > abs(delta.x)) break
+                                    dragging = true
+                                }
+                                change.consume()
+                                motion.move(change.position.x - inset, usable, reach)
+                                val fraction = if (rtl) 1f - motion.cursor else motion.cursor
+                                val next = 1 + (fraction * (maxPos - 1)).roundToInt()
+                                if (last != next) {
+                                    last = next
+                                    currentSeek(next)
+                                }
+                                if (!change.pressed) break
+                            }
+                        } finally {
+                            motion.release(visualFraction(last))
+                        }
+                    }
+                }
+                .drawWithCache {
+                    val inset = thumbInset.toPx()
+                    val usable = (size.width - 2f * inset).coerceAtLeast(1f)
+                    val reach = elasticReach.toPx()
+                    val bar = 6.dp.toPx()
+                    val thumb = 11.dp.toPx()
+                    val tickWidth = 1.5.dp.toPx()
+                    val tickStart = 7.dp.toPx()
+                    val tickEnd = 3.dp.toPx()
+                    val ticks = minOf(maxPos, 24)
+                    val cy = size.height * 0.5f
+                    onDrawBehind {
+                        val extra = motion.over
+                        val shrink = 1f - 0.18f * abs(extra) / reach
+                        val height = bar * (1f + motion.grip.value) * shrink
+                        val radius = CornerRadius(height * 0.5f)
+                        val fraction = if (motion.cursor.isFinite()) motion.cursor else visualFraction(pos)
+                        // Recoil may cross zero. Keep the opposite end anchored.
+                        val left = inset + if (fraction == 0f) extra else 0f
+                        val right = inset + usable + if (fraction == 1f) extra else 0f
+                        val width = (right - left).coerceAtLeast(1f)
+                        val thumbX = left + fraction * width
+                        val top = cy - height * 0.5f
+                        drawRoundRect(trackBg, Offset(left, top), Size(width, height), radius)
+                        val fill = if (rtl) right - thumbX else thumbX - left
+                        if (fill > 1f) {
+                            drawRoundRect(primary, Offset(if (rtl) thumbX else left, top), Size(fill, height), radius)
+                        }
+                        if (ticks > 1) {
+                            for (i in 0 until ticks) {
+                                val x = left + width * i / (ticks - 1)
+                                drawLine(
+                                    color = tickColor,
+                                    start = Offset(x, top - tickStart),
+                                    end = Offset(x, top - tickEnd),
+                                    strokeWidth = tickWidth,
+                                    cap = StrokeCap.Round,
+                                )
+                            }
+                        }
+                        drawCircle(primary, thumb, Offset(thumbX, cy))
+                        drawCircle(trackBg, thumb * 0.36f, Offset(thumbX, cy))
+                    }
+                },
+        )
     }
 }

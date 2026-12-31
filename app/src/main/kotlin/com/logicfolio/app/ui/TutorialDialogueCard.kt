@@ -2,10 +2,10 @@ package com.logicfolio.app.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,17 +33,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.logicfolio.app.R
-import com.logicfolio.app.theme.FolioShapes
 import com.logicfolio.app.theme.LocalReducedMotion
 import com.logicfolio.app.tutorial.TutorialPhase
 import com.logicfolio.showcase.TextKey
@@ -61,41 +57,31 @@ internal fun SocraticDialogueCard(
     collapsible: Boolean,
 ) {
     val reducedMotion = LocalReducedMotion.current
-    val targetColor = when (phase) {
-        TutorialPhase.COMPLETED -> MaterialTheme.colorScheme.tertiaryContainer
-        TutorialPhase.EXPLAIN -> MaterialTheme.colorScheme.secondaryContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerLow
-    }
-    val cardColor by animateColorAsState(
-        targetValue = targetColor,
-        animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 1.0f, stiffness = 380f),
-        label = "socraticCardColor",
-    )
     val frame = if (maxHeight == null) Modifier else Modifier.heightIn(max = maxHeight)
+    val motion = updateTransition(phase to step.titleKey, label = "tutorialDialogue")
     Box(
-        modifier = frame.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
-            .clip(FolioShapes.lg)
-            .drawBehind { drawRect(cardColor) },
+        modifier = frame.fillMaxWidth()
+            .playMotionRate(!reducedMotion && motion.isRunning)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
-        AnimatedContent(
-            targetState = phase to step.titleKey,
+        motion.AnimatedContent(
             transitionSpec = {
                 if (reducedMotion) fadeIn(tween(1)) togetherWith fadeOut(tween(1))
                 else fadeIn(spring(dampingRatio = 1.0f, stiffness = 460f)) togetherWith
                     fadeOut(spring(dampingRatio = 1.0f, stiffness = 560f))
             },
-            label = "socraticCard",
         ) { (curPhase, _) ->
             if (collapsible && curPhase == TutorialPhase.FREE_FINISH) {
                 FreeFinishInstructions(step)
                 return@AnimatedContent
             }
             Column(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val textModifier = if (maxHeight == null) Modifier else {
-                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                    val scroll = rememberScrollState()
+                    Modifier.weight(1f, fill = false).playMotionRate(scroll.isScrollInProgress).verticalScroll(scroll)
                 }
                 Column(
                     modifier = textModifier,
@@ -106,25 +92,25 @@ internal fun SocraticDialogueCard(
                             Text(
                                 text = stringResource(R.string.tut_done_title),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
                                 text = stringResource(R.string.tut_done_body),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         TutorialPhase.EXPLAIN -> {
                             Text(
                                 text = stringResource(R.string.tut_badge_rule),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.secondary,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             val ruleKey = step.explainKey ?: step.bodyKey
                             Text(
                                 text = stringResource(TextKeyResolver.resolve(ruleKey)),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
                         TutorialPhase.ASK, TutorialPhase.FREE_FINISH -> {
@@ -147,23 +133,20 @@ internal fun SocraticDialogueCard(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            val nudge = remember { MutableTransitionState(false) }
+                            nudge.targetState = nudgeKey != null
                             AnimatedVisibility(
-                                visible = nudgeKey != null,
+                                visibleState = nudge,
+                                modifier = Modifier.playMotionRate(!reducedMotion && !nudge.isIdle),
                                 enter = if (reducedMotion) fadeIn(tween(1)) else fadeIn() + expandVertically(),
                                 exit = if (reducedMotion) fadeOut(tween(1)) else fadeOut() + shrinkVertically(),
                             ) {
                                 nudgeKey?.let { key ->
-                                    Surface(
-                                        shape = FolioShapes.sm,
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                    ) {
-                                        Text(
-                                            text = stringResource(TextKeyResolver.resolve(key)),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                        )
-                                    }
+                                    Text(
+                                        text = stringResource(TextKeyResolver.resolve(key)),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
                                 }
                             }
                         }
@@ -175,7 +158,6 @@ internal fun SocraticDialogueCard(
                         onClick = if (explain) onAcknowledgeExplain else onStartPlaying,
                         faceColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
-                        cornerRadius = 14.dp,
                         depth = 3.5.dp,
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                     ) {
@@ -205,7 +187,7 @@ private fun FreeFinishInstructions(step: TutorialStep) {
                 }
             }
             .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -221,9 +203,11 @@ private fun FreeFinishInstructions(step: TutorialStep) {
     }
     if (reading) {
         FolioSheet(onDismiss = { reading = false }) { dismiss ->
+            val scroll = rememberScrollState()
             Column(
                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
+                    .playMotionRate(scroll.isScrollInProgress)
+                    .verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })

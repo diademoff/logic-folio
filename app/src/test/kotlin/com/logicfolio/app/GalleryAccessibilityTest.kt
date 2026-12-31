@@ -1,8 +1,10 @@
 package com.logicfolio.app
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -12,6 +14,7 @@ import com.logicfolio.app.theme.LogicFolioTheme
 import com.logicfolio.app.theme.ThemeMode
 import com.logicfolio.app.ui.GalleryScreen
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -65,10 +68,22 @@ class GalleryAccessibilityTest {
     }
 
     @Test
-    fun newGameIconAndBadgeNameTheirDistinctActionsAndGames() {
-        rule.onNodeWithContentDescription("Play · Mines").performClick()
-        rule.onNodeWithContentDescription("Interactive tutorial · Mines").performClick()
-        rule.onNodeWithContentDescription("Interactive tutorial · Loopy").performClick()
-        assertEquals(listOf("play-mines-false", "tutorial-mines", "tutorial-loopy"), events)
+    fun eachGameHasOnePlayTargetAndAccessibleSecondaryActions() {
+        for (name in listOf("Mines", "Loopy")) {
+            rule.onNodeWithContentDescription("Interactive tutorial · $name").assertDoesNotExist()
+            val card = rule.onNodeWithContentDescription("Play · $name")
+            val config = card.fetchSemanticsNode().config
+            assertTrue(config.contains(SemanticsActions.OnLongClick))
+            rule.openGalleryLesson(name)
+            card.performClick()
+        }
+        assertEquals(listOf("tutorial-mines", "play-mines-false", "tutorial-loopy", "play-loopy-false"), events)
     }
+}
+
+internal fun ComposeTestRule.openGalleryLesson(name: String) {
+    val card = onNodeWithContentDescription("Play · $name").fetchSemanticsNode()
+    val tutorial = card.config[SemanticsActions.CustomActions].single()
+    assertEquals("Interactive tutorial · $name", tutorial.label)
+    runOnIdle { assertTrue(tutorial.action()) }
 }

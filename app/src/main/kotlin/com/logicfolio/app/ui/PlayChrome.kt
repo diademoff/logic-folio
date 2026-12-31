@@ -1,11 +1,10 @@
 package com.logicfolio.app.ui
 
-import android.os.Build
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,18 +23,18 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -48,26 +47,31 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import com.logicfolio.app.R
 import com.logicfolio.app.board.boardActionLabelResource
 import com.logicfolio.app.motion.LocalLightRig
-import com.logicfolio.app.theme.FolioGlassTokens
+import com.logicfolio.app.motion.wakeLightRig
 import com.logicfolio.app.theme.FolioMotion
-import com.logicfolio.app.theme.FolioShapes
-import com.logicfolio.app.theme.GlassRole
 import com.logicfolio.app.theme.LocalDarkFraction
 import com.logicfolio.app.theme.LocalFolioFeedback
-import com.logicfolio.app.theme.LocalIsDark
 import com.logicfolio.app.theme.LocalReducedMotion
 import name.boyle.chris.sgtpuzzles.engine.KeyLabel
+
+internal fun Modifier.playMotionRate(moving: Boolean): Modifier =
+    preferredFrameRate(if (moving) FrameRateCategory.High else FrameRateCategory.Normal)
 
 @Composable
 internal fun PlayTopBar(
@@ -82,110 +86,105 @@ internal fun PlayTopBar(
     freezeTimer: Boolean = false,
     onMenuAnchorChanged: (Rect) -> Unit = {},
 ) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val compact = LocalConfiguration.current.screenHeightDp < 600
+    val titleStyle = if (compact || LocalDensity.current.fontScale > 1.2f) type.titleLarge else type.headlineMedium
     Layout(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("playTopBar")
-            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = if (compact) 4.dp else 8.dp),
         content = {
             QuietGlyphButton(
                 glyph = FolioGlyph.BACK,
                 accessibilityLabel = stringResource(R.string.cd_back),
                 onClick = onBack,
-                transparentSurface = true,
             )
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
+                style = titleStyle.copy(letterSpacing = (-0.03).em),
+                color = colors.onBackground,
+                modifier = Modifier.semantics { heading() },
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            Box {
                 if (presetLabel.isNotBlank()) {
                     val prettyPreset = remember(presetLabel) {
                         presetLabel.replace(Regex("(\\d+)x(\\d+)"), "$1×$2")
                     }
-                    Surface(
+                    Box(
                         modifier = Modifier
-                            .weight(1f, fill = false)
-                            .clickable(role = Role.Button, onClick = onPresetClick),
-                        shape = FolioShapes.xs,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button, onClick = onPresetClick)
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "$prettyPreset ▾",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            style = type.labelMedium,
+                            color = colors.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .background(colors.surfaceContainerHigh, CircleShape)
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
                         )
                     }
                 }
-                IsolatedTimerText(elapsedSecondsProvider, freezeTimer)
             }
-            QuietGlyphButton(
-                glyph = FolioGlyph.TUTORIAL,
-                accessibilityLabel = stringResource(R.string.cd_tutorial),
-                onClick = onOpenTutorial,
-                transparentSurface = true,
-            )
-            QuietGlyphButton(
-                glyph = FolioGlyph.MORE,
-                accessibilityLabel = stringResource(R.string.cd_menu),
-                onClick = onToggleMenu,
-                transparentSurface = true,
-                modifier = Modifier
-                    .testTag("overflow")
-                    .onGloballyPositioned { onMenuAnchorChanged(it.boundsInRoot()) },
-            )
+            IsolatedTimerText(elapsedSecondsProvider, freezeTimer)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuietGlyphButton(
+                    glyph = FolioGlyph.TUTORIAL,
+                    accessibilityLabel = stringResource(R.string.cd_tutorial),
+                    onClick = onOpenTutorial,
+                    transparentSurface = true,
+                )
+                QuietGlyphButton(
+                    glyph = FolioGlyph.MORE,
+                    accessibilityLabel = stringResource(R.string.cd_menu),
+                    onClick = onToggleMenu,
+                    modifier = Modifier
+                        .testTag("overflow")
+                        .onGloballyPositioned { onMenuAnchorChanged(it.boundsInRoot()) },
+                )
+            }
         },
-    ) { (backKey, name, details, helpKey, menuKey), constraints ->
+    ) { (backKey, name, preset, clock, tools), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val back = backKey.measure(loose)
-        val help = helpKey.measure(loose)
-        val menu = menuKey.measure(loose)
         val width = constraints.maxWidth
-        val inset = 12.dp.roundToPx()
-        val start = back.width + inset
-        val actions = width - menu.width - 8.dp.roundToPx() - help.width
-        val inline = (actions - inset - start).coerceAtLeast(0)
-        val nameWidth = name.maxIntrinsicWidth(Constraints.Infinity)
-        val fullTitle = nameWidth > width - start
-        val stacked = !fullTitle && (nameWidth > inline || details.maxIntrinsicWidth(Constraints.Infinity) > inline)
-        val titleWidth = when {
-            fullTitle -> width
-            stacked -> width - start
-            else -> inline
+        val gap = 12.dp.roundToPx()
+        val back = backKey.measure(loose)
+        val actions = tools.measure(loose)
+        val center = (width - back.width - actions.width).coerceAtLeast(0)
+        val time = clock.measure(loose.copy(maxWidth = center))
+        val heading = name.measure(loose)
+        val size = preset.measure(loose)
+        val detailsWidth = heading.width + gap + size.width
+        val singleRow = (compact || width > 600.dp.roundToPx()) &&
+            detailsWidth + 3 * gap + time.width <= center
+        val stacked = detailsWidth > width
+        val top = maxOf(back.height, actions.height, time.height, if (singleRow) maxOf(heading.height, size.height) else 0)
+        val lower = when {
+            singleRow -> 0
+            stacked -> heading.height + size.height
+            else -> maxOf(heading.height, size.height)
         }
-        val detailsWidth = if (stacked) (actions - inset).coerceAtLeast(0) else inline
-        val heading = name.measure(loose.copy(maxWidth = titleWidth))
-        val info = details.measure(loose.copy(maxWidth = detailsWidth))
-        val gap = 2.dp.roundToPx()
-        if (stacked) {
-            // Back shares the title row. The two trailing buttons share the preset row.
-            val top = maxOf(heading.height, back.height)
-            val bottom = maxOf(info.height, help.height, menu.height)
-            layout(width, top + gap + bottom) {
-                back.placeRelative(0, (top - back.height) / 2)
-                heading.placeRelative(start, (top - heading.height) / 2)
-                info.placeRelative(0, top + gap + (bottom - info.height) / 2)
-                help.placeRelative(actions, top + gap + (bottom - help.height) / 2)
-                menu.placeRelative(width - menu.width, top + gap + (bottom - menu.height) / 2)
-            }
-        } else {
-            // Let an especially long title use the entire width below the controls.
-            val lines = if (fullTitle) info.height else heading.height + gap + info.height
-            val row = maxOf(lines, back.height, help.height, menu.height)
-            val height = if (fullTitle) row + gap + heading.height else row
-            layout(width, height) {
-                back.placeRelative(0, (row - back.height) / 2)
-                heading.placeRelative(if (fullTitle) 0 else start, if (fullTitle) row + gap else (row - lines) / 2)
-                info.placeRelative(start, (row - lines) / 2 + lines - info.height)
-                help.placeRelative(actions, (row - help.height) / 2)
-                menu.placeRelative(width - menu.width, (row - menu.height) / 2)
+        layout(width, top + lower) {
+            back.placeRelative(0, (top - back.height) / 2)
+            actions.placeRelative(width - actions.width, (top - actions.height) / 2)
+            val timerX = if (singleRow) width - actions.width - gap - time.width
+                else back.width + (center - time.width) / 2
+            time.placeRelative(timerX, (top - time.height) / 2)
+            if (singleRow) {
+                heading.placeRelative(back.width + gap, (top - heading.height) / 2)
+                size.placeRelative(back.width + 2 * gap + heading.width, (top - size.height) / 2)
+            } else if (stacked) {
+                heading.placeRelative(0, top)
+                size.placeRelative(0, top + heading.height)
+            } else {
+                heading.placeRelative(0, top + (lower - heading.height) / 2)
+                size.placeRelative(width - size.width, top + (lower - size.height) / 2)
             }
         }
     }
@@ -228,7 +227,8 @@ internal fun KeyStripRow(keys: List<KeyLabel>, enabled: Boolean = true, onPress:
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // The side panel already scrolls. A tall keypad in portrait gets its own viewport.
         val strip = if (constraints.hasBoundedHeight) {
-            Modifier.heightIn(max = maxHeight * 0.30f).verticalScroll(rememberScrollState())
+            val scroll = rememberScrollState()
+            Modifier.heightIn(max = maxHeight * 0.30f).playMotionRate(scroll.isScrollInProgress).verticalScroll(scroll)
         } else {
             Modifier
         }
@@ -242,7 +242,6 @@ internal fun KeyStripRow(keys: List<KeyLabel>, enabled: Boolean = true, onPress:
                     onClick = { onPress(key.button) },
                     enabled = enabled,
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-                    cornerRadius = if (compact) 10.dp else 13.dp,
                     depth = 3.dp,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp),
                 ) {
@@ -266,51 +265,49 @@ internal fun DualSpringModePill(
     val view = LocalView.current
     val feedback = LocalFolioFeedback.current
     val reducedMotion = LocalReducedMotion.current
-    val darkFraction = LocalDarkFraction.current.value
+    val darkFraction = LocalDarkFraction.current
     val allowAgsl = resolveGlassTier(override = LocalGlassTierOverride.current) == GlassTier.T_A
     val lightRig = LocalLightRig.current
 
-    val target = if (secondarySelected) 1f else 0f
-    val lead = animateFloatAsState(
-        targetValue = target,
-        animationSpec = if (reducedMotion) snap() else FolioMotion.pillLead,
+    // The shared edge springs settle at a half-pixel threshold. Animate over 100 units.
+    val motion = updateTransition(secondarySelected, label = "modeSelection")
+    val lead = motion.animateFloat(
+        transitionSpec = { if (reducedMotion) snap() else FolioMotion.pillLead },
         label = "pillLead",
-    )
-    val trail = animateFloatAsState(
-        targetValue = target,
-        animationSpec = if (reducedMotion) snap() else FolioMotion.pillTrail,
+    ) { if (it) 100f else 0f }
+    val trail = motion.animateFloat(
+        transitionSpec = { if (reducedMotion) snap() else FolioMotion.pillTrail },
         label = "pillTrail",
-    )
+    ) { if (it) 100f else 0f }
     val pillColor = MaterialTheme.colorScheme.primary
-    val pillShadow = lerp(pillColor, Color.Black, 0.25f + 0.23f * darkFraction)
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val borderCol = MaterialTheme.colorScheme.outlineVariant
     val onSurface = MaterialTheme.colorScheme.onSurface
     val onPrimary = MaterialTheme.colorScheme.onPrimary
     val labelStyle = MaterialTheme.typography.labelLarge.copy(textAlign = TextAlign.Center)
-    val shape = FolioShapes.md
 
     Row(
         modifier = modifier
             .graphicsLayer { alpha = if (enabled) 1f else 0.42f }
-            .clip(shape)
+            .playMotionRate(!reducedMotion && motion.isRunning)
+            .then(if (enabled) Modifier.wakeLightRig() else Modifier)
+            .clip(CircleShape)
             .background(trackColor)
-            .border(1.dp, borderCol, shape)
             .selectableGroup()
             .drawBehind {
                 val pad = 3.5.dp.toPx()
                 val ledge = 2.5.dp.toPx()
                 val half = size.width * 0.5f
-                val lVal = lead.value
-                val tVal = trail.value
+                val lVal = lead.value * 0.01f
+                val tVal = trail.value * 0.01f
                 val vLead = if (layoutDirection == LayoutDirection.Rtl) 1f - lVal else lVal
                 val vTrail = if (layoutDirection == LayoutDirection.Rtl) 1f - tVal else tVal
                 val left = minOf(vLead, vTrail) * half + pad
                 val right = maxOf(vLead, vTrail) * half + half - pad
                 val pillW = (right - left).coerceAtLeast(half * 0.5f)
                 val pillH = (size.height - pad * 2f - ledge).coerceAtLeast(4f)
-                val r = 12.dp.toPx()
-                AgslCeramicKeyMaterial.drawSquircleLedge(
+                val r = minOf(pillW, pillH) * 0.5f
+                val pillShadow = lerp(pillColor, Color.Black, 0.18f + 0.16f * darkFraction.value)
+                AgslCeramicKeyMaterial.drawLedge(
                     scope = this,
                     size = Size(pillW, pillH),
                     topLeft = Offset(left, pad + ledge),
@@ -323,10 +320,9 @@ internal fun DualSpringModePill(
                     topLeft = Offset(left, pad),
                     cornerRadiusPx = r,
                     faceColor = pillColor,
-                    darkFraction = darkFraction,
+                    darkFraction = darkFraction.value,
                     pressFraction = 0f,
                     lightRig = lightRig,
-                    borderColor = pillShadow,
                     allowAgsl = allowAgsl,
                 )
             }
@@ -337,7 +333,7 @@ internal fun DualSpringModePill(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .weight(1f)
-                .clip(FolioShapes.sm)
+                .clip(CircleShape)
                 .selectable(
                     selected = !secondarySelected,
                     enabled = enabled,
@@ -354,7 +350,7 @@ internal fun DualSpringModePill(
                 text = primaryLabel,
                 style = labelStyle,
                 color = ColorProducer {
-                    val cov = ((lead.value + trail.value) * 0.5f).coerceIn(0f, 1f)
+                    val cov = ((lead.value + trail.value) * 0.005f).coerceIn(0f, 1f)
                     lerp(onSurface, onPrimary, 1f - cov)
                 },
             )
@@ -363,7 +359,7 @@ internal fun DualSpringModePill(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .weight(1f)
-                .clip(FolioShapes.sm)
+                .clip(CircleShape)
                 .selectable(
                     selected = secondarySelected,
                     enabled = enabled,
@@ -380,7 +376,7 @@ internal fun DualSpringModePill(
                 text = secondaryLabel,
                 style = labelStyle,
                 color = ColorProducer {
-                    val cov = ((lead.value + trail.value) * 0.5f).coerceIn(0f, 1f)
+                    val cov = ((lead.value + trail.value) * 0.005f).coerceIn(0f, 1f)
                     lerp(onSurface, onPrimary, cov)
                 },
             )
@@ -438,8 +434,6 @@ internal fun PlayBottomBar(
                 onClick = onHint,
                 modifier = key,
                 enabled = canHint && !isTerminalState,
-                faceColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         },
     ) { (undoKey, redoKey, modes, hintKey), constraints ->

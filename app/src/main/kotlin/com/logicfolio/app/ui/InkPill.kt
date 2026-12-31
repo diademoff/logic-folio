@@ -1,10 +1,9 @@
 package com.logicfolio.app.ui
 
-import android.graphics.Path
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -21,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,30 +33,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.logicfolio.app.theme.FolioMotion
@@ -65,17 +66,18 @@ import com.logicfolio.app.theme.LocalFolioFeedback
 import com.logicfolio.app.theme.LocalReducedMotion
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-private val chipRadius = 12.dp
-private val hitInset = 5.dp
+private val hitInset = 4.dp
 
 private class InkMotion {
     var left by mutableFloatStateOf(0f)
     var right by mutableFloatStateOf(0f)
     var held by mutableStateOf(false)
+    var settling by mutableStateOf(false)
     var dragging by mutableStateOf(false)
     // A whole drag can begin and end before the next composition.
     var landing by mutableIntStateOf(0)
@@ -177,15 +179,13 @@ internal fun InkPillRow(
         if (index != safeIndex) feedback.toggle(view, true)
         onSelect(index)
     }
-    val lift by animateFloatAsState(
-        targetValue = if (motion.held && !reducedMotion) 1f else 0f,
-        animationSpec = when {
-            reducedMotion -> snap()
-            motion.held -> spring(dampingRatio = 0.55f, stiffness = 420f)
-            else -> spring(dampingRatio = 0.70f, stiffness = 300f)
-        },
-        label = "inkLift",
-    )
+    val lift = remember { Animatable(0f) }
+    var rowSize by remember { mutableStateOf(IntSize.Zero) }
+    LaunchedEffect(motion.held, reducedMotion) {
+        if (reducedMotion) lift.animateTo(0f, snap())
+        else if (motion.held) lift.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 420f))
+        else if (lift.value != 0f) lift.animateTo(0f, spring(dampingRatio = 0.70f, stiffness = 300f))
+    }
 
     LaunchedEffect(safeIndex, targetRect, reducedMotion, motion.dragging, motion.landing) {
         val target = targetRect ?: return@LaunchedEffect
@@ -196,18 +196,26 @@ internal fun InkPillRow(
             motion.right = target.right
             return@LaunchedEffect
         }
+        if (target.left == motion.left && target.right == motion.right) return@LaunchedEffect
         val movingRight = target.left > motion.left
-        launch {
-            val spec = if (movingRight) FolioMotion.pillTrail else FolioMotion.pillLead
-            Animatable(motion.left).animateTo(target.left, spec) {
-                if (!motion.dragging) motion.left = value
+        motion.settling = true
+        try {
+            coroutineScope {
+                launch {
+                    val spec = if (movingRight) FolioMotion.pillTrail else FolioMotion.pillLead
+                    Animatable(motion.left).animateTo(target.left, spec) {
+                        if (!motion.dragging) motion.left = value
+                    }
+                }
+                launch {
+                    val spec = if (movingRight) FolioMotion.pillLead else FolioMotion.pillTrail
+                    Animatable(motion.right).animateTo(target.right, spec) {
+                        if (!motion.dragging) motion.right = value
+                    }
+                }
             }
-        }
-        launch {
-            val spec = if (movingRight) FolioMotion.pillLead else FolioMotion.pillTrail
-            Animatable(motion.right).animateTo(target.right, spec) {
-                if (!motion.dragging) motion.right = value
-            }
+        } finally {
+            motion.settling = false
         }
     }
 
@@ -240,33 +248,36 @@ internal fun InkPillRow(
         }
     }
 
-    val fadeBg = MaterialTheme.colorScheme.background
-    val containerMod = modifier.fillMaxWidth().let { base ->
-        if (scroll == null) base else base
-            .drawWithCache {
-                val width = 12.dp.toPx()
-                val clear = fadeBg.copy(alpha = 0f)
-                val left = Brush.horizontalGradient(listOf(fadeBg, clear), 0f, width)
-                val right = Brush.horizontalGradient(listOf(clear, fadeBg), size.width - width, size.width)
-                val area = Size(width, size.height)
-                val end = Offset(size.width - width, 0f)
-                onDrawWithContent {
-                    drawContent()
-                    val rtl = layoutDirection == LayoutDirection.Rtl
-                    val startAlpha = (scroll.value / width).coerceIn(0f, 1f)
-                    val endAlpha = ((scroll.maxValue - scroll.value) / width).coerceIn(0f, 1f)
-                    val a = if (rtl) endAlpha else startAlpha
-                    val b = if (rtl) startAlpha else endAlpha
-                    if (a > 0f) drawRect(left, Offset.Zero, area, alpha = a)
-                    if (b > 0f) drawRect(right, end, area, alpha = b)
-                }
+    val moving = motion.dragging || motion.settling || lift.isRunning || scroll?.isScrollInProgress == true
+    val track = modifier
+        .preferredFrameRate(if (moving) FrameRateCategory.High else FrameRateCategory.Normal)
+        .clip(CircleShape)
+        .background(trackColor)
+        .padding(horizontal = hitInset)
+    val containerMod = if (scroll == null) track.fillMaxWidth() else track
+        .drawWithCache {
+            val width = 18.dp.toPx()
+            val clear = trackColor.copy(alpha = 0f)
+            val left = Brush.horizontalGradient(listOf(trackColor, clear), 0f, width)
+            val right = Brush.horizontalGradient(listOf(clear, trackColor), size.width - width, size.width)
+            val area = Size(width, size.height)
+            val end = Offset(size.width - width, 0f)
+            onDrawWithContent {
+                drawContent()
+                val rtl = layoutDirection == LayoutDirection.Rtl
+                val startAlpha = (scroll.value / width).coerceIn(0f, 1f)
+                val endAlpha = ((scroll.maxValue - scroll.value) / width).coerceIn(0f, 1f)
+                val a = if (rtl) endAlpha else startAlpha
+                val b = if (rtl) startAlpha else endAlpha
+                if (a > 0f) drawRect(left, Offset.Zero, area, alpha = a)
+                if (b > 0f) drawRect(right, end, area, alpha = b)
             }
-            .horizontalScroll(scroll)
-    }
+        }
+        .horizontalScroll(scroll)
 
-    val spacing = if (scrollable) 8.dp else 4.dp
+    val spacing = if (scrollable) 4.dp else 2.dp
     val sidePadding = when {
-        scrollable -> 12.dp
+        scrollable -> 16.dp
         LocalDensity.current.fontScale > 1.3f -> 2.dp
         else -> 8.dp
     }
@@ -284,6 +295,7 @@ internal fun InkPillRow(
         Box(modifier = rowWidth) {
             Row(
                 modifier = rowWidth
+                    .onSizeChanged { rowSize = it }
                     .selectableGroup()
                     .dragInk(motion, chipBounds, labels.size, scrollable) { select.value(it) },
                 horizontalArrangement = Arrangement.spacedBy(spacing),
@@ -299,15 +311,6 @@ internal fun InkPillRow(
                             role = Role.Tab,
                             onClick = { select.value(idx) },
                         )
-                        .drawBehind {
-                            val inset = hitInset.toPx()
-                            drawRoundRect(
-                                color = trackColor,
-                                topLeft = Offset(0f, inset),
-                                size = Size(size.width, size.height - 2f * inset),
-                                cornerRadius = CornerRadius(chipRadius.toPx()),
-                            )
-                        }
                         .then(body)
                     Box(modifier = chipMod, contentAlignment = Alignment.Center) {
                         Text(
@@ -321,74 +324,51 @@ internal fun InkPillRow(
                 }
             }
 
+            // The moving viewport has a hardware round-rect outline. The second row keeps
+            // the same full layout as the first, so even an in-flight label changes ink exactly
+            // at the pill boundary. Only placement and the small viewport change each frame.
             Box(
-                modifier = Modifier.matchParentSize(),
-                contentAlignment = AbsoluteAlignment.CenterLeft,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .absoluteOffset { IntOffset(motion.left.roundToInt(), 0) }
-                        .testTag(pillTestTag)
-                        .layout { measurable, constraints ->
-                            val w = (motion.right - motion.left).roundToInt().coerceAtLeast(0)
-                            val h = constraints.maxHeight
-                            val placeable = measurable.measure(
-                                constraints.copy(minWidth = w, maxWidth = w, minHeight = h, maxHeight = h),
-                            )
-                            layout(w, h) { placeable.place(0, 0) }
-                        }
-                        .drawBehind {
-                            if (size.width <= 0.5f || size.height <= 0.5f) return@drawBehind
-                            val inset = motion.inset(size.height, targetRect?.width ?: size.width, hitInset.toPx(), lift)
-                            drawRoundRect(
-                                color = pillColor(),
-                                topLeft = Offset(0f, inset),
-                                size = Size(size.width, size.height - 2f * inset),
-                                cornerRadius = CornerRadius(chipRadius.toPx()),
-                            )
-                        },
-                )
-            }
-
-            Row(
                 modifier = Modifier
                     .matchParentSize()
-                    .clearAndSetSemantics {}
-                    .drawWithCache {
-                        val clip = Path()
-                        val radius = chipRadius.toPx()
-                        val pad = hitInset.toPx()
-                        onDrawWithContent {
-                            if (motion.right - motion.left > 1f) {
-                                val inset = motion.inset(size.height, targetRect?.width ?: size.width, pad, lift)
-                                clip.rewind()
-                                clip.addRoundRect(
-                                    motion.left, inset, motion.right, size.height - inset,
-                                    radius, radius, Path.Direction.CW,
-                                )
-                                val canvas = drawContext.canvas.nativeCanvas
-                                val saved = canvas.save()
-                                canvas.clipPath(clip)
-                                drawContent()
-                                canvas.restoreToCount(saved)
-                            }
-                        }
+                    .layout { measurable, constraints ->
+                        val fullW = constraints.maxWidth
+                        val fullH = constraints.maxHeight
+                        val width = (motion.right - motion.left).roundToInt().coerceIn(0, fullW)
+                        val pad = motion.inset(fullH.toFloat(), targetRect?.width ?: 1f, hitInset.toPx(), lift.value)
+                            .roundToInt().coerceIn(0, fullH / 2)
+                        val pill = measurable.measure(Constraints.fixed(width, fullH - 2 * pad))
+                        layout(fullW, fullH) { pill.place(motion.left.roundToInt(), pad) }
                     },
-                horizontalArrangement = Arrangement.spacedBy(spacing),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                labels.forEach { label ->
-                    Box(
-                        modifier = Modifier.let { if (scrollable) it else it.weight(1f) }.then(body),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label,
-                            style = labelStyle,
-                            color = activeTextColor,
-                            textAlign = TextAlign.Center,
-                            modifier = widthMod,
-                        )
+                Row(
+                    modifier = Modifier
+                        .testTag(pillTestTag)
+                        .clearAndSetSemantics {}
+                        .clip(CircleShape)
+                        .drawBehind { drawRect(pillColor()) }
+                        .layout { measurable, constraints ->
+                            val full = rowSize
+                            val row = measurable.measure(Constraints.fixed(full.width, full.height))
+                            layout(constraints.maxWidth, constraints.maxHeight) {
+                                row.place(-motion.left.roundToInt(), (constraints.maxHeight - full.height) / 2)
+                            }
+                        },
+                    horizontalArrangement = Arrangement.spacedBy(spacing),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    labels.forEach { label ->
+                        Box(
+                            modifier = Modifier.let { if (scrollable) it else it.weight(1f) }.then(body),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = labelStyle,
+                                color = activeTextColor,
+                                textAlign = TextAlign.Center,
+                                modifier = widthMod,
+                            )
+                        }
                     }
                 }
             }

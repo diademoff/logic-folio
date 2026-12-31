@@ -24,6 +24,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
@@ -39,6 +40,7 @@ import com.logicfolio.app.theme.GlassRole
 import com.logicfolio.app.theme.LogicFolioTheme
 import com.logicfolio.app.theme.SlateDarkScheme
 import com.logicfolio.app.theme.ThemeMode
+import com.logicfolio.app.ui.DetentMotion
 import com.logicfolio.app.ui.GalleryScreen
 import com.logicfolio.app.ui.GlassTierOverride
 import com.logicfolio.app.ui.LocalGlassTierOverride
@@ -49,6 +51,7 @@ import com.logicfolio.app.ui.PlayTopBar
 import com.logicfolio.app.ui.ShareImportDialog
 import com.logicfolio.app.ui.ThemeDetentSlider
 import com.logicfolio.app.ui.modalGlassContainerColor
+import com.logicfolio.app.ui.rememberDetentMotion
 import com.logicfolio.showcase.ShowcaseRegistry
 import name.boyle.chris.sgtpuzzles.engine.Midend
 import kotlin.math.abs
@@ -82,9 +85,8 @@ class ParityUiAndGlassTest {
             }
         }
         rule.waitForIdle()
-        val subtitleBounds = rule.onNodeWithText(
-            rule.activity.getString(R.string.gallery_subtitle),
-        ).getUnclippedBoundsInRoot()
+        rule.onNodeWithText(rule.activity.getString(R.string.gallery_subtitle)).assertDoesNotExist()
+        val headerBounds = rule.onNodeWithTag("galleryHeader").getUnclippedBoundsInRoot()
         val settingsBounds = rule.onNodeWithContentDescription(
             rule.activity.getString(R.string.cd_settings),
         ).getUnclippedBoundsInRoot()
@@ -94,7 +96,7 @@ class ParityUiAndGlassTest {
         ).getUnclippedBoundsInRoot()
 
         assertTrue(settingsBounds.width >= 48.dp && settingsBounds.height >= 48.dp, "Settings target < 48dp: $settingsBounds")
-        val headerLowest = maxOf(subtitleBounds.bottom, settingsBounds.bottom)
+        val headerLowest = maxOf(headerBounds.bottom, settingsBounds.bottom)
         assertTrue(
             dailyBounds.top >= headerLowest + 8.dp,
             "Daily card top (${dailyBounds.top}) must sit >= 8 dp below header ($headerLowest)",
@@ -134,6 +136,21 @@ class ParityUiAndGlassTest {
             "API 26 AUTO dark header lum=$lum drifted > 0.03 from compositeChrome ($expectedLum)",
         )
         bmp.recycle()
+    }
+
+    @Test
+    fun detentReturnsToSelectionAfterAShortDragBetweenFrames() {
+        lateinit var dial: DetentMotion
+        rule.setContent { dial = rememberDetentMotion(index = 1, reduced = false) }
+        rule.runOnIdle {
+            dial.dragging = true
+            dial.position = 1.25f
+            dial.finishDrag()
+        }
+        rule.runOnIdle {
+            assertEquals(1f, dial.position)
+            assertFalse(dial.moving)
+        }
     }
 
     @Test

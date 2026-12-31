@@ -156,15 +156,16 @@ class VisualQaAndInteractionTest {
             }
         }
 
-        // 1. Light gallery screenshot with realistic live statuses ("1:18", "✓ Learn", "New")
+        // 1. Light gallery screenshot with a live best time
         val lightBmp = saveScreenshot("gallery_light")
         assertTrue(sampleEdgeLuminance(lightBmp) > 0.78, "Light gallery background must be warm paper")
 
-        // 2. Non-nested click check: tapping tutorial icon opens tutorial without opening game
-        rule.onNodeWithContentDescription("Interactive tutorial · Bridges").performClick()
+        // 2. A single target covers both the artwork and the title.
+        rule.onNodeWithContentDescription("Interactive tutorial · Loopy").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Play · Loopy").performClick()
         rule.waitForIdle()
-        assertEquals(1, openedTutorials.size)
-        assertEquals(0, openedGames.size)
+        assertEquals(0, openedTutorials.size)
+        assertEquals(listOf("loopy"), openedGames)
 
         // 3. Switch theme live via Settings sheet ThemeDetentSlider ("Dark")
         rule.onNodeWithContentDescription("Settings").performClick()

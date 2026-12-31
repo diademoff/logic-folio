@@ -15,6 +15,7 @@
 
     <string name="badge_learn">Lernen</string>
     <string name="badge_new">Neu</string>
+    <string name="badge_saved_game">Gespeicherte Partie</string>
     <string name="badge_solved_count">%1$d gelöst</string>
     <string name="badge_best_time">Bestzeit %1$s</string>
 

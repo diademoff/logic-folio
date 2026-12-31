@@ -471,8 +471,15 @@ def check_files(
         if rel == "app/src/main/kotlin/com/logicfolio/app/ui/InkPill.kt":
             if len(re.findall(r"\bAnimatable\s*\(", clean_text)) < 2:
                 errors.append(f"{rel}: InkPill must drive >= 2 independent Animatable edges (lead & trail)")
-            if not re.search(r"\b(?:clipPath|clipRect)\s*\(", clean_text):
-                errors.append(f"{rel}: InkPill must clip foreground ink text via clipPath/clipRect")
+            # A clipped foreground row can use a native outline instead of a draw-time path.
+            ink_mask = re.search(
+                r"\.testTag\(pillTestTag\)\s*(?:\.clearAndSetSemantics\s*\{\s*\}\s*)?\.clip\(CircleShape\)",
+                clean_text,
+            )
+            if not ink_mask and not re.search(r"\bclipRect\s*\(", clean_text):
+                errors.append(f"{rel}: InkPill needs a clipped foreground row or clipRect")
+            if re.search(r"\bclipPath\s*\(", clean_text):
+                errors.append(f"{rel}: avoid clipPath on moving pills")
 
         # 14. Gallery must use LazyVerticalGrid with stable keys (never LazyColumn of Row-pairs)
         if rel == "app/src/main/kotlin/com/logicfolio/app/ui/GalleryScreen.kt":

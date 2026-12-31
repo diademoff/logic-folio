@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
@@ -21,10 +22,19 @@ import androidx.compose.ui.unit.Density
 import com.logicfolio.app.storage.FolioStorage
 import com.logicfolio.app.theme.LogicFolioTheme
 import com.logicfolio.app.theme.ThemeMode
+import com.logicfolio.app.ui.FolioSheet
+import com.logicfolio.app.ui.FolioSheetHost
 import com.logicfolio.app.ui.GalleryScreen
+import com.logicfolio.app.ui.LocalDailyCover
+import com.logicfolio.app.ui.PreparedCover
+import com.logicfolio.app.ui.rememberPreparedCover
+import com.logicfolio.showcase.ShowcaseRegistry
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import name.boyle.chris.sgtpuzzles.engine.Midend
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,7 +51,12 @@ class GalleryLayoutTest {
 
     private fun show(locale: String = "en", scale: Float = 1f, withScore: Boolean = false) {
         val storage = FolioStorage(rule.activity)
-        if (withScore) storage.recordSolved("solo", 75, null)
+        if (withScore) {
+            storage.recordSolved("mines", 754, null)
+            val mines = checkNotNull(ShowcaseRegistry.byBackend("mines"))
+            val game = Midend.fromGameId(mines.game, mines.tutorial.frozenGameId)
+            storage.flushGameNow("mines", game.serialise().serialise())
+        }
         rule.setContent {
             val config = Configuration(LocalConfiguration.current).apply { fontScale = scale }
             CompositionLocalProvider(
@@ -101,6 +116,37 @@ class GalleryLayoutTest {
     }
 
     @Test
+    fun sheetReusesTheDailyRecordingOnlyForItsExactSave() {
+        val game = ShowcaseRegistry.all.first()
+        val saved = Midend.fromGameId(game.game, game.tutorial.frozenGameId).serialise().serialise()
+        lateinit var hero: PreparedCover
+        lateinit var preview: PreparedCover
+        lateinit var other: PreparedCover
+        lateinit var demo: PreparedCover
+        rule.setContent {
+            LogicFolioTheme(ThemeMode.LIGHT, dynamicColor = false, reducedMotion = true) {
+                FolioSheetHost {
+                    hero = rememberPreparedCover(game, saved)
+                    CompositionLocalProvider(LocalDailyCover provides hero) {
+                        FolioSheet(onDismiss = {}) {
+                            preview = rememberPreparedCover(game, saved)
+                            other = rememberPreparedCover(game, null)
+                            demo = rememberPreparedCover(game, saved, share = false)
+                            androidx.compose.material3.Text("Preview")
+                        }
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("Preview").assertIsDisplayed()
+        rule.runOnIdle {
+            assertSame(hero.layer, preview.layer)
+            assertNotSame(hero.layer, other.layer)
+            assertNotSame(hero.layer, demo.layer)
+        }
+    }
+
+    @Test
     fun phoneKeepsTwoEqualColumnsWithFullHeightPlayTargets() {
         show()
         assertRow(390, "Mines", "Loopy")
@@ -108,6 +154,17 @@ class GalleryLayoutTest {
         assertEquals(12f, card("Bridges").top - first.bottom, 1f)
         rule.onRoot().performTouchInput { click(Offset(first.center.x, first.bottom - 6f)) }
         assertEquals(listOf("mines"), opened)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-port-mdpi")
+    fun compactPhoneStillFitsTwoCoversAndASeparateSettingsRow() {
+        show()
+        assertRow(360, "Mines", "Loopy")
+        val settings = rule.onNodeWithContentDescription("Settings").fetchSemanticsNode().boundsInRoot
+        val title = rule.onNodeWithText("Logic Folio").fetchSemanticsNode().boundsInRoot
+        assertTrue(settings.right < 180f && settings.bottom + 8f <= title.top)
+        assertVisibleTextFits()
     }
 
     @Test
@@ -120,9 +177,17 @@ class GalleryLayoutTest {
     }
 
     @Test
-    fun doubleSizeRussianSubtitleWrapsBesideTheScore() {
+    fun aSavedGameAndItsRecordAreAnnouncedTogether() {
+        show(withScore = true)
+        val card = rule.onNodeWithContentDescription("Play · Mines").fetchSemanticsNode()
+        assertEquals("Saved game, Best 12:34", card.config[SemanticsProperties.StateDescription])
+        assertVisibleTextFits()
+    }
+
+    @Test
+    fun doubleSizeRussianHeaderKeepsOnlyTheTitle() {
         show(locale = "ru", scale = 2f, withScore = true)
-        rule.onNodeWithContentDescription("★ 1").assertIsDisplayed()
+        rule.onNodeWithContentDescription("★ 1").assertDoesNotExist()
         assertVisibleTextFits()
     }
 
@@ -130,7 +195,7 @@ class GalleryLayoutTest {
     fun doubleSizeTypeUsesOneColumnAndKeepsTheDailyTaskAndDescriptionsReadable() {
         show(locale = "de", scale = 2f, withScore = true)
         rule.onNodeWithText("Tagesrätsel", substring = true).assertIsDisplayed()
-        rule.onNodeWithContentDescription("★ 1").assertIsDisplayed()
+        rule.onNodeWithContentDescription("★ 1").assertDoesNotExist()
         rule.onNodeWithText("Mines").assertIsDisplayed()
         assertVisibleTextFits()
         assertEquals(358f, card("Mines", "Spielen").width, 1f)

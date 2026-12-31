@@ -30,7 +30,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,7 +59,6 @@ import com.logicfolio.app.haptics.PuzzleHapticsEngine
 import com.logicfolio.app.storage.FolioStorage
 import com.logicfolio.app.theme.FolioFeedback
 import com.logicfolio.app.theme.FolioMotion
-import com.logicfolio.app.theme.LocalDarkFraction
 import com.logicfolio.app.theme.LocalReducedMotion
 import com.logicfolio.app.theme.LogicFolioTheme
 import com.logicfolio.app.theme.ThemeMode
@@ -73,6 +72,7 @@ import com.logicfolio.app.ui.LocalSharedTransitionScope
 import com.logicfolio.app.ui.PlayScreen
 import com.logicfolio.app.ui.TutorialScreen
 import com.logicfolio.app.ui.rememberAdaptiveGlassTier
+import com.logicfolio.app.ui.playMotionRate
 import com.logicfolio.showcase.ShowcaseGame
 import com.logicfolio.showcase.ShowcaseRegistry
 import java.time.LocalDate
@@ -173,15 +173,14 @@ class MainActivity : ComponentActivity() {
                     val view = LocalView.current
                     val effectiveReducedMotion = LocalReducedMotion.current
                     val bgArgb = MaterialTheme.colorScheme.background.toArgb()
-                    val darkFraction = LocalDarkFraction.current.value
-                    SideEffect {
+                    LaunchedEffect(view, bgArgb, isDark) {
                         window.decorView.setBackgroundColor(bgArgb)
                         val insets = WindowCompat.getInsetsController(window, view)
-                        val lightBars = darkFraction < 0.5f
+                        val lightBars = !isDark
                         insets.isAppearanceLightStatusBars = lightBars
                         insets.isAppearanceLightNavigationBars = lightBars
                     }
-                    androidx.compose.runtime.LaunchedEffect(settings.themeMode) {
+                    LaunchedEffect(settings.themeMode) {
                         syncApplicationNightMode(settings.themeMode)
                     }
 
@@ -189,7 +188,9 @@ class MainActivity : ComponentActivity() {
                     var backEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
                     var committedBackProgress by remember { mutableFloatStateOf(0f) }
                     var committedBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+                    var predicting by remember { mutableStateOf(false) }
                     PredictiveBackHandler(enabled = route !is Route.Gallery) { progressFlow ->
+                        predicting = true
                         try {
                             progressFlow.collect { event ->
                                 backEdge = event.swipeEdge
@@ -204,6 +205,8 @@ class MainActivity : ComponentActivity() {
                         } catch (_: CancellationException) {
                             if (effectiveReducedMotion) backProgress.snapTo(0f)
                             else backProgress.animateTo(0f, FolioMotion.settle)
+                        } finally {
+                            predicting = false
                         }
                     }
 
@@ -255,6 +258,7 @@ class MainActivity : ComponentActivity() {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .playMotionRate(!effectiveReducedMotion && (transition.isRunning || predicting))
                                 .then(if (r == route) Modifier else outgoingScreen)
                                 .graphicsLayer {
                                     val isCurrentRoute = r == route

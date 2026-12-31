@@ -9,15 +9,15 @@ for clues, moves and feedback.
 
 | Role | Warm Paper | Warm Graphite |
 | --- | --- | --- |
-| Background | `#F2ECE2` | `#17140F` |
-| Raised control | `#FFFCF7` | `#2B261E` |
-| Card | `#F9F4EC` | `#211D17` |
-| Tray | `#E4DCCE` | `#332D24` |
-| Main ink | `#1C1A17` | `#F3ECE1` |
-| Secondary text | `#524C44` | `#B3A99A` |
+| Background | `#F2ECE2` | `#0C0B0B` |
+| Raised control | `#FFFCF7` | `#201D1B` |
+| Card | `#F9F4EC` | `#191716` |
+| Tray | `#E4DCCE` | `#38332F` |
+| Main ink | `#1C1A17` | `#F5EFE6` |
+| Secondary text | `#524C44` | `#C3BAB0` |
 | Primary action | `#C4452B` | `#EA7E63` |
 | Hint and rule | `#8C5E30` | `#D9AD74` |
-| Hint background | `#F0E3CC` | `#3C2F20` |
+| Hint background | `#F0E3CC` | `#3A2D1E` |
 | Success | `#286E4A` | `#6EC896` |
 
 Use serif display headings, sans serif controls and readable numerals.

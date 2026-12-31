@@ -10,15 +10,12 @@ import android.view.View
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
@@ -91,7 +88,7 @@ internal val PaperLightScheme = lightColorScheme(
 )
 
 // Deep Warm Ink palette ("ink and paper at night"): rich tonal separation between
-// #100E0C background, #1A1714 panels, and #221E1A cards without muddy grey borders.
+// #0C0B0B background, #191716 panels, and #38332F covers without muddy grey borders.
 internal val SlateDarkScheme = darkColorScheme(
     primary = Color(0xFFEA7E63),
     onPrimary = Color(0xFF2B0B05),
@@ -105,17 +102,17 @@ internal val SlateDarkScheme = darkColorScheme(
     onTertiary = Color(0xFF082918),
     tertiaryContainer = Color(0xFF1A462F),
     onTertiaryContainer = Color(0xFFD8F3E3),
-    background = Color(0xFF100E0C),
+    background = Color(0xFF0C0B0B),
     onBackground = Color(0xFFF5EFE6),
-    surface = Color(0xFF100E0C),
+    surface = Color(0xFF0C0B0B),
     onSurface = Color(0xFFF5EFE6),
-    surfaceVariant = Color(0xFF231F1B),
-    onSurfaceVariant = Color(0xFFB3AAA0),
-    surfaceContainerLowest = Color(0xFF221E1A),
-    surfaceContainerLow = Color(0xFF191613),
-    surfaceContainer = Color(0xFF28231E),
-    surfaceContainerHigh = Color(0xFF332D27),
-    surfaceContainerHighest = Color(0xFF403932),
+    surfaceVariant = Color(0xFF282422),
+    onSurfaceVariant = Color(0xFFC3BAB0),
+    surfaceContainerLowest = Color(0xFF201D1B),
+    surfaceContainerLow = Color(0xFF191716),
+    surfaceContainer = Color(0xFF292522),
+    surfaceContainerHigh = Color(0xFF38332F),
+    surfaceContainerHighest = Color(0xFF48413C),
     outline = Color(0xFF8C8277),
     outlineVariant = Color(0xFF3A342D),
     error = Color(0xFFEF6B6B),
@@ -330,26 +327,14 @@ fun LogicFolioTheme(
         ThemeMode.DARK -> true
     }
 
-    val lightScheme = remember(dynamicColor, context) {
+    // Commit one coherent palette on release. Interpolating the provider invalidates
+    // every Material consumer and re-records the entire visible grid on every frame.
+    val scheme = remember(dynamicColor, context, isDark) {
         if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            dynamicLightColorScheme(context)
-        } else PaperLightScheme
+            if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        } else if (isDark) SlateDarkScheme else PaperLightScheme
     }
-    val darkScheme = remember(dynamicColor, context) {
-        if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            dynamicDarkColorScheme(context)
-        } else SlateDarkScheme
-    }
-
-    val darkFractionState = animateFloatAsState(
-        targetValue = if (isDark) 1f else 0f,
-        animationSpec = if (effectiveReducedMotion) snap() else tween(durationMillis = 280),
-        label = "themeFraction",
-    )
-    val darkFraction = darkFractionState.value
-    val scheme = remember(lightScheme, darkScheme, darkFraction) {
-        lerpFullColorScheme(lightScheme, darkScheme, darkFraction)
-    }
+    val darkFractionState = remember(isDark) { mutableStateOf(if (isDark) 1f else 0f) }
 
     val powerSaving = rememberPowerSaveMode(feedback)
     val lightRig = rememberGyroLightRig(motion, powerSaving)
@@ -371,7 +356,7 @@ fun LogicFolioTheme(
     CompositionLocalProvider(
         LocalReducedMotion provides effectiveReducedMotion,
         LocalFolioFeedback provides feedback,
-        LocalIsDark provides (darkFraction >= 0.5f),
+        LocalIsDark provides isDark,
         LocalDarkFraction provides darkFractionState,
         LocalLightRig provides lightRig,
         LocalBoardTypefaces provides boardTypefacesState.value,

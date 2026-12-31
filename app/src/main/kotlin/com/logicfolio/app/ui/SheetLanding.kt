@@ -80,7 +80,6 @@ internal class FolioSheetMotion(
         job = scope.launch {
             animate(frame.offset, target, landing?.velocity ?: 0f, spec) { value, _ ->
                 frame.offset = value
-                if (!exiting && !opened && value <= 0.04f) opened = true
             }
             frame.offset = target
             running = false

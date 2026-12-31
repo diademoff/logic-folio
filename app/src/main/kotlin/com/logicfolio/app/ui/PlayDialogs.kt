@@ -1,6 +1,6 @@
 package com.logicfolio.app.ui
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -9,25 +9,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,17 +43,16 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.logicfolio.app.R
 import com.logicfolio.app.theme.FolioMotion
-import com.logicfolio.app.theme.FolioShapes
-import com.logicfolio.app.theme.SmoothSquircleShape
 import com.logicfolio.app.theme.LocalFolioFeedback
 import com.logicfolio.app.theme.LocalReducedMotion
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 import name.boyle.chris.sgtpuzzles.engine.Preset
 
 @Composable
@@ -68,16 +68,19 @@ fun PresetPickerSheet(
     var focusedIdx by remember(initialIdx) { mutableIntStateOf(initialIdx) }
 
     FolioSheet(onDismiss = onDismiss) { requestDismiss ->
+        val scroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .playMotionRate(scroll.isScrollInProgress)
+                .verticalScroll(scroll)
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
                 text = stringResource(R.string.dialog_presets_title),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics { heading() },
             )
             if (presets.size > 1) {
                 PresetDetentWheel(
@@ -92,22 +95,16 @@ fun PresetPickerSheet(
             }
             Column(
                 modifier = Modifier.selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 presets.forEachIndexed { index, preset ->
                     val selected = index == focusedIdx
-                    val shape = remember(index, presets.size) {
-                        val top = CornerSize(if (index == 0) 24.dp else 4.dp)
-                        val bottom = CornerSize(if (index == presets.lastIndex) 24.dp else 4.dp)
-                        SmoothSquircleShape(top, top, bottom, bottom)
-                    }
                     val colors = MaterialTheme.colorScheme
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(shape)
-                            .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
+                            .clip(CircleShape)
+                            .then(if (selected) Modifier.background(colors.surfaceContainerHigh) else Modifier)
                             .selectable(
                                 selected = selected,
                                 role = Role.RadioButton,
@@ -116,18 +113,19 @@ fun PresetPickerSheet(
                                     requestDismiss()
                                 },
                             )
-                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                            .heightIn(min = 54.dp)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = localizedPresetTitle(preset.title),
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (selected) colors.onPrimaryContainer else colors.onSurface,
+                            color = colors.onSurface,
                             modifier = Modifier.weight(1f),
                         )
                         // Reserve the check's width so selecting a row cannot change line breaks.
                         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                            if (selected) FolioIcon(FolioGlyph.CHECK, size = 18.dp, tint = colors.onPrimaryContainer)
+                            if (selected) FolioIcon(FolioGlyph.CHECK, size = 18.dp, tint = colors.onSurface)
                         }
                     }
                 }
@@ -151,35 +149,22 @@ private fun PresetDetentWheel(
     val view = LocalView.current
     val feedback = LocalFolioFeedback.current
     val reducedMotion = LocalReducedMotion.current
-    val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val onFocusState = rememberUpdatedState(onFocusIndex)
     val maxIdx = (presets.size - 1).coerceAtLeast(1)
-    val dialAnim = remember(presets.size) { Animatable(selectedIndex.toFloat()) }
-    var dragging by remember(presets.size) { mutableStateOf(false) }
+    val dial = rememberDetentMotion(selectedIndex, reducedMotion)
     var lastDetent by remember(presets.size) { mutableIntStateOf(selectedIndex) }
 
-    LaunchedEffect(selectedIndex) {
-        if (!dragging && lastDetent != selectedIndex) {
-            lastDetent = selectedIndex
-            if (reducedMotion) dialAnim.snapTo(selectedIndex.toFloat())
-            else dialAnim.animateTo(selectedIndex.toFloat(), FolioMotion.settle)
-        }
-    }
-
-    val trackBg = MaterialTheme.colorScheme.surfaceContainerHigh
     val tickCol = MaterialTheme.colorScheme.outline
     val accentCol = MaterialTheme.colorScheme.primary
-    val shape = FolioShapes.md
     val stepPx = with(density) { 28.dp.toPx() }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(trackBg)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .playMotionRate(dial.moving)
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -187,41 +172,27 @@ private fun PresetDetentWheel(
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = 48.dp)
-                .pointerInput(presets.size, isRtl, stepPx) {
+                .pointerInput(dial, presets.size, isRtl, stepPx) {
                     detectHorizontalDragGestures(
                         onDragStart = {
-                            dragging = true
-                            scope.launch { dialAnim.stop() }
+                            lastDetent = dial.position.roundToInt().coerceIn(0, maxIdx)
+                            dial.dragging = true
                         },
                         onDragEnd = {
-                            dragging = false
-                            val snapped = dialAnim.value.roundToInt().coerceIn(0, maxIdx)
-                            lastDetent = snapped
-                            onFocusState.value(snapped)
-                            scope.launch {
-                                if (reducedMotion) dialAnim.snapTo(snapped.toFloat())
-                                else dialAnim.animateTo(snapped.toFloat(), FolioMotion.settle)
-                            }
+                            dial.finishDrag()
+                            onFocusState.value(dial.position.roundToInt().coerceIn(0, maxIdx))
                         },
-                        onDragCancel = {
-                            dragging = false
-                            val snapped = dialAnim.value.roundToInt().coerceIn(0, maxIdx)
-                            lastDetent = snapped
-                            scope.launch {
-                                if (reducedMotion) dialAnim.snapTo(snapped.toFloat())
-                                else dialAnim.animateTo(snapped.toFloat(), FolioMotion.settle)
-                            }
-                        },
+                        onDragCancel = dial::finishDrag,
                     ) { change, dragAmount ->
                         change.consume()
                         val signed = if (isRtl) dragAmount else -dragAmount
-                        val raw = dialAnim.value + signed / stepPx
+                        val raw = dial.position + signed / stepPx
                         val next = when {
                             raw < 0f -> FolioMotion.rubberBand(raw, 0.25f)
                             raw > maxIdx -> maxIdx + FolioMotion.rubberBand(raw - maxIdx, 0.25f)
                             else -> raw
                         }
-                        scope.launch { dialAnim.snapTo(next) }
+                        dial.position = next
                         val detent = next.roundToInt().coerceIn(0, maxIdx)
                         if (detent != lastDetent) {
                             lastDetent = detent
@@ -231,7 +202,7 @@ private fun PresetDetentWheel(
                     }
                 }
                 .drawBehind {
-                    val pos = dialAnim.value
+                    val pos = dial.position
                     val cx = size.width * 0.5f
                     val tickCenterY = 12.dp.toPx()
                     val maxTickH = 20.dp.toPx()
@@ -265,13 +236,51 @@ private fun PresetDetentWheel(
         }
         TactileKey3D(
             onClick = { onApply(presets[selectedIndex.coerceIn(0, presets.lastIndex)]) },
-            faceColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            cornerRadius = 12.dp,
+            faceColor = MaterialTheme.colorScheme.onSurface,
+            contentColor = MaterialTheme.colorScheme.surface,
             depth = 3.dp,
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
         ) {
             Text(stringResource(R.string.btn_apply), style = MaterialTheme.typography.labelLarge)
         }
     }
+}
+
+/** Drag deltas go straight to drawing. Only a change of detent or gesture phase needs composition. */
+@Stable
+internal class DetentMotion(index: Int) {
+    var position by mutableFloatStateOf(index.toFloat())
+    var dragging by mutableStateOf(false)
+    var settling by mutableStateOf(false)
+    val moving get() = dragging || settling
+    var releases by mutableIntStateOf(0)
+        private set
+
+    fun finishDrag() {
+        dragging = false
+        // A short drag can start and finish between frames without changing the selected index.
+        releases++
+    }
+}
+
+@Composable
+internal fun rememberDetentMotion(index: Int, reduced: Boolean): DetentMotion {
+    val motion = remember { DetentMotion(index) }
+    LaunchedEffect(index, motion.dragging, motion.releases, reduced) {
+        if (motion.dragging) return@LaunchedEffect
+        val target = index.toFloat()
+        if (reduced || motion.position == target) {
+            motion.position = target
+        } else {
+            motion.settling = true
+            try {
+                animate(motion.position, target, animationSpec = FolioMotion.settle) { value, _ ->
+                    motion.position = value
+                }
+            } finally {
+                motion.settling = false
+            }
+        }
+    }
+    return motion
 }

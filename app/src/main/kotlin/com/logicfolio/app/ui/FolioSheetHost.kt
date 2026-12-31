@@ -28,6 +28,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.currentCompositionLocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -44,6 +46,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.FrameRateCategory
+import androidx.compose.ui.preferredFrameRate
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -72,8 +77,8 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.logicfolio.app.R
+import com.logicfolio.app.motion.LocalLightRig
 import com.logicfolio.app.theme.FolioMotion
-import com.logicfolio.app.motion.wakeLightRig
 import com.logicfolio.app.theme.rememberBackdropCorners
 import com.logicfolio.app.theme.FolioShapes
 import com.logicfolio.app.theme.GlassRole
@@ -140,7 +145,7 @@ internal class FolioSheetState {
 }
 
 internal val LocalSheetFrame = staticCompositionLocalOf<FolioSheetState.Frame?> { null }
-internal val LocalFolioSheetReady = staticCompositionLocalOf { true }
+internal val LocalFolioSheetReady = staticCompositionLocalOf<State<Boolean>> { mutableStateOf(true) }
 internal val LocalFolioSheetState = staticCompositionLocalOf<FolioSheetState?> { null }
 
 /**
@@ -156,16 +161,23 @@ internal fun FolioSheetHost(
 ) {
     val reducedMotion = LocalReducedMotion.current
     val corners = rememberBackdropCorners()
+    val light = LocalLightRig.current
+    LaunchedEffect(light, state) {
+        // A different top sheet also changes which controls may request sensor samples.
+        snapshotFlow { state.frames.lastOrNull() }.collect { light.onUnused?.invoke() }
+    }
     CompositionLocalProvider(LocalFolioSheetState provides state) {
-        Box(modifier = modifier.fillMaxSize().wakeLightRig()) {
+        Box(modifier = modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("folioSheetBackdrop")
                     .then(if (state.isVisible) Modifier.clearAndSetSemantics {} else Modifier)
                     .graphicsLayer {
-                        val p = if (reducedMotion) 0f else state.presence
-                        if (p > 0.001f) {
+                        val active = !reducedMotion && state.isVisible
+                        val p = if (active) state.presence else 0f
+                        compositingStrategy = if (active) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                        if (active) {
                             val s = 1f - BackdropRecede * p
                             scaleX = s
                             scaleY = s
@@ -276,8 +288,11 @@ private fun FolioSheetFrame(
     val motion = remember(frame) { FolioSheetMotion(frame, scope) { currentReduced } }
     val onTop = state.frames.lastOrNull() === frame
     val isFront = onTop && !frame.closing
-    val draggable = isFront && motion.opened && frame.dismissEnabled()
-    val canPull by rememberUpdatedState(draggable)
+    val ready = remember(frame) {
+        derivedStateOf { motion.opened && !frame.closing && state.frames.lastOrNull() === frame }
+    }
+    val draggable = isFront && frame.dismissEnabled()
+    val canPull by remember(frame) { derivedStateOf { ready.value && frame.dismissEnabled() } }
     val reachPx by rememberUpdatedState(with(LocalDensity.current) { 36.dp.toPx() })
     var pulling by remember(frame) { mutableStateOf(false) }
     var touching by remember(frame) { mutableStateOf(false) }
@@ -399,6 +414,10 @@ private fun FolioSheetFrame(
 
     Box(
         modifier = modifier
+            .preferredFrameRate(
+                if (!reducedMotion && (motion.running || pulling || backInProgress || bendAnim.isRunning))
+                    FrameRateCategory.High else FrameRateCategory.Normal,
+            )
             .imePadding()
             .graphicsLayer {
                 translationY = frame.offset * size.height
@@ -449,7 +468,7 @@ private fun FolioSheetFrame(
         CompositionLocalProvider(frame.locals) {
             CompositionLocalProvider(
                 LocalContentColor provides sheetContentColor,
-                LocalFolioSheetReady provides (isFront && motion.opened),
+                LocalFolioSheetReady provides ready,
                 LocalSheetFrame provides frame,
             ) {
                 Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
@@ -463,26 +482,8 @@ private fun FolioSheetFrame(
                 }
             }
         }
-        // Obscured stacked frames and closing frames become inert so double-taps and taps behind
-        // the active front sheet cannot reach their content; tapping a covered open sheet dims & dismisses front.
         if (!isFront) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .drawBehind {
-                        if (!frame.closing) drawRect(Color.Black.copy(alpha = 0.24f))
-                    }
-                    .pointerInput(frame, frame.closing) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val down = event.changes.any { it.pressed && !it.previousPressed }
-                                event.changes.forEach { it.consume() }
-                                if (down && !frame.closing) state.dismissFromOutside()
-                            }
-                        }
-                    },
-            )
+            SheetShield(frame, state, Modifier.matchParentSize())
         }
     }
 }

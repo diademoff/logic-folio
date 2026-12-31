@@ -13,7 +13,7 @@
     </style>
 
     <style name="Theme.LogicFolio.Dark" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#100E0C</item>
+        <item name="android:windowBackground">#0C0B0B</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

@@ -13,6 +13,7 @@ internal object EngineTextLocalizer {
     private val floodMovesRe = Regex("""^(COMPLETED!\s*|FAILED!\s*|Auto-solved\.\s*|Auto-solver used\.\s*)?(\d+)\s*/\s*(\d+)\s*moves$""")
     private val simpleMovesRe = Regex("""^(COMPLETED!\s*|Auto-solved\.\s*)?Moves:\s*(\d+)(.*)$""")
     private val activeWrappedRe = Regex("""^Active:\s*(\d+)\s*/\s*(\d+)(.*)$""")
+    private val remainingCluesRe = Regex("""^Clues left:\s*(\d+)$""")
     private val gemsRe = Regex("""^(DEAD!\s*|COMPLETED!\s*|Auto-solved\.\s*)?Gems:\s*(\d+)(.*)$""")
     private val scoreRe = Regex("""^(COMPLETED!\s*|GAME OVER!\s*)?Score:\s*(\d+)(.*)$""")
     private val standaloneRe = Regex("""^(COMPLETED!|DEAD!|FAILED!|Auto-solved\.|Auto-solver used\.)$""")
@@ -24,6 +25,21 @@ internal object EngineTextLocalizer {
         if (trimmed.isEmpty()) return ""
         val lang = locale.language.lowercase(Locale.ROOT)
         if (lang == "en") return trimmed
+
+        if (trimmed == "Auto solved") return localizePrefix("Auto-solved.", lang)
+        remainingCluesRe.matchEntire(trimmed)?.let { m ->
+            val label = when (lang) {
+                "ru" -> "Осталось чисел"
+                "de" -> "Übrige Zahlen"
+                "es" -> "Números restantes"
+                "fr" -> "Nombres restants"
+                "pt" -> "Números restantes"
+                "ar" -> "الأرقام المتبقية"
+                "zh" -> "剩余数字"
+                else -> return trimmed
+            }
+            return "$label: ${m.groupValues[1]}"
+        }
 
         markedRe.matchEntire(trimmed)?.let { m ->
             val word = when (lang) {

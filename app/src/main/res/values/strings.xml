@@ -15,6 +15,7 @@
 
     <string name="badge_learn">Learn</string>
     <string name="badge_new">New</string>
+    <string name="badge_saved_game">Saved game</string>
     <string name="badge_solved_count">%1$d solved</string>
     <string name="badge_best_time">Best %1$s</string>
 

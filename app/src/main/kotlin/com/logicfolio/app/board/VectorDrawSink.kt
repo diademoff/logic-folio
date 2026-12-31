@@ -90,8 +90,12 @@ class VectorDrawSink : DrawSink {
     var latestStatusText: String = ""
         private set
 
-    private val resolvedColours = Array(MAX_PALETTE_SLOTS) { Color.Transparent }
-    private val resolvedCircleFills = Array(MAX_PALETTE_SLOTS) { Color.Transparent }
+    private val resolvedColours = LongArray(MAX_PALETTE_SLOTS)
+    private val resolvedCircleFills = LongArray(MAX_PALETTE_SLOTS)
+    private var lastLight: ResolvedBoardPalette? = null
+    private var lastDark: ResolvedBoardPalette? = null
+    private var lastFraction = Float.NaN
+    private var background = Color.Transparent
 
     val batchCount: Int get() = batches.size
     val totalCommandCount: Int
@@ -369,17 +373,23 @@ class VectorDrawSink : DrawSink {
         textPainter: BoardTextPainter,
     ) {
         val df = darkFraction.coerceIn(0f, 1f)
-        for (i in 0 until MAX_PALETTE_SLOTS) {
-            val lc = Color(lightPalette.colourAt(i))
-            val dc = Color(darkPalette.colourAt(i))
-            resolvedColours[i] = if (df <= 0.001f) lc else if (df >= 0.999f) dc else lerp(lc, dc, df)
-            val lcf = Color(lightPalette.circleFillAt(i))
-            val dcf = Color(darkPalette.circleFillAt(i))
-            resolvedCircleFills[i] = if (df <= 0.001f) lcf else if (df >= 0.999f) dcf else lerp(lcf, dcf, df)
+        if (lastLight !== lightPalette || lastDark !== darkPalette || lastFraction != df) {
+            fun resolve(a: Int, b: Int) = when {
+                df <= 0.001f -> Color(a)
+                df >= 0.999f -> Color(b)
+                else -> lerp(Color(a), Color(b), df)
+            }
+            for (i in 0 until MAX_PALETTE_SLOTS) {
+                resolvedColours[i] = resolve(lightPalette.colourAt(i), darkPalette.colourAt(i)).value.toLong()
+                resolvedCircleFills[i] = resolve(lightPalette.circleFillAt(i), darkPalette.circleFillAt(i)).value.toLong()
+            }
+            background = resolve(lightPalette.surfaceArgb, darkPalette.surfaceArgb)
+            lastLight = lightPalette
+            lastDark = darkPalette
+            lastFraction = df
         }
-        val bg = lerp(Color(lightPalette.surfaceArgb), Color(darkPalette.surfaceArgb), df)
         if (width > 0 && height > 0) {
-            scope.drawRect(bg, Offset.Zero, Size(width.toFloat(), height.toFloat()))
+            scope.drawRect(background, Offset.Zero, Size(width.toFloat(), height.toFloat()))
         }
         val scratchPath = textPainter.scratchPath
         for (bi in 0 until batches.size) {
@@ -396,10 +406,10 @@ class VectorDrawSink : DrawSink {
     }
 
     private fun colorAt(idx: Int): Color =
-        if (idx in 0 until MAX_PALETTE_SLOTS) resolvedColours[idx] else resolvedColours[0]
+        Color(resolvedColours[if (idx in 0 until MAX_PALETTE_SLOTS) idx else 0].toULong())
 
     private fun circleFillAt(idx: Int): Color =
-        if (idx in 0 until MAX_PALETTE_SLOTS) resolvedCircleFills[idx] else resolvedCircleFills[0]
+        Color(resolvedCircleFills[if (idx in 0 until MAX_PALETTE_SLOTS) idx else 0].toULong())
 
     private fun replayBatch(
         scope: DrawScope,

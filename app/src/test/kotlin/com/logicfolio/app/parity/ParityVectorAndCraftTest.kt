@@ -118,6 +118,9 @@ class ParityVectorAndCraftTest {
         val de = Locale.forLanguageTag("de")
         val zh = Locale.forLanguageTag("zh")
 
+        assertEquals("Осталось чисел: 12", EngineTextLocalizer.localizeStatus("Clues left: 12", ru))
+        assertEquals("Решение показано.", EngineTextLocalizer.localizeStatus("Auto solved", ru))
+        assertEquals("Übrige Zahlen: 1", EngineTextLocalizer.localizeStatus("Clues left: 1", de))
         assertEquals("Флаги: 3 / 10", EngineTextLocalizer.localizeStatus("Marked: 3/10", ru))
         assertEquals("4 / 22 ходов", EngineTextLocalizer.localizeStatus("4 / 22 moves", ru))
         assertEquals("3x3 Кресты", EngineTextLocalizer.localizePreset("3x3 Crosses", ru))

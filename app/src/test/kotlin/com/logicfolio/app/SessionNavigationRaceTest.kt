@@ -65,7 +65,7 @@ class SessionNavigationRaceTest {
 
     @Test
     fun systemBackWhileHoldingSkipCannotOpenTheGameOnRelease() {
-        rule.onNodeWithContentDescription("Interactive tutorial · Mines").performClick()
+        rule.openGalleryLesson("Mines")
         val skip = rule.onNodeWithText("Skip").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         backBeforeRelease(skip.center)
         rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
@@ -150,9 +150,9 @@ class SessionNavigationRaceTest {
 
         try {
             rule.runOnIdle { manager.setTouchExplorationEnabled(true) }
-            val lesson = hasContentDescription("Interactive tutorial · Inertia")
-            rule.onNode(hasScrollToIndexAction()).performScrollToNode(lesson)
-            rule.onNode(lesson).performClick()
+            val card = hasContentDescription("Play · Inertia")
+            rule.onNode(hasScrollToIndexAction()).performScrollToNode(card)
+            rule.openGalleryLesson("Inertia")
             rule.onNodeWithText("Got it →").assertIsDisplayed()
             rule.mainClock.autoAdvance = false
             rule.onNodeWithText("Got it →").performClick()

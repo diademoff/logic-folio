@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -96,6 +97,7 @@ fun VictoryConfettiOverlay(
     }
 
     val elapsedState = remember(triggerKey) { mutableLongStateOf(0L) }
+    val active = remember(triggerKey) { mutableStateOf(true) }
     LaunchedEffect(triggerKey) {
         var firstNs = -1L
         while (isActive) {
@@ -105,9 +107,11 @@ fun VictoryConfettiOverlay(
             }
             if (elapsedState.longValue > 2700L) break
         }
+        active.value = false
     }
 
-    Canvas(modifier = modifier.fillMaxSize()) {
+    if (!active.value) return
+    Canvas(modifier = modifier.fillMaxSize().playMotionRate(true)) {
         val elapsedMs = elapsedState.longValue
         if (elapsedMs > 2700L) return@Canvas
         val t = elapsedMs / 1000f

@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -42,6 +43,15 @@ class LightRigState {
     var z by mutableFloatStateOf(0.84f)
         internal set
     internal var onInteraction: (() -> Unit)? = null
+    internal var onUnused: (() -> Unit)? = null
+    private var litControls = 0
+
+    internal fun attach() { litControls++ }
+
+    internal fun detach() {
+        if (--litControls == 0) onUnused?.invoke()
+    }
+
     private var tiltX = 0f
     private var tiltY = 0f
 
@@ -71,6 +81,10 @@ val LocalLightRig = staticCompositionLocalOf { LightRigState() }
 @Composable
 internal fun Modifier.wakeLightRig(): Modifier {
     val rig = LocalLightRig.current
+    DisposableEffect(rig) {
+        rig.attach()
+        onDispose { rig.detach() }
+    }
     return pointerInput(rig) {
         awaitPointerEventScope {
             while (true) {
@@ -98,10 +112,12 @@ internal fun rememberGyroLightRig(reducedMotion: State<Boolean>, powerSaving: St
             ?: return@LifecycleStartEffect onStopOrDispose {}
 
         val source = LightSource(sm, sensor, rig)
-        source.start()
+        // A visible screen alone is not a request for sensor samples.
+        rig.onUnused = source::stop
         rig.onInteraction = source::touch
         onStopOrDispose {
             rig.onInteraction = null
+            rig.onUnused = null
             source.stop()
         }
     }

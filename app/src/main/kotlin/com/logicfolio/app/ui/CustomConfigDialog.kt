@@ -11,17 +11,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -30,7 +30,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.logicfolio.app.R
-import com.logicfolio.app.theme.FolioShapes
 import name.boyle.chris.sgtpuzzles.engine.ConfigItem
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -65,13 +64,14 @@ fun CustomConfigDialog(
             when (item) {
                 is ConfigItem.Text -> {
                     // Long labels must wrap outside the editor at large font scales.
-                    Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clearAndSetSemantics {})
-                    OutlinedTextField(
+                    Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics {})
+                    TextField(
                         value = item.value,
                         onValueChange = { edit(index, item.copy(value = it)) },
                         enabled = state.editable,
                         singleLine = true,
-                        shape = FolioShapes.md,
+                        shape = CircleShape,
+                        colors = sheetFieldColors(),
                         keyboardOptions = KeyboardOptions(
                             // The mine count also accepts percentages.
                             keyboardType = when (item.name) {
@@ -93,13 +93,13 @@ fun CustomConfigDialog(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 56.dp)
                             .toggleable(value = item.value, enabled = state.editable, role = Role.Checkbox) {
                                 edit(index, item.copy(value = it))
                             },
                     ) {
                         Checkbox(checked = item.value, onCheckedChange = null, enabled = state.editable)
-                        Text(label, style = MaterialTheme.typography.bodyMedium)
+                        Text(label, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
                 is ConfigItem.Choices -> {
@@ -107,7 +107,7 @@ fun CustomConfigDialog(
                         val raw = item.choices
                         if (raw.isEmpty()) emptyList() else raw.substring(1).split(raw[0])
                     }
-                    Text(label, style = MaterialTheme.typography.labelLarge)
+                    Text(label, style = MaterialTheme.typography.titleMedium)
                     FlowRow(
                         modifier = Modifier.selectableGroup(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -118,18 +118,18 @@ fun CustomConfigDialog(
                             val colors = MaterialTheme.colorScheme
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
-                                    .clip(FolioShapes.md)
-                                    .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
                                     .selectable(selected, enabled = state.editable, role = Role.RadioButton) {
                                         edit(index, item.copy(selected = choice))
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    .background(if (selected) colors.onSurface else colors.surfaceContainerHigh, CircleShape)
+                                    .padding(horizontal = if (selected) 16.dp else 28.dp, vertical = 8.dp),
                             ) {
-                                val color = if (selected) colors.onPrimaryContainer else colors.onSurface
-                                FolioIcon(FolioGlyph.CHECK, size = 16.dp, tint = color.copy(alpha = if (selected) 1f else 0f))
+                                val color = if (selected) colors.surface else colors.onSurface
+                                // The check occupies the same width as the spare insets when idle.
+                                if (selected) FolioIcon(FolioGlyph.CHECK, size = 16.dp, tint = color)
                                 Text(configLabel(title), style = MaterialTheme.typography.labelLarge, color = color)
                             }
                         }

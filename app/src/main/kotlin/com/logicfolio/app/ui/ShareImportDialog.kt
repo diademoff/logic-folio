@@ -5,12 +5,16 @@ import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,19 +80,35 @@ fun ShareImportDialog(
         val codeStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr)
         Text(
             text = currentGameId.preview(),
-            style = MaterialTheme.typography.labelMedium.copy(textDirection = TextDirection.Ltr),
+            style = codeStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val copyColors = ButtonDefaults.textButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        )
+        val copyPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             TextButton(
+                modifier = Modifier.heightIn(min = 48.dp),
+                colors = copyColors,
+                shape = CircleShape,
+                contentPadding = copyPadding,
                 enabled = state.editable && clipboard != null && currentGameId.isNotBlank(),
                 onClick = { copy("Game ID", currentGameId) },
             ) {
                 Text(stringResource(R.string.btn_copy_id))
             }
             TextButton(
+                modifier = Modifier.heightIn(min = 48.dp),
+                colors = copyColors,
+                shape = CircleShape,
+                contentPadding = copyPadding,
                 enabled = state.editable && clipboard != null,
                 onClick = { copy("Logic Folio Save", exportSave()) },
             ) {
@@ -98,7 +118,7 @@ fun ShareImportDialog(
         val label = stringResource(R.string.dialog_share_label)
         Text(
             label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.titleMedium,
             modifier = if (input.length > PreviewLength) Modifier else Modifier.clearAndSetSemantics {},
         )
         if (input.length > PreviewLength) {
@@ -110,12 +130,13 @@ fun ShareImportDialog(
                     input = ""
                     state.message = null
                 },
-                modifier = Modifier.align(Alignment.End),
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp),
             ) {
                 Text(stringResource(R.string.action_clear))
             }
         } else {
-            OutlinedTextField(
+            TextField(
                 value = input,
                 onValueChange = {
                     // Ignore a final editor echo after pasting a full save.
@@ -126,7 +147,8 @@ fun ShareImportDialog(
                 },
                 enabled = state.editable,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, autoCorrectEnabled = false),
-                shape = FolioShapes.md,
+                shape = FolioShapes.lg,
+                colors = sheetFieldColors(),
                 textStyle = codeStyle,
                 minLines = 2,
                 maxLines = 4,

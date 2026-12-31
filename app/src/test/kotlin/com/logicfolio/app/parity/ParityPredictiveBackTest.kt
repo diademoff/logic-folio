@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import com.logicfolio.app.MainActivity
 import com.logicfolio.app.R
+import com.logicfolio.app.openGalleryLesson
 import com.logicfolio.app.storage.FolioStorage
 import com.logicfolio.showcase.ShowcaseRegistry
 import kotlin.test.Test
@@ -95,7 +96,7 @@ class ParityPredictiveBackTest {
 
     @Test
     fun tutorialScreenSupportsPredictiveBackCancelAndCommit() {
-        rule.onNodeWithContentDescription("Interactive tutorial · Mines").performClick()
+        rule.openGalleryLesson("Mines")
         rule.onNodeWithText("Skip").assertIsDisplayed()
         val restBounds = rule.onNodeWithText("Skip").getUnclippedBoundsInRoot()
 

@@ -8,6 +8,7 @@ import name.boyle.chris.sgtpuzzles.engine.Flip
 import name.boyle.chris.sgtpuzzles.engine.Flood
 import name.boyle.chris.sgtpuzzles.engine.Game
 import name.boyle.chris.sgtpuzzles.engine.Keen
+import name.boyle.chris.sgtpuzzles.engine.Mosaic
 import name.boyle.chris.sgtpuzzles.engine.Pearl
 import name.boyle.chris.sgtpuzzles.engine.Solo
 import name.boyle.chris.sgtpuzzles.engine.Towers
@@ -83,6 +84,7 @@ object WarmPaperPaletteMapper : BoardPaletteMapper {
             }
         }
         when (game) {
+            Mosaic -> mapped[2] = if (isDark) DARK_TEAL else LIGHT_INK // Grid against unmarked cells.
             Flood -> mapped[Flood.MARK_INK] = LIGHT_INK
             Flip -> {
                 // The goal is always the light face. Grid and diagrams span both faces.

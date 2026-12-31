@@ -1,10 +1,7 @@
 package com.logicfolio.app.ui
 
-import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,24 +10,22 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +37,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -51,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -62,7 +55,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -70,10 +62,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.logicfolio.app.motion.LocalLightRig
+import com.logicfolio.app.motion.wakeLightRig
 import com.logicfolio.app.theme.FolioMotion
-import com.logicfolio.app.theme.FolioShapes
 import com.logicfolio.app.theme.LocalDarkFraction
 import com.logicfolio.app.theme.LocalFolioFeedback
 import com.logicfolio.app.theme.LocalReducedMotion
@@ -81,7 +74,7 @@ import com.logicfolio.app.theme.ThemeMode
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-/** 3D ceramic keycap on Compose clickable + AGSL gyro-lit bevel shader (zero recompositions on press). */
+/** Only motion boundaries affect the frame-rate request. Press travel is read in draw and layer callbacks. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TactileKey3D(
@@ -90,7 +83,6 @@ fun TactileKey3D(
     enabled: Boolean = true,
     faceColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
-    cornerRadius: Dp = 14.dp,
     depth: Dp = 4.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
     accessibilityLabel: String? = null,
@@ -100,7 +92,7 @@ fun TactileKey3D(
     val view = LocalView.current
     val feedback by rememberUpdatedState(LocalFolioFeedback.current)
     val reducedMotion = LocalReducedMotion.current
-    val darkFraction = LocalDarkFraction.current.value
+    val darkFraction = LocalDarkFraction.current
     val allowAgsl = resolveGlassTier(override = LocalGlassTierOverride.current) == GlassTier.T_A
     val lightRig = LocalLightRig.current
 
@@ -128,18 +120,14 @@ fun TactileKey3D(
         }
     }
 
-    val ledgeColor = lerp(faceColor, Color.Black, 0.24f + 0.28f * darkFraction)
-    val borderColor = MaterialTheme.colorScheme.outlineVariant
-    val canonicalCorner = FolioShapes.canonicalRadius(cornerRadius)
-    val shape = FolioShapes.byRadius(canonicalCorner)
-
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .semantics { if (accessibilityLabel != null) contentDescription = accessibilityLabel }
             .graphicsLayer { alpha = if (enabled) 1f else 0.44f }
-            .clip(shape)
+            .playMotionRate(pressAnim.isRunning)
+            .then(if (enabled) Modifier.wakeLightRig() else Modifier)
             .combinedClickable(
                 interactionSource = interaction,
                 indication = null,
@@ -152,9 +140,10 @@ fun TactileKey3D(
                 val p = pressAnim.value.coerceIn(0f, 1.1f)
                 val depthPx = depth.toPx()
                 val travelPx = depthPx * 0.88f * p
-                val rPx = canonicalCorner.toPx()
                 val faceH = (size.height - depthPx).coerceAtLeast(4f)
-                AgslCeramicKeyMaterial.drawSquircleLedge(
+                val rPx = minOf(size.width, faceH) * 0.5f
+                val ledgeColor = lerp(faceColor, Color.Black, 0.15f + 0.22f * darkFraction.value)
+                AgslCeramicKeyMaterial.drawLedge(
                     scope = this,
                     size = Size(size.width, faceH),
                     topLeft = Offset(0f, depthPx),
@@ -167,10 +156,9 @@ fun TactileKey3D(
                     topLeft = Offset(0f, travelPx),
                     cornerRadiusPx = rPx,
                     faceColor = faceColor,
-                    darkFraction = darkFraction,
+                    darkFraction = darkFraction.value,
                     pressFraction = p,
                     lightRig = lightRig,
-                    borderColor = borderColor,
                     allowAgsl = allowAgsl,
                 )
             }
@@ -233,8 +221,7 @@ fun TactileGlyphKey3D(
         enabled = enabled,
         faceColor = faceColor,
         contentColor = contentColor,
-        cornerRadius = 14.dp,
-        depth = 3.5.dp,
+        depth = 2.dp,
         contentPadding = PaddingValues(11.dp),
         accessibilityLabel = accessibilityLabel,
         onLongClick = onLongClick,
@@ -244,7 +231,7 @@ fun TactileGlyphKey3D(
             glyph = glyph,
             size = 21.dp,
             tint = contentColor,
-            modifier = Modifier.graphicsLayer {
+            modifier = Modifier.playMotionRate(twist.isRunning || pop.isRunning).graphicsLayer {
                 rotationZ = twist.value
                 scaleX = pop.value
                 scaleY = pop.value
@@ -291,30 +278,29 @@ fun QuietGlyphButton(
             }
         }
     }
-    val surfaceModifier = if (transparentSurface) {
-        Modifier
-    } else {
-        Modifier
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), FolioShapes.sm)
-    }
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .semantics { contentDescription = accessibilityLabel }
-            .graphicsLayer { scaleX = scaleAnim.value; scaleY = scaleAnim.value }
-            .clip(FolioShapes.sm)
-            .then(surfaceModifier)
+            .graphicsLayer {
+                scaleX = scaleAnim.value
+                scaleY = scaleX
+            }
+            .playMotionRate(scaleAnim.isRunning)
+            .then(
+                if (transparentSurface) Modifier
+                else Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
+            )
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .padding(11.dp),
     ) {
-        FolioIcon(glyph = glyph, size = 20.dp, tint = tint)
+        FolioIcon(glyph = glyph, size = 22.dp, tint = tint)
     }
 }
 
 /**
- * Continuous 3-detent Teenage Engineering physical theme slider: `LIGHT | SYSTEM | DARK`.
+ * Continuous three-stop theme slider `LIGHT | SYSTEM | DARK`.
  * Supports both smooth horizontal finger dragging with detent haptic/sound clicks + rubber-band
  * edge resistance AND single-tap selection. Never discards `ThemeMode.SYSTEM`.
  */
@@ -328,7 +314,7 @@ fun ThemeDetentSlider(
     val view = LocalView.current
     val feedback by rememberUpdatedState(LocalFolioFeedback.current)
     val reducedMotion = LocalReducedMotion.current
-    val darkFraction = LocalDarkFraction.current.value
+    val darkFraction = LocalDarkFraction.current
     val allowAgsl = resolveGlassTier(override = LocalGlassTierOverride.current) == GlassTier.T_A
     val lightRig = LocalLightRig.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -338,57 +324,48 @@ fun ThemeDetentSlider(
     val selectedIdx = modes.indexOf(mode).coerceIn(0, 2)
 
     var trackWidthPx by remember { mutableFloatStateOf(1f) }
-    var dragging by remember { mutableStateOf(false) }
-    var dragPos by remember { mutableFloatStateOf(selectedIdx.toFloat()) }
+    val dial = rememberDetentMotion(selectedIdx, reducedMotion)
     var lastDetent by remember { mutableIntStateOf(selectedIdx) }
 
-    val animPos = animateFloatAsState(
-        targetValue = if (dragging) dragPos else selectedIdx.toFloat(),
-        animationSpec = if (reducedMotion || dragging) snap() else spring(dampingRatio = 0.68f, stiffness = 560f),
-        label = "themeSliderPos",
-    )
-
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val borderCol = MaterialTheme.colorScheme.outlineVariant
     val knobColor = MaterialTheme.colorScheme.primary
-    val knobLedge = lerp(knobColor, Color.Black, 0.25f + 0.23f * darkFraction)
     val onSurface = MaterialTheme.colorScheme.onSurface
     val onPrimary = MaterialTheme.colorScheme.onPrimary
     val labelStyle = MaterialTheme.typography.labelMedium
-    val shape = FolioShapes.md
 
     Row(
         modifier = modifier
             .height(48.dp)
-            .clip(shape)
+            .playMotionRate(dial.moving)
+            .wakeLightRig()
+            .clip(CircleShape)
             .background(trackColor)
-            .border(1.dp, borderCol, shape)
             .selectableGroup()
             .onSizeChanged { trackWidthPx = it.width.toFloat().coerceAtLeast(1f) }
-            .pointerInput(isRtl) {
+            .pointerInput(dial, isRtl) {
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
-                        dragging = true
+                        dial.dragging = true
                         val x = if (isRtl) trackWidthPx - offset.x else offset.x
-                        dragPos = ((x / trackWidthPx) * 3f - 0.5f).coerceIn(0f, 2f)
+                        dial.position = ((x / trackWidthPx) * 3f - 0.5f).coerceIn(0f, 2f)
                     },
                     onDragEnd = {
-                        dragging = false
-                        val snapped = dragPos.roundToInt().coerceIn(0, 2)
+                        dial.finishDrag()
+                        val snapped = dial.position.roundToInt().coerceIn(0, 2)
                         lastDetent = snapped
                         onSelectState.value(modes[snapped])
                     },
-                    onDragCancel = { dragging = false },
+                    onDragCancel = dial::finishDrag,
                 ) { change, dragAmount ->
                     change.consume()
                     val signedDrag = if (isRtl) -dragAmount else dragAmount
-                    val raw = dragPos + (signedDrag / (trackWidthPx / 3f))
-                    dragPos = when {
+                    val raw = dial.position + (signedDrag / (trackWidthPx / 3f))
+                    dial.position = when {
                         raw < 0f -> FolioMotion.rubberBand(raw, 0.22f)
                         raw > 2f -> 2f + FolioMotion.rubberBand(raw - 2f, 0.22f)
                         else -> raw
                     }
-                    val detent = dragPos.roundToInt().coerceIn(0, 2)
+                    val detent = dial.position.roundToInt().coerceIn(0, 2)
                     if (detent != lastDetent) {
                         lastDetent = detent
                         feedback.toggle(view, detent == 2)
@@ -399,12 +376,13 @@ fun ThemeDetentSlider(
                 val pad = 3.dp.toPx()
                 val ledge = 2.5.dp.toPx()
                 val segW = (size.width - pad * 2f) / 3f
-                val posVal = animPos.value
+                val posVal = dial.position
                 val visualPos = if (layoutDirection == LayoutDirection.Rtl) 2f - posVal else posVal
                 val left = pad + visualPos * segW
                 val knobH = (size.height - pad * 2f - ledge).coerceAtLeast(4f)
-                val r = 12.dp.toPx()
-                AgslCeramicKeyMaterial.drawSquircleLedge(
+                val r = minOf(segW, knobH) * 0.5f
+                val knobLedge = lerp(knobColor, Color.Black, 0.18f + 0.16f * darkFraction.value)
+                AgslCeramicKeyMaterial.drawLedge(
                     scope = this,
                     size = Size(segW, knobH),
                     topLeft = Offset(left, pad + ledge),
@@ -417,10 +395,9 @@ fun ThemeDetentSlider(
                     topLeft = Offset(left, pad),
                     cornerRadiusPx = r,
                     faceColor = knobColor,
-                    darkFraction = darkFraction,
-                    pressFraction = if (dragging) 0.45f else 0f,
+                    darkFraction = darkFraction.value,
+                    pressFraction = if (dial.dragging) 0.45f else 0f,
                     lightRig = lightRig,
-                    borderColor = knobLedge,
                     allowAgsl = allowAgsl,
                 )
             }
@@ -433,7 +410,7 @@ fun ThemeDetentSlider(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(FolioShapes.sm)
+                    .clip(CircleShape)
                     .selectable(
                         selected = selectedIdx == idx,
                         role = Role.Tab,
@@ -454,7 +431,7 @@ fun ThemeDetentSlider(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = ColorProducer {
-                        val cov = (1f - kotlin.math.abs(animPos.value - idx)).coerceIn(0f, 1f)
+                        val cov = (1f - kotlin.math.abs(dial.position - idx)).coerceIn(0f, 1f)
                         lerp(onSurface, onPrimary, cov)
                     },
                 )
@@ -488,7 +465,12 @@ fun OdometerText(text: String, style: TextStyle, color: Color, modifier: Modifie
                                     .togetherWith(slideOutVertically(spring(dampingRatio = 0.8f, stiffness = 540f)) { it * dir } + fadeOut())
                             },
                             label = "odo_$tailKey",
-                        ) { digit -> Text(text = digit.toString(), style = style, color = color) }
+                        ) { digit ->
+                            Text(
+                                text = digit.toString(), style = style, color = color,
+                                modifier = Modifier.playMotionRate(transition.isRunning),
+                            )
+                        }
                     }
                 }
             }

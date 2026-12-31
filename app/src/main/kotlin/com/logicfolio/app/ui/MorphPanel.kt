@@ -1,6 +1,5 @@
 package com.logicfolio.app.ui
 
-import android.graphics.Path
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.PredictiveBackHandler
@@ -53,8 +52,6 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -204,7 +201,9 @@ internal fun MorphPanel(
         item.onClick()
     }
 
+    var predicting by remember { mutableStateOf(false) }
     PredictiveBackHandler { backFlow ->
+        predicting = true
         val collapse = expanded != 0
         val start = progress.value
         try {
@@ -221,10 +220,12 @@ internal fun MorphPanel(
                 progress.animateTo(1f, FolioMotion.morphOpen) { onProgressChanged(value) }
             }
             throw cancel
+        } finally {
+            predicting = false
         }
     }
 
-    val cornerPx = with(density) { 24.dp.toPx() }
+    val scroll = rememberScrollState()
     val safeMarginPx = with(density) { 12.dp.toPx() }
     val anchorW = if (anchor.width > 0f) anchor.width else with(density) { 48.dp.toPx() }
     val anchorH = if (anchor.height > 0f) anchor.height else with(density) { 48.dp.toPx() }
@@ -234,7 +235,9 @@ internal fun MorphPanel(
     val menuTitle = stringResource(R.string.cd_menu)
 
     BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().then(if (visible) Modifier else Modifier.clearAndSetSemantics {}),
+        modifier = Modifier.fillMaxSize()
+            .playMotionRate(!reducedMotion && (progress.isRunning || predicting || scroll.isScrollInProgress))
+            .then(if (visible) Modifier else Modifier.clearAndSetSemantics {}),
         contentAlignment = AbsoluteAlignment.TopLeft,
     ) {
         // Scrim backdrop with draw-phase alpha (zero recompositions)
@@ -285,30 +288,15 @@ internal fun MorphPanel(
                 .graphicsLayer {
                     val p = progress.value
                     transformOrigin = TransformOrigin(if (alignEnd) 1f else 0f, 0f)
-                    val s = 0.92f + 0.08f * p
-                    scaleX = s
-                    scaleY = s
-                }
-                .drawWithCache {
-                    val clip = Path()
-                    val startW = anchorW.coerceAtMost(size.width)
-                    val startH = anchorH.coerceAtMost(size.height)
-                    onDrawWithContent {
-                        val t = progress.value.coerceIn(0f, 1f)
-                        val w = lerp(startW, size.width, t)
-                        val h = lerp(startH, size.height, t)
-                        val left = if (alignEnd) size.width - w else 0f
-                        clip.rewind()
-                        clip.addRoundRect(left, 0f, left + w, h, cornerPx, cornerPx, Path.Direction.CW)
-                        val canvas = drawContext.canvas.nativeCanvas
-                        val save = canvas.save()
-                        canvas.clipPath(clip)
-                        drawContent()
-                        canvas.restoreToCount(save)
-                    }
+                    // Grow the hardware outline from the anchor. Rows fade in as it expands.
+                    scaleX = lerp((anchorW / size.width.coerceAtLeast(1f)).coerceAtMost(1f), 1f, p)
+                    scaleY = lerp((anchorH / size.height.coerceAtLeast(1f)).coerceAtMost(1f), 1f, p)
+                    alpha = (p * 4f).coerceIn(0f, 1f)
+                    shape = FolioShapes.lg
+                    clip = true
                 }
                 .background(panelBg)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(vertical = 10.dp),
         ) {
             var itemIndex = 0
@@ -350,7 +338,7 @@ internal fun MorphPanel(
                                 enabled = item.enabled && visible,
                                 role = Role.Button,
                                 onClick = {
-                                    // A cached draw clip does not limit the row's hit test.
+                                    // Ignore taps before the row starts to appear.
                                     if (!reducedMotion && progress.value <= 0.22f + idx * 0.055f) return@clickable
                                     if (feedback.hapticsEnabled) {
                                         val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -410,6 +398,7 @@ private fun InlineConfirmation(
     }
     AnimatedVisibility(
         visibleState = transition,
+        modifier = Modifier.playMotionRate(!reduced && !transition.isIdle),
         enter = expandVertically(if (reduced) snap() else spring(0.9f, 560f), expandFrom = Alignment.Top),
         exit = shrinkVertically(if (reduced) snap() else spring(1f, 780f), shrinkTowards = Alignment.Top),
     ) {
@@ -418,7 +407,6 @@ private fun InlineConfirmation(
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 2.dp)
                 .bringIntoViewRequester(show)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow, FolioShapes.md)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

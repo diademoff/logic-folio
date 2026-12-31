@@ -4,7 +4,6 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -25,7 +24,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
@@ -38,8 +37,11 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import com.logicfolio.app.R
 import com.logicfolio.showcase.GestureCoach
 import kotlin.math.PI
@@ -356,42 +358,6 @@ internal fun DrawScope.drawHintArrow(
     drawCircle(accent, source.width * 0.36f, start, style = ring)
 }
 
-internal fun DrawScope.drawSpotlights(
-    spots: List<SpokenUnit>,
-    boardW: Float,
-    boardH: Float,
-    ts: Float,
-    floodTarget: Boolean,
-    guide: Color,
-    accent: Color,
-    scrim: Color,
-    ringStroke: Stroke,
-    reusablePath: androidx.compose.ui.graphics.Path,
-) {
-    val spotGap = (ts * if (floodTarget) 0.085f else 0.055f).coerceAtLeast(2f)
-    val outline = if (floodTarget) guide else accent.copy(alpha = 0.88f)
-    val spotR = CornerRadius(ts * 0.18f, ts * 0.18f)
-    val trayR = CornerRadius(ts * 0.24f, ts * 0.24f)
-    reusablePath.rewind()
-    reusablePath.fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
-    reusablePath.addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, boardW, boardH, trayR))
-    for (u in spots) {
-        reusablePath.addRoundRect(
-            androidx.compose.ui.geometry.RoundRect(
-                u.left + spotGap, u.top + spotGap,
-                u.left + u.width - spotGap, u.top + u.height - spotGap, spotR,
-            ),
-        )
-    }
-    drawPath(path = reusablePath, color = scrim)
-    for (u in spots) {
-        drawRoundRect(
-            outline, Offset(u.left + spotGap, u.top + spotGap),
-            Size(u.width - spotGap * 2f, u.height - spotGap * 2f), spotR, ringStroke,
-        )
-    }
-}
-
 @Composable
 internal fun touchExplorationEnabled(): Boolean {
     val context = LocalContext.current
@@ -419,7 +385,6 @@ internal fun TalkBackSpokenOverlay(
     onBeginStroke: (Float, Float, Float, Float) -> Unit,
     onCommitStroke: (Float, Float) -> Unit,
 ) {
-    val density = LocalDensity.current
     val resources = LocalResources.current
     var source by remember(spokenBoard, backendName, enabled) { mutableStateOf<SpokenUnit?>(null) }
     val cursor = remember(spokenBoard, backendName) {
@@ -446,8 +411,6 @@ internal fun TalkBackSpokenOverlay(
             },
     ) {
         for (u in spokenBoard.units) {
-            val sw = with(density) { (u.width * camera.scale).coerceAtLeast(1f).toDp() }
-            val sh = with(density) { (u.height * camera.scale).coerceAtLeast(1f).toDp() }
             val cx = u.left + u.width * 0.5f
             val cy = u.top + u.height * 0.5f
             Box(
@@ -458,7 +421,13 @@ internal fun TalkBackSpokenOverlay(
                             (u.top * camera.scale + camera.offsetY).roundToInt(),
                         )
                     }
-                    .size(sw, sh)
+                    .layout { measurable, constraints ->
+                        val scale = camera.scale
+                        val w = constraints.constrainWidth((u.width * scale).roundToInt().coerceAtLeast(1))
+                        val h = constraints.constrainHeight((u.height * scale).roundToInt().coerceAtLeast(1))
+                        val child = measurable.measure(Constraints.fixed(w, h))
+                        layout(w, h) { child.place(0, 0) }
+                    }
                     .semantics {
                         contentDescription = u.spokenLabel(resources)
                         if (u.row > 0 && u.column > 0) {

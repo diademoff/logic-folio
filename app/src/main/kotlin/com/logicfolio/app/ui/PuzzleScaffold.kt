@@ -53,7 +53,7 @@ internal fun PuzzleScaffold(
                 Row(content, horizontalArrangement = Arrangement.Center) {
                     Column(Modifier.width(boardWidth).fillMaxHeight()) { board(true) }
                     Column(
-                        Modifier.width(controlWidth).fillMaxHeight().verticalScroll(scroll),
+                        Modifier.width(controlWidth).fillMaxHeight().playMotionRate(scroll.isScrollInProgress).verticalScroll(scroll),
                         verticalArrangement = Arrangement.Center,
                     ) {
                         aboveBoard(sideHeight)
